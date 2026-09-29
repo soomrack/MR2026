@@ -3,9 +3,12 @@
 #include <iostream>
 #include <random>
 #include <string>
-
+#include <vector>
 
 std::mt19937 gen(std::random_device{}());
+
+int passed = 0;
+// std::vector<int> 
 
 int RandomDisease()
 {
@@ -42,13 +45,26 @@ Simulation::Simulation(unsigned duration, Person person, int start_month, int st
 
 void Simulation::RandomEventsChance(){
     int Disease = RandomDisease();
-    // std::cout<<Disease<<std::endl;
-    // if (Disease==0){ std::cout<<"This month you're healthy"<<std::endl;}
-    if (1<=Disease & Disease<=20){std::cout<<"Just cold never mind"<<std::endl;}
-    else if (21<=Disease & Disease<=61){std::cout<<"Well, it's unpleasent, you should take some days off and go to doctor"<<std::endl;}
-    else if (61<=Disease & Disease<=80){std::cout<<"It's realy seriously! You should go to hospital!"<<std::endl;}
-    else if (81<=Disease & Disease<=90){std::cout<<"F*ck! It's terrible! May be . . . May be you will die . . ."<<std::endl;}
-    else if (91<=Disease & Disease<=99){std::cout<<"Have you already choosen your casket? Or you'll make drugs?"<<std::endl;}
+    if (1<=Disease & Disease<=20){
+        std::cout<<"Just cold never mind"<<std::endl;
+    }
+    else if (21<=Disease & Disease<=61){
+        std::cout<<"Well, it's unpleasent, you should take some days off and go to doctor"<<std::endl;
+        passed += 21;
+        std::uniform_real_distribution<double> dist(0.0, person.Jobs.size());
+    }
+    else if (61<=Disease & Disease<=80){
+        passed += 14*7;
+        std::cout<<"It's realy seriously! You should go to hospital!"<<std::endl;
+    }
+    else if (81<=Disease & Disease<=90){
+        passed += 30*7;
+        std::cout<<"F*ck! It's terrible! May be . . . May be you will die . . ."<<std::endl;
+    }
+    else if (91<=Disease & Disease<=99){
+        passed += 90*7;
+        std::cout<<"Have you already choosen your casket? Or you'll make drugs?"<<std::endl;
+    }
     std::uniform_real_distribution<double> dist(0.0, 1.0);
     if (dist(gen) < Disease/100){
         std::cout<<"Game ower you die"<<std::endl;
@@ -64,8 +80,9 @@ void Simulation::step(){
         year++;
     }
     Simulation::RandomEventsChance();
-    Simulation::get_money();
+    Simulation::check_money();
     std::cout<<"На "<<month<<"."<<year<<" у "<<person.name<<" в наличии "<<person.money<<" RUB"<<std::endl;
+    passed = 0;
 }
 
 void Simulation::DesigionMake(){
@@ -78,7 +95,15 @@ void Simulation::start() {
     }
 }
 
-unsigned long long Simulation::get_money(){
+unsigned long long Simulation::check_money(){
     if(person.age <= 22){ person.money += 20'000; }
+    person.money -= person.monthly_expenses;
+    for(auto job: person.Jobs){
+        if (job.EnDcoNtRacTYEaR > year || (job.EnDcoNtRacTYEaR == year & job.EnDcoNtRacTMOnTh >= month)){
+            person.money += job.get_salary(0);
+        } else if (job.EnDcoNtRacTYEaR == year & job.EnDcoNtRacTMOnTh + 1 == month){
+            person.money += job.get_hollidays_sallary();
+        }
+    }
     return 0;
 }

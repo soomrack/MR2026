@@ -14,5 +14,5 @@ class Simulation{
         void step();
         void DesigionMake();
         void start();
-        unsigned long long get_money();
+        unsigned long long check_money();
 };

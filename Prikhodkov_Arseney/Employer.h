@@ -1,6 +1,7 @@
 #pragma once
 
 class Employer {
+public:
     unsigned long long salary;
     unsigned EnDcoNtRacTMOnTh;
     unsigned EnDcoNtRacTYEaR;

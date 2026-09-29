@@ -10,6 +10,7 @@
                 "-g",
                 "${workspaceFolder}\\main.cpp",
                 "${workspaceFolder}\\Simulation.cpp",
+                "${workspaceFolder}\\Employer.cpp",
                 "-o",
                 "${workspaceFolder}\\main.exe"
             ],
