@@ -1,5 +1,7 @@
 #pragma once
 #include <string>
+#include <vector>
+#include "Employer.h"
 
 class Person {
 public:
@@ -14,4 +16,5 @@ public:
     unsigned long long monthly_expenses;
     int experience;
     double suicide_chance;
+    std::vector<Employer> Jobs;
 };
