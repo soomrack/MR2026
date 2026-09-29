@@ -15,7 +15,7 @@ int main()
     person.name = "Arseney";
     person.age = 20;
     person.money = 10'000;
-    person.monthly_expenses = 20000;
+    person.monthly_expenses = 20'000;
     person.deth_chance = 0.001;
     person.suicide_chance = 0.1/30;
     person.Jobs.push_back(teacher);

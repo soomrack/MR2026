@@ -78,6 +78,7 @@ void Simulation::step(){
     else if (month==12){
         month = 1;
         year++;
+        person.monthly_expenses *= 1.17;
     }
     Simulation::RandomEventsChance();
     Simulation::check_money();
@@ -100,6 +101,7 @@ unsigned long long Simulation::check_money(){
     person.money -= person.monthly_expenses;
     for(auto job: person.Jobs){
         if (job.EnDcoNtRacTYEaR > year || (job.EnDcoNtRacTYEaR == year & job.EnDcoNtRacTMOnTh >= month)){
+            std::cout<<"Начислена зарпалата: "<<job.get_salary(0)<<std::endl;
             person.money += job.get_salary(0);
         } else if (job.EnDcoNtRacTYEaR == year & job.EnDcoNtRacTMOnTh + 1 == month){
             person.money += job.get_hollidays_sallary();
