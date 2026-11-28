@@ -63,6 +63,11 @@ struct Person {
     RUB credit_amount;
     RUB monthly_payment;
 
+    bool has_savings_account;
+    RUB savings_balance;
+    double savings_interest_rate; 
+    RUB savings_monthly_deposit;
+
     bool is_renting;
     RUB rent_expense;
     bool has_mortgage;
@@ -148,6 +153,11 @@ void alice_init() {
     alice.has_credit = false;
     alice.credit_amount = 0;
     alice.monthly_payment = 0;
+
+    alice.has_savings_account = false;
+    alice.savings_balance = 0;
+    alice.savings_interest_rate = 0.05; 
+    alice.savings_monthly_deposit = 0;
 
     alice.is_renting = false;
     alice.rent_expense = 20000;
@@ -481,6 +491,81 @@ void alice_promotion(const int year, const int month) {
 }
 
 
+void alice_savings_account(const int year, const int month) {
+    if (!alice.has_savings_account and alice.age >= 18 and alice.cash > 20000) {
+        if (chance(15)) {
+            alice.has_savings_account = true;
+            RUB initial_deposit = alice.cash * 0.3;
+
+            if (initial_deposit > 100000) {
+                initial_deposit = 100000;
+            }
+
+            alice.cash -= initial_deposit;
+            alice.savings_balance = initial_deposit;
+            alice.savings_monthly_deposit = get_random_int(2000, 5000);
+
+            printf("Year %d, Month %d: Alice opened a savings account! Initial deposit: %llu RUB. Monthly auto-deposit: %llu RUB.\n", year, month, initial_deposit, alice.savings_monthly_deposit);
+            return;
+        }
+    }
+
+    if (!alice.has_savings_account) {
+        return;
+    }
+
+    double monthly_rate = alice.savings_interest_rate / 12.0;
+    RUB monthly_interest = alice.savings_balance * monthly_rate;
+
+    if (monthly_interest > 0) {
+        alice.savings_balance += monthly_interest;
+
+        if (month == alice.birth_month and chance(10)) {
+            printf("Year %d, Month %d: Savings account earned interest: %llu RUB. Balance: %llu RUB.\n", year, month, monthly_interest, alice.savings_balance);
+        }
+    }
+
+    if (alice.savings_monthly_deposit > 0 and alice.cash >= alice.savings_monthly_deposit) {
+        alice.cash -= alice.savings_monthly_deposit;
+        alice.savings_balance += alice.savings_monthly_deposit;
+    }
+
+    if (alice.age > 20) {
+        if (alice.has_job and alice.work_experience > 12 and alice.cash > 100000) {
+            if (chance(10)) {
+                alice.savings_monthly_deposit += get_random_int(1000, 5000);
+                printf("Year %d, Month %d: Alice increased savings deposit to %llu RUB/month.\n", year, month, alice.savings_monthly_deposit);
+            }
+        }
+
+        if (alice.stress > 60 or alice.cash < 20000) {
+            if (chance(15)) {
+                alice.savings_monthly_deposit = 0;
+                printf("Year %d, Month %d: Alice paused savings deposits due to financial stress.\n", year, month);
+            }
+        }
+    }
+
+    if (alice.cash < 5000 and alice.savings_balance > 10000 and alice.age > 18) {
+        if (chance(20)) {
+            RUB withdrawal = alice.savings_balance * 0.5;
+            alice.savings_balance -= withdrawal;
+            alice.cash += withdrawal;
+            printf("Year %d, Month %d: Alice made emergency withdrawal from savings: %llu RUB.\n", year, month, withdrawal);
+        }
+    }
+
+    if (alice.savings_balance < 1000 and alice.savings_monthly_deposit == 0) {
+        if (chance(30)) {
+            alice.cash += alice.savings_balance;
+            printf("Year %d, Month %d: Alice closed her empty savings account. Remaining: %llu RUB.\n", year, month, alice.savings_balance);
+            alice.has_savings_account = false;
+            alice.savings_balance = 0;
+        }
+    }
+}
+
+
 void alice_maternity(const int year, const int month) {
     if (alice.has_child and alice.is_married and !alice.on_maternity_leave and alice.child_age_months == 0) {
         if (chance(70)) {
@@ -637,14 +722,6 @@ void alice_mortgage(const int year, const int month) {
             alice.mortgage_debt = alice.mortgage_debt * 1.02;
             printf("Year %d, Month %d: Alice missed mortgage payment. Debt increased!\n", year, month);
         }
-    }
-}
-
-
-void alice_bank_income(const int year, const int month) {
-    if (alice.cash > 10000) {
-        RUB interest = alice.cash * 0.005;
-        alice.cash += interest;
     }
 }
 
@@ -810,6 +887,107 @@ void alice_psychologist(const int year, const int month) {
 }
 
 
+void alice_hobbies(const int year, const int month) {
+    if (alice.age < 10) {
+        return;
+    }
+
+    RUB hobby_expense = 0;
+    string hobby_name = "";
+
+    if (chance(8)) {
+        int hobby_type = get_random_int(0, 4);
+
+        switch (hobby_type) {
+        case 0: 
+            hobby_expense = get_random_int(1000, 3000);
+            hobby_name = "reading books";
+            break;
+        case 1: 
+            hobby_expense = get_random_int(3000, 8000);
+            hobby_name = "gym membership";
+            break;
+        case 2: 
+            hobby_expense = get_random_int(2000, 6000);
+            hobby_name = "creative arts";
+            break;
+        case 3: 
+            hobby_expense = get_random_int(5000, 15000);
+            hobby_name = "travel";
+            break;
+        case 4:
+            hobby_expense = get_random_int(2000, 7000);
+            hobby_name = "gaming";
+            break;
+        }
+
+        if (alice.cash >= hobby_expense) {
+            alice.cash -= hobby_expense;
+            alice.social_level += get_random_int(1, 3);
+            alice.stress -= get_random_int(3, 8);
+            printf("Year %d, Month %d: Alice started %s. Cost: %llu RUB.\n", year, month, hobby_name.c_str(), hobby_expense);
+        }
+    }
+
+    if (alice.social_level > 40 and chance(15)) {
+        RUB monthly_hobby = get_random_int(1000, 4000);
+        if (alice.cash >= monthly_hobby) {
+            alice.cash -= monthly_hobby;
+            alice.stress -= 2;
+            alice.social_level += 1;
+        }
+    }
+}
+
+
+void alice_utilities(const int year, const int month) {
+    if (!alice.is_renting and !alice.has_mortgage and alice.age <= 18) {
+        return;
+    }
+
+    RUB electricity = 3000;
+    RUB water = 1500;
+    RUB heating = 2000;
+    RUB internet = 800;
+    RUB phone = 600;
+
+    if (month >= 10 or month <= 3) { 
+        heating *= 1.5;
+    }
+    else if (month >= 4 and month <= 5) { 
+        heating *= 0.7;
+    }
+    else { 
+        heating *= 1.2;
+    }
+
+    RUB total_utilities = electricity + water + heating + internet + phone;
+
+    total_utilities = total_utilities * (1.0 + alice.inflation_utility);
+
+    if (alice.cash >= total_utilities) {
+        alice.cash -= total_utilities;
+
+        if (chance(3)) {
+            RUB repair_cost = get_random_int(2000, 10000);
+            if (alice.cash >= repair_cost) {
+                alice.cash -= repair_cost;
+                printf("Year %d, Month %d: Emergency utility repair needed. Cost: %llu RUB.\n", year, month, repair_cost);
+            }
+            else {
+                alice.stress += 5;
+                printf("Year %d, Month %d: Can't afford emergency utility repair! Stress: %d\n", year, month, alice.stress);
+            }
+        }
+    }
+    else {
+        alice.health -= 2;
+        alice.stress += 8;
+        printf("Year %d, Month %d: Can't pay utilities! Health: %d, Stress: %d\n", year, month, alice.health, alice.stress);
+    }
+}
+
+
 void alice_disease(const int year, const int month) {
     if (alice.family_type == 3 and alice.age == 0 and chance(15)) {
         printf("Year %d, Month %d: Alice was born with a chronic illness. Monthly cost: %llu RUB. \n", year, month, alice.chronic_cost);
@@ -952,57 +1130,224 @@ void alice_ndfl_return(const int year, const int month) {
 }
 
 
-void simulation() {
-    int year = 2026;
-    int month = 9;
-    while (not (year == 2080 and month == 9)) {
-        if (year > alice.birth_year and month == alice.birth_month) {
-            ++alice.age;
-        }
-        alice_food(year, month);
-        alice_salary(year, month);
-        alice_promotion(year, month);
-        alice_rent(year, month);
-        alice_car(year, month); 
-        alice_mortgage(year, month); // взависимости от положения
-        alice_pet(year, month); // случайности
-        alice_bank_income(year, month);
-        alice_treatment(year, month);
-        alice_exams(year, month);
-        alice_education(year, month);
-        alice_socialization(year, month);
-        alice_relationship(year, month);
-        alice_child(year, month);
-        alice_credit(year, month); 
-        alice_disease(year, month);
-        // alice_salary_bonus(year, month); от социализации
-        alice_stress(year, month);
-        alice_psychologist(year, month);
-        // alice_bad_habits(year, month);
-        // alice_vacation(year, month);
-        // alice_health_insurance(year, month);
-        // alice_hobbies(year, month);
-        // alice_utilities(year, month); ежемесячная бытовуха
-        alice_gifts(year, month); //связь с друзьями
-        alice_ndfl_return(year, month);
-        // Идеи отделить, между функциями 2 
-        
-        if (alice.health <= 0) {
-            printf("Year %d, Month %d: Alice couldn't take it anymore.\n", year, month);
-            break;
-        }
-        ++month;
-        if (month == 13) {
-            ++year;
-            month = 1;
+void alice_life_quality_assessment(const int year, const int month) {
+    printf("\n========== LIFE QUALITY ASSESSMENT ==========\n");
+    printf("Year: %d, Month: %d, Age: %d\n", year, month, alice.age);
+
+    int financial_score = 50;
+    RUB total_wealth = alice.cash + alice.savings_balance;
+    if (total_wealth > 500000) financial_score += 30;
+    else if (total_wealth > 200000) financial_score += 20;
+    else if (total_wealth > 100000) financial_score += 10;
+    else if (total_wealth < 20000) financial_score -= 20;
+    else if (total_wealth < 50000) financial_score -= 10;
+
+    if (alice.has_mortgage and !alice.mortgage_was_taken) financial_score -= 10;
+    if (alice.mortgage_was_taken) financial_score += 15;
+    if (alice.has_credit) financial_score -= 15;
+    if (alice.has_savings_account and alice.savings_balance > 50000) financial_score += 10;
+
+    int career_score = 50;
+    if (alice.has_job) career_score += 10;
+    if (alice.salary > 80000) career_score += 15;
+    else if (alice.salary > 60000) career_score += 10;
+    else if (alice.salary < 30000) career_score -= 10;
+
+    if (alice.has_second_job) career_score += 5;
+    if (alice.work_experience > 60) career_score += 10;
+    else if (alice.work_experience > 24) career_score += 5;
+
+    int health_score = alice.health;
+    if (alice.health > 80) health_score += 10;
+    else if (alice.health < 40) health_score -= 10;
+
+    if (alice.stress < 30) health_score += 10;
+    else if (alice.stress > 70) health_score -= 15;
+    else if (alice.stress > 50) health_score -= 5;
+
+    if (alice.visits_psychologist) health_score += 5;
+    if (alice.has_pet) health_score += 5;
+
+    int social_score = alice.social_level;
+    if (alice.has_partner) social_score += 10;
+    if (alice.is_married) social_score += 15;
+    if (alice.has_child) social_score += 10;
+
+    if (alice.social_level > 70) social_score += 10;
+    else if (alice.social_level < 30) social_score -= 10;
+
+    int housing_score = 50;
+    if (alice.has_mortgage and !alice.mortgage_was_taken) housing_score += 20;
+    if (alice.mortgage_was_taken) housing_score += 30;
+    if (alice.is_renting) housing_score += 10;
+    if (!alice.is_renting and !alice.has_mortgage && alice.age > 25) housing_score -= 20;
+
+    if (financial_score < 0) financial_score = 0;
+    if (financial_score > 100) financial_score = 100;
+    if (career_score < 0) career_score = 0;
+    if (career_score > 100) career_score = 100;
+    if (health_score < 0) health_score = 0;
+    if (health_score > 100) health_score = 100;
+    if (social_score < 0) social_score = 0;
+    if (social_score > 100) social_score = 100;
+    if (housing_score < 0) housing_score = 0;
+    if (housing_score > 100) housing_score = 100;
+
+    int overall_score = (financial_score + career_score + health_score + social_score + housing_score) / 5;
+
+    printf("\n--- Detailed Scores ---\n");
+    printf("Financial Health:    %d/100 ", financial_score);
+    if (financial_score >= 80) printf("EXCELLENT\n");
+    else if (financial_score >= 60) printf("GOOD\n");
+    else if (financial_score >= 40) printf("AVERAGE\n");
+    else if (financial_score >= 20) printf("POOR\n");
+    else printf("CRITICAL\n");
+
+    printf("Career & Education:  %d/100 ", career_score);
+    if (career_score >= 80) printf("EXCELLENT\n");
+    else if (career_score >= 60) printf("GOOD\n");
+    else if (career_score >= 40) printf("AVERAGE\n");
+    else if (career_score >= 20) printf("POOR\n");
+    else printf("CRITICAL\n");
+
+    printf("Health & Wellness:   %d/100 ", health_score);
+    if (health_score >= 80) printf("EXCELLENT\n");
+    else if (health_score >= 60) printf("GOOD\n");
+    else if (health_score >= 40) printf("AVERAGE\n");
+    else if (health_score >= 20) printf("POOR\n");
+    else printf("CRITICAL\n");
+
+    printf("Social Life:         %d/100 ", social_score);
+    if (social_score >= 80) printf("EXCELLENT\n");
+    else if (social_score >= 60) printf("GOOD\n");
+    else if (social_score >= 40) printf("AVERAGE\n");
+    else if (social_score >= 20) printf("POOR\n");
+    else printf("CRITICAL\n");
+
+    printf("Housing Stability:   %d/100 ", housing_score);
+    if (housing_score >= 80) printf("EXCELLENT\n");
+    else if (housing_score >= 60) printf("GOOD\n");
+    else if (housing_score >= 40) printf("AVERAGE\n");
+    else if (housing_score >= 20) printf("POOR\n");
+    else printf("CRITICAL\n");
+
+    printf("\n--- Overall Life Quality ---\n");
+    printf("Overall Score: %d/100 ", overall_score);
+
+    if (overall_score >= 85) {
+        printf("EXCELLENT LIFE\n");
+        printf("Alice is thriving! She has achieved great success in multiple areas of life.\n");
+    }
+    else if (overall_score >= 70) {
+        printf("GOOD LIFE\n");
+        printf("Alice is doing well overall with some room for improvement.\n");
+    }
+    else if (overall_score >= 50) {
+        printf("AVERAGE LIFE\n");
+        printf("Alice's life is balanced but unremarkable. Some areas need attention.\n");
+    }
+    else if (overall_score >= 30) {
+        printf("DIFFICULT LIFE\n");
+        printf("Alice is struggling in several areas and needs significant changes.\n");
+    }
+    else {
+        printf("CRISIS LIFE\n");
+        printf("Alice's life is in crisis. Immediate intervention needed in multiple areas.\n");
+    }
+
+    printf("\n--- Key Statistics ---\n");
+    printf("Total Wealth: %llu RUB (Cash: %llu, Savings: %llu)\n", alice.cash + alice.savings_balance, alice.cash, alice.savings_balance);
+    printf("Monthly Income: %llu RUB\n", alice.salary + alice.salary_second_job);
+    printf("Stress Level: %d/100\n", alice.stress);
+    printf("Health: %d/100\n", alice.health);
+    printf("Social Level: %d/100\n", alice.social_level);
+
+    if (alice.has_job) {
+        printf("Work Experience: %d months\n", alice.work_experience);
+    }
+    if (alice.is_married) {
+        printf("Marriage Duration: %d months\n", alice.marriage_months);
+    }
+    if (alice.has_child) {
+        printf("Child Age: %d months\n", alice.child_age_months);
+    }
+
+    printf("=============================================\n\n");
+}
+
+
+    void simulation() {
+
+        int year = 2026;
+        int month = 9;
+
+        int end_year = 2080;
+        int end_month = 9;
+
+
+        while (not (year == end_year and month == end_month)) {
+
+            if (year > alice.birth_year and month == alice.birth_month) {
+                ++alice.age;
+            }
+
+            alice_food(year, month);
+            alice_salary(year, month);
+            alice_promotion(year, month);
+            alice_rent(year, month);
+            alice_car(year, month);
+            alice_mortgage(year, month); // взависимости от положения
+            alice_pet(year, month); // случайности
+            alice_savings_account(year, month);
+            alice_treatment(year, month);
+            alice_exams(year, month);
+            alice_education(year, month);
+            alice_socialization(year, month);
+            alice_relationship(year, month);
+            alice_child(year, month);
+            alice_credit(year, month);
+            alice_disease(year, month);
+            // alice_salary_bonus(year, month); от социализации
+            alice_stress(year, month);
+            alice_psychologist(year, month);
+            // alice_bad_habits(year, month);
+            // alice_vacation(year, month);
+            // alice_health_insurance(year, month);
+            // alice_hobbies(year, month);
+            // alice_utilities(year, month); ежемесячная бытовуха
+            alice_gifts(year, month); //связь с друзьями
+            alice_ndfl_return(year, month);
+            // Идеи отделить, между функциями 2 
+
+            if (alice.health <= 0) {
+                printf("Year %d, Month %d: Alice couldn't take it anymore.\n", year, month);
+                break;
+            }
+
+            if (year == end_year and month == end_month - 1) {
+                alice_life_quality_assessment(year, month);
+            }
+
+            ++month;
+            if (month == 13) {
+                ++year;
+                month = 1;
+            }
         }
     }
-}
+
 
 
 void alice_printf() {
     printf("\n--- Simulation Results ---\n");
-    printf("alice cash = %llu\n", alice.cash);
+    printf("Alice cash = %llu\n", alice.cash);
+
+    if (alice.has_savings_account) {
+        printf("Savings account balance: %llu RUB\n", alice.savings_balance);
+        printf("Monthly savings deposit: %llu RUB\n", alice.savings_monthly_deposit);
+        printf("Total wealth (cash + savings): %llu RUB\n", alice.cash + alice.savings_balance);
+    }
+
     printf("Current food expense: %llu RUB\n", alice.food_expense);
 
     if (alice.is_renting) {
@@ -1014,9 +1359,8 @@ void alice_printf() {
     }
 
     if (alice.mortgage_was_taken and !alice.has_mortgage) {
-        printf("Mortgage was fully paid off!\n");
+        printf("Mortgage was fuрlly paid off!\n");
     }
-
 }
 
 
