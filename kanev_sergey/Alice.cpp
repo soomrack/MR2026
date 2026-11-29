@@ -11,7 +11,7 @@ std::vector<std::string> month_name = {
 	"January", "February", "March", "April", "May", "June","July", "August", "September", "October", "November", "December"
 };
 
-int part_of_percent = 4;
+double part_of_percent = 4;
 
 struct sim_date {
 	int year = 2026;
@@ -69,6 +69,8 @@ rub rubles_to_kopecks(rub rubles) {
 	return kopecks;
 }
 
+rub price_of_own_flat = rubles_to_kopecks(5500000); // цена за 1-2 комнатную кв
+
 std::string format_money(rub amount) {
 	bool is_negative = false;
 	if (amount < 0) {
@@ -112,7 +114,7 @@ job_data create_manager() {
 	job_data j;
 	j.salary = rubles_to_kopecks(55000);
 	j.bonus_rate = 0.35;
-	j.salary_index = random_range(1.06, 1.10);
+	j.salary_index = random_range(1.05, 1.08);
 	return j;
 }
 
@@ -120,14 +122,14 @@ job_data create_reporter() {
 	job_data j;
 	j.salary = rubles_to_kopecks(85000);
 	j.bonus_rate = 0.30;
-	j.salary_index = random_range(1.06, 1.09);
+	j.salary_index = random_range(1.05, 1.08);
 	return j;
 }
 
 job_data create_tutor() {
 	job_data j;
 	j.salary = rubles_to_kopecks(25000);
-	j.salary_index = random_range(1.05, 1.08);
+	j.salary_index = random_range(1.04, 1.07);
 	return j;
 }
 
@@ -162,6 +164,7 @@ struct costs_data {
 	rub total_taxes = 0;
 	rub clothes = 0;
 	rub unexpected_costs = 0;
+	rub for_mortage = 0;
 };
 
 struct unexpected_costs {
@@ -309,6 +312,7 @@ struct person {
 	std::string name;
 	int age = 25;
 	rub savings = 0;
+	rub deposit = 0;
 	costs_data costs;
 	rub total_income = 0;
 	rub total_costs = 0;
@@ -328,6 +332,11 @@ struct person {
 	sick is_sick;
 	int points_of_happiness = 0;
 	int cnt_disease = 0;
+	bool wants_mortage = false;
+	rub safety_net = 0; //финансовая подушка безопасности
+	rub mortgage = 0;
+	bool has_own_flat = false;
+	rub net_worth = 0;
 };
 
 void process_unexpected_costs(person& p) {
@@ -350,6 +359,7 @@ void process_unexpected_costs(person& p) {
 
 bool is_sick(person& p, const disease& d) {
 	if (check_chance(d.fall_sick) == true) {
+		p.cnt_disease++;
 		std::cout << format_date() << p.name << " fell ill with: " << d.name << std::endl;
 		if (check_chance(d.chance_to_death) == true) {
 			std::cout << format_date() << p.name << " passed away :(" << std::endl;
@@ -376,7 +386,6 @@ void check_health(person& p) {
 			p.is_sick.is_caries = false;
 			std::cout << format_date() << p.name << " recovered from: " << caries.name << std::endl;
 			p.points_of_happiness += 10;
-			p.cnt_disease++;
 		}
 	}
 
@@ -390,7 +399,6 @@ void check_health(person& p) {
 			p.is_sick.is_respiratory_tract_infection = false;
 			std::cout << format_date() << p.name << " recovered from: " << respiratory_tract_infection.name << std::endl;
 			p.points_of_happiness += 10;
-			p.cnt_disease++;
 		}
 	}
 
@@ -404,7 +412,6 @@ void check_health(person& p) {
 			p.is_sick.is_cold = false;
 			std::cout << format_date() << p.name << " recovered from: " << cold.name << std::endl;
 			p.points_of_happiness += 10;
-			p.cnt_disease++;
 		}
 	}
 
@@ -418,7 +425,6 @@ void check_health(person& p) {
 			p.is_sick.is_headache = false;
 			std::cout << format_date() << p.name << " recovered from: " << headache.name << std::endl;
 			p.points_of_happiness += 10;
-			p.cnt_disease++;
 		}
 	}
 
@@ -432,7 +438,6 @@ void check_health(person& p) {
 			p.is_sick.is_stroke = false;
 			std::cout << format_date() << p.name << " recovered from: " << stroke.name << std::endl;
 			p.points_of_happiness += 10;
-			p.cnt_disease++;
 		}
 	}
 }
@@ -441,7 +446,7 @@ void inflation_of_unexpected_cost(unexpected_costs& u, double min, double max) {
 	u.cost = inflation(u.cost, part_of_percent + random_range(min, max));
 }
 
-void inflation_of_disease(disease& d, double min, double max){
+void inflation_of_disease(disease& d, double min, double max) {
 	d.costs_to_heal_per_month = inflation(d.costs_to_heal_per_month, part_of_percent + random_range(min, max));
 }
 
@@ -454,6 +459,7 @@ void apply_global_inflation() {
 	inflation_of_disease(headache, 2, 3);
 	inflation_of_disease(respiratory_tract_infection, 3, 7);
 	inflation_of_disease(stroke, 2, 6);
+	price_of_own_flat = inflation(price_of_own_flat, part_of_percent + random_range(5, 9));
 }
 
 void apply_monthly_inflation(person& p) {
@@ -503,8 +509,41 @@ void pay_costs(person& p, rub amount) {
 	if (amount <= 0) return;
 	p.savings -= amount;
 	p.total_costs += amount;
-	if (p.min_savings > p.savings) {
-		p.min_savings = p.savings;
+}
+
+void process_mortage(person& p) {
+	if (p.is_alive == false) {
+		return;
+	}
+	const double yearly_rate = 12.5;
+	const double monthly_rate_percent = yearly_rate / 12.0; // ~1.04% в месяц
+	if (p.has_own_flat == false) {
+		rub initial_payment = calc_percent(price_of_own_flat, 20);
+		if (p.deposit >= initial_payment) {
+			p.has_own_flat = true;
+			p.points_of_happiness += 80;
+			std::cout << format_date() << p.name << " bought a flat for " << format_money(price_of_own_flat) << "!!!" << std::endl;
+			p.deposit -= initial_payment;
+			p.total_costs += initial_payment;
+			p.mortgage = price_of_own_flat - initial_payment;
+			p.costs.rent = 0;
+			double r = monthly_rate_percent / 100.0;
+			int months = 15 * 12;
+			double factor = std::pow(1.0 + r, months);
+			p.costs.for_mortage = std::llround(p.mortgage * r * factor / (factor - 1.0));
+		}
+	}
+	else if (p.mortgage > 0) {
+		rub percent = calc_percent(p.mortgage, monthly_rate_percent);
+		rub payment = std::min(p.costs.for_mortage, p.mortgage + percent);
+		pay_costs(p, payment);
+		p.mortgage = p.mortgage + percent - payment;
+		if (p.mortgage <= 0) {
+			p.mortgage = 0;
+			p.costs.for_mortage = 0;
+			std::cout << format_date() << p.name << " paid off the mortgage!!!" << std::endl;
+			p.points_of_happiness += 100;
+		}
 	}
 }
 
@@ -540,7 +579,7 @@ void apply_monthly_costs(person& p) {
 		treatment_costs += stroke.costs_to_heal_per_month;
 	}
 	pay_costs(p, treatment_costs);
-	p.costs.yearly_deductible_expenses += p.costs.medicine + p.costs.sport + p.costs.education;
+	p.costs.yearly_deductible_expenses += p.costs.medicine + p.costs.sport + p.costs.education + treatment_costs;
 	pay_costs(p, p.costs.unexpected_costs);
 }
 
@@ -605,13 +644,13 @@ void index_salary(job_data& job) {
 void process_career_changes(person& p, int raise, int decrease) {
 	if (date.month == 7) {
 		if (check_chance(raise)) {
-			p.first_job.salary += std::llround(p.first_job.salary * random_range(10, 18) / 100.0);
+			p.first_job.salary += std::llround(p.first_job.salary * random_range(7, 13) / 100.0);
 			p.cnt_raises++;
 			std::cout << format_date() << p.name << " got promoted!\n";
 			p.points_of_happiness += 20;
 		}
 		else if (check_chance(decrease)) {
-			p.first_job.salary -= std::llround(p.first_job.salary * random_range(8, 12) / 100.0);
+			p.first_job.salary -= std::llround(p.first_job.salary * random_range(6, 10) / 100.0);
 			p.cnt_decrease++;
 			std::cout << format_date() << p.name << " got demoted :(\n";
 			p.points_of_happiness -= 25;
@@ -634,13 +673,14 @@ person create_vera() {
 	p.costs.household_expenses = rubles_to_kopecks(3500);
 	p.costs.jkh = rubles_to_kopecks(3000);
 	p.costs.internet = rubles_to_kopecks(1000);
-	p.costs.rent = rubles_to_kopecks(20000);
-	p.chance_to_raise = 20;
-	p.chance_to_decrease = 10;
+	p.costs.rent = rubles_to_kopecks(25000);
+	p.chance_to_raise = 15;
+	p.chance_to_decrease = 8;
 	p.costs.education = rubles_to_kopecks(3000);
 	p.costs.medicine = rubles_to_kopecks(2000);
 	p.costs.sport = rubles_to_kopecks(3000);
 	p.costs.clothes = rubles_to_kopecks(10000);
+	p.wants_mortage = true;
 	return p;
 }
 
@@ -659,33 +699,63 @@ person create_anton() {
 	p.costs.household_expenses = rubles_to_kopecks(4000);
 	p.costs.jkh = rubles_to_kopecks(3200);
 	p.costs.internet = rubles_to_kopecks(1500);
-	p.costs.rent = rubles_to_kopecks(25000);
-	p.chance_to_raise = 18;
-	p.chance_to_decrease = 8;
+	p.costs.rent = rubles_to_kopecks(30000);
+	p.chance_to_raise = 15;
+	p.chance_to_decrease = 7;
 	p.costs.education = rubles_to_kopecks(0);
 	p.costs.medicine = rubles_to_kopecks(2000);
 	p.costs.sport = rubles_to_kopecks(4000);
 	p.costs.clothes = rubles_to_kopecks(12000);
+	p.wants_mortage = false;
 	return p;
 }
 
 void update_debt_status(person& p) {
 	if (p.savings < 0) {
+		pay_costs(p, calc_percent(-p.savings, 20.0/ 12.0));
 		p.month_in_debt++;
-		p.points_of_happiness -= 5;
+		p.points_of_happiness -= 15;
 		p.has_been_in_debt = true;
+	}
+	if (p.min_savings > p.savings) {
+		p.min_savings = p.savings;
 	}
 }
 
-void simulate_month(person& p) {
-	change_chances_of_diseases();
-	change_chance_of_unexpected_costs();
-	if (date.month >= 4 && date.month <= 9) {
-		cold.fall_sick = 1;
+void process_deposit(person& p) {
+	if (p.savings > p.safety_net) {
+		p.deposit += p.savings - p.safety_net;
+		p.savings -= p.savings - p.safety_net;
+	}
+	else if (p.savings < p.safety_net && p.deposit > 0) {
+		rub need = p.safety_net - p.savings;
+		rub withdraw = std::min(need, p.deposit);
+		p.deposit -= withdraw;
+		p.savings += withdraw;
+	}
+	if (p.deposit > 0) {
+		double yearly_rate = random_range(part_of_percent + 4.0, part_of_percent + 8.0);
+		rub percent = calc_percent(p.deposit, yearly_rate / 12.0);
+		p.deposit += percent;
+		p.total_income += percent;
+	}
+}
+
+rub calc_net_worth(const person& p) {
+	rub flat_value = 0;
+	if (p.has_own_flat) {
+		flat_value = price_of_own_flat;
 	}
 	else {
-		cold.fall_sick = 3;
+		flat_value = 0;
 	}
+	return p.savings + p.deposit + flat_value - p.mortgage;
+}
+
+void simulate_month(person& p) {
+	p.safety_net = 0;
+	change_chances_of_diseases();
+	change_chance_of_unexpected_costs();
 	check_health(p);
 	if (p.is_alive == true) {
 		process_unexpected_costs(p);
@@ -709,19 +779,25 @@ void simulate_month(person& p) {
 		}
 		apply_monthly_inflation(p);
 		apply_yearly_inflation(p);
+		if (p.wants_mortage) {
+			process_mortage(p);
+		}
+		p.safety_net = (p.costs.food + p.costs.rent + p.costs.utilities + p.costs.household_expenses + p.costs.for_mortage) * 5;
+		process_deposit(p);
 		update_debt_status(p);
 		index_salary(p.first_job);
 		index_salary(p.second_job);
-		p.points_of_happiness += 10;
+		p.points_of_happiness += 2;
 		p.costs.unexpected_costs = 0;
 	}
 }
 
 void print_yearly_checkpoint(const person& p) {
-	std::cout << format_date() << p.name << " (age " << p.age << ") | Balance: " << format_money(p.savings) << std::endl;
+	std::cout << format_date() << p.name << " (age " << p.age << ") | Balance: " << format_money(p.savings) << "; Deposit: " << format_money(p.deposit) << std::endl;
 }
 
-void print_final_report(const person& p) {
+void print_final_report(person& p) {
+	p.net_worth = calc_net_worth(p);
 	std::cout << "=== Final Report: " << p.name << " ===" << std::endl;
 	if (p.is_alive == true) {
 		std::cout << "Status: Alive" << std::endl;
@@ -731,6 +807,15 @@ void print_final_report(const person& p) {
 	}
 	std::cout << "Age: " << p.age << std::endl;
 	std::cout << "Current balance: " << format_money(p.savings) << std::endl;
+	std::cout << "Money on deposit: " << format_money(p.deposit) << std::endl;
+	std::cout << "Mortgage: " << format_money(p.mortgage) << std::endl;
+	std::cout << "Net Worth: " << format_money(p.net_worth) << std::endl;
+	if (p.has_own_flat) {
+		std::cout << "Own flat value: " << format_money(price_of_own_flat) << std::endl;
+	}
+	else {
+		std::cout << "Own flat value: None" << std::endl;
+	}
 	std::cout << "Total income: " << format_money(p.total_income) << std::endl;
 	std::cout << "Total expenses: " << format_money(p.total_costs) << std::endl;
 	std::cout << "Spent on clothes: " << format_money(p.total_on_clothes) << std::endl;
@@ -803,9 +888,14 @@ void compare(const person& p1, const person& p2, rub p1x, rub p2y, std::string s
 	}
 }
 
-void print_comparison_summary(const person& p1, const person& p2) {
+void print_comparison_summary(person& p1, person& p2) {
+	p1.net_worth = calc_net_worth(p1);
+	p2.net_worth = calc_net_worth(p2);
 	std::cout << "=== MODEL COMPARISON ===" << std::endl;
-	compare_money(p1, p2, p1.savings, p2.savings, "TOP SAVER");
+	compare_money(p1, p2, p1.savings, p2.savings, "CARD");
+	compare_money(p1, p2, p1.deposit, p2.deposit, "TOP SAVER");
+	compare_money(p1, p2, p1.mortgage, p2.mortgage, "REMAINING MORTGAGE");
+	compare_money(p1, p2, p1.net_worth, p2.net_worth, "TOP NET WORTH");
 	compare_money(p1, p2, p1.total_income, p2.total_income, "TOP EARNER");
 	compare_money(p1, p2, p1.total_costs, p2.total_costs, "BIGGEST SPENDER");
 	compare_money(p1, p2, p1.total_on_clothes, p2.total_on_clothes, "FASHIONISTA");
