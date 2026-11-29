@@ -2,7 +2,7 @@
 
 #include <string>
 
-using RUB = unsigned long long int;
+using RUB = long long int;
 using PERCENT = unsigned int;
 
 struct Mortgage {

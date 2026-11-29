@@ -48,6 +48,7 @@ void peter_init()
     peter.month_promotion = false;
     peter.dismissioned = false;
     peter.retired = false;
+    peter.retirement_age = 70;
 
     peter.girlfriend = false;
     peter.girlfriend_possibility = true;

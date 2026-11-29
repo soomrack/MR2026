@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <string>
 #include <vector>
 #include "struct_mortgage.h"
@@ -16,13 +17,21 @@ using HP = double;
 using MP = int;
 
 struct Person {
-    //
+    // Болезни и здоровье
     YEARS age;
     HP health;
-    MP mental;
-    double mental_factor;
+    int count_cold;
+    int count_angina;
+    int count_broken_bone;
+    int count_heart_attack;
+    RUB month_expenses_on_healing;
+    std::string last_damage_source;
+    std::map<std::string, int> damage_counts;
+    std::vector<std::string>month_damage_sources;
 
     // Менталка
+    MP mental;
+    double mental_factor;
     MP month_mental;
     MP month_mental_loss;
     MP month_mental_plus;
@@ -30,20 +39,22 @@ struct Person {
     std::vector<std::string> month_mental_pluses;
     MP birthday_mental_bonus;
 
-
-    // Болезни
-    int count_cold;
-    int count_angina;
-    int count_broken_bone;
-    int count_heart_attack;
-    RUB month_expenses_on_healing;
-    std::string last_damage_source;
-
+    // Развлечения
     RUB month_expenses_on_entertainment;
     MONTHES birthday_month;
     RUB birthday_expenses;
 
-
+    // Семья
+    bool girlfriend;
+    bool girlfriend_possibility;
+    bool married;
+    unsigned int girlfriend_time;
+    unsigned int married_time;
+    unsigned int childs;
+    unsigned int first_child_age;
+    unsigned int second_child_age;
+    unsigned int dependent_childs;
+    
     // Доходы
     RUB cash;
     RUB salary;
@@ -51,6 +62,7 @@ struct Person {
     RUB month_income;
     RUB month_salary_income;
     RUB month_pension;
+    YEARS retirement_age;
 
     MONTHES vacation_month;
     RUB month_rent_income;
@@ -96,16 +108,6 @@ struct Person {
     bool agama;
     MONTHES agama_months_left;
 
-    bool girlfriend;
-    bool girlfriend_possibility;
-    bool married;
-
-    unsigned int girlfriend_time;
-    unsigned int married_time;
-
-    int childs;
-    unsigned int first_child_age;
-    unsigned int second_child_age;
 
     bool car;
     MONTHES car_months;
@@ -124,7 +126,7 @@ void peter_reset_month_stats();
 void peter_girlfriend();
 void peter_married();
 void peter_childrens();
-unsigned int peter_dependent_children_count();
+void peter_dependent_children_count();
 
 void peter_food();
 void peter_entertainment();

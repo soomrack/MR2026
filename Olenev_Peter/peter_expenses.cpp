@@ -1,14 +1,12 @@
 #include "struct_peter.h"
 #include "struct_world.h"
 #include "struct_time.h"
-#include "struct_mortgage.h"
-#include "struct_log.h"
+
 extern Person peter;
 extern World world;
 extern Time time;
-#include <random>
 
-void peter_birthday(MONTHES birthday_month, RUB expenses, MP mental_bonus,
+void birthday(MONTHES birthday_month, RUB expenses, MP mental_bonus,
                     const char *person)
 {
     if (time.month != birthday_month) {
@@ -21,21 +19,21 @@ void peter_birthday(MONTHES birthday_month, RUB expenses, MP mental_bonus,
 }
 
 
-void peter_birthdays()
+void birthdays()
 {
-    peter_birthday(
+    birthday(
         peter.birthday_month,
         peter.birthday_expenses,
         peter.birthday_mental_bonus,
         "день рождения Петра"
     );
-    peter_birthday(
+    birthday(
         world.birthday_month_mother,
         world.birthday_expenses_mother,
         world.birthday_mental_bonus,
         "день рождения мамы"
     );
-    peter_birthday(
+    birthday(
         world.birthday_month_father,
         world.birthday_expenses_father,
         world.birthday_mental_bonus,
@@ -43,7 +41,7 @@ void peter_birthdays()
     );
 
     if (peter.girlfriend) {
-        peter_birthday(
+        birthday(
             world.birthday_month_girlfriend,
             world.birthday_expenses_girlfriend,
             world.birthday_mental_bonus,
@@ -51,7 +49,7 @@ void peter_birthdays()
         );
     }
     if (peter.married) {
-        peter_birthday(
+        birthday(
             world.birthday_month_wife,
             world.birthday_expenses_wife,
             world.birthday_mental_bonus,
@@ -59,7 +57,7 @@ void peter_birthdays()
         );
     }
     if (peter.childs >= 1) {
-        peter_birthday(
+        birthday(
             world.birthday_month_first_child,
             world.birthday_expenses_first_child,
             world.birthday_mental_bonus,
@@ -67,7 +65,7 @@ void peter_birthdays()
         );
     }
     if (peter.childs >= 2) {
-        peter_birthday(
+        birthday(
             world.birthday_month_second_child,
             world.birthday_expenses_second_child,
             world.birthday_mental_bonus,
@@ -79,20 +77,19 @@ void peter_birthdays()
 
 void peter_food()
 {
-    const unsigned int dependent_children = peter_dependent_children_count();
     if (peter.girlfriend == false and
     peter.married == false and
-    dependent_children == 0) {
+    peter.dependent_childs == 0) {
         peter.month_expenses_on_food = static_cast<RUB>(
         world.expenses_food_one_person * double_number_generator(0.9, 1.1)
         );
     }
-    else if (dependent_children == 0) {
+    else if (peter.dependent_childs == 0) {
         peter.month_expenses_on_food = static_cast<RUB>(
         world.expenses_food_with_partner * double_number_generator(0.9, 1.1)
         );
     }
-    else if (dependent_children == 1) {
+    else if (peter.dependent_childs == 1) {
         peter.month_expenses_on_food = static_cast<RUB>(
         world.expenses_food_with_one_child * double_number_generator(0.9, 1.1)
         );
@@ -107,8 +104,7 @@ void peter_food()
 
 void peter_entertainment()
 {
-    unsigned int dependent_children = peter_dependent_children_count();
-    peter_birthdays();
+    birthdays();
     if (peter.age < 35) {
         int k = int_number_generator(2, 4);
         peter.month_expenses_playing_airsoft = static_cast<RUB>(
@@ -139,11 +135,11 @@ void peter_entertainment()
         peter.month_expenses_on_entertainment += peter.month_expenses_dating;
     }
 
-    if (dependent_children > 0) {
+    if (peter.dependent_childs > 0) {
         int k = int_number_generator(2, 6);
         peter_add_mental(k, "развлечения с детьми");
         peter.month_expenses_chids_entertainment = static_cast<RUB>(
-        world.chids_entertainment * dependent_children * k
+        world.chids_entertainment * peter.dependent_childs * k
         * double_number_generator(0.9, 1.1)
         );
         peter.month_expenses_on_entertainment += peter.month_expenses_chids_entertainment;

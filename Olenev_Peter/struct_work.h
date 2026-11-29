@@ -1,6 +1,6 @@
 #pragma once
 
-using RUB = unsigned long long int;
+using RUB = long long int;
 
 struct Work {
     unsigned int number_of_promotion;

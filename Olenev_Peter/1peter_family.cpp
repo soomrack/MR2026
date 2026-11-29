@@ -3,18 +3,17 @@
 #include "struct_time.h"
 #include "struct_mortgage.h"
 #include "struct_log.h"
+
 extern Person peter;
 extern World world;
 extern Time time;
-#include <random>
-#include <algorithm>
-
 
 void peter_girlfriend()
 {
-    if (!peter.married && peter.girlfriend == false and
-        int_number_generator(1, 50) == 1 and
-        peter.girlfriend_possibility == true) {
+    if (!peter.married 
+        && peter.girlfriend == false 
+        && int_number_generator(1, 50) == 1
+        && peter.girlfriend_possibility == true) {
         peter.girlfriend = true;
         peter_add_mental(10, "начало отношений");
         peter.girlfriend_possibility = false;
@@ -25,13 +24,13 @@ void peter_girlfriend()
         peter.girlfriend = false;
         peter.girlfriend_possibility = false;
     }
-    else if (!peter.married && peter.mental >= 30 and
-             peter.girlfriend == false) {
+    else if (!peter.married 
+             && peter.mental >= 30 
+             && peter.girlfriend == false) {
         peter.girlfriend_possibility = true;
     }
 
-    if (peter.girlfriend == true and
-        int_number_generator(1, 500) == 1.0) {
+    if (peter.girlfriend == true && int_number_generator(1, 500) == 1) {
         peter.girlfriend = false;
         peter_remove_mental(10, "расставание");
         peter.girlfriend_possibility = true;
@@ -50,9 +49,9 @@ void peter_girlfriend()
 
 void peter_married()
 {
-    if (!peter.married and
-        peter.girlfriend_time > static_cast<unsigned int>(int_number_generator(24, 36)) and
-        peter.salary >= world.min_salary_for_marriage) {
+    if (!peter.married
+        && peter.girlfriend_time > static_cast<unsigned int>(int_number_generator(24, 36)) 
+        && peter.salary >= world.min_salary_for_marriage) {
         peter.married = true;
         peter.girlfriend = false;
         peter.girlfriend_possibility = false;
@@ -79,8 +78,8 @@ void peter_childrens()
         peter.childs < 2) {
         if (peter.married_time > static_cast<unsigned int>(int_number_generator(
                 static_cast<int>(12 / peter.mental_factor), 
-                static_cast<int>(24 / peter.mental_factor)
-            )) and peter.childs == 0) {
+                static_cast<int>(24 / peter.mental_factor))) 
+            && peter.childs == 0) {
             peter.childs += 1;
             peter.first_child_age = 0;
             log_event("родился ребёнок (всего: %d)", peter.childs);
@@ -88,8 +87,8 @@ void peter_childrens()
 
         if (peter.married_time > static_cast<unsigned int>(int_number_generator(
                 static_cast<int>(72 / peter.mental_factor), 
-                static_cast<int>(144 / peter.mental_factor)
-            )) and peter.childs == 1) {
+                static_cast<int>(144 / peter.mental_factor)))
+            && peter.childs == 1) {
             peter.childs += 1;
             peter.second_child_age = 0;
             log_event("родился ребёнок (всего: %d)", peter.childs);
@@ -98,14 +97,15 @@ void peter_childrens()
 }
 
 
-unsigned int peter_dependent_children_count()
+void peter_dependent_children_count()
 {
-    int k = 0;
+    peter.dependent_childs = 0;
+
     if (peter.childs > 0 and peter.first_child_age < 20) {
-        k += 1; 
+        peter.dependent_childs += 1;
     }
-    else if (peter.childs > 1 and peter.second_child_age < 20) {
-        k += 1;
+
+    if (peter.childs > 1 and peter.second_child_age < 20) {
+        peter.dependent_childs += 1;
     }
-    return k;
 }

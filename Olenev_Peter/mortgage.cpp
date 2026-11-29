@@ -11,9 +11,9 @@ extern Time time;
 #include <cmath>
 #include <vector>
 
-Mortgage mortgage_init(unsigned int room_count) {
+Mortgage mortgage_init(const unsigned int room_count) {
     Mortgage mortgage = {}; 
-Q
+
     if (room_count == 1) {
         mortgage.quad_meters = int_number_generator(36, 40);
     }
@@ -26,8 +26,8 @@ Q
         mortgage.quad_meters = int_number_generator(75, 100);
     }
 
-    mortgage.debt = world.cost_per_quad_meter * mortgage.quad_meters;
-    mortgage.down_payment = 0.2 * mortgage.debt;
+    mortgage.debt = static_cast<RUB>(world.cost_per_quad_meter * mortgage.quad_meters);
+    mortgage.down_payment = static_cast<RUB>(std::round(0.2 * mortgage.debt));
     mortgage.principal_amount = mortgage.debt - mortgage.down_payment;
     mortgage.interest_rate = (world.inflation + 4) / 100.0 / 12.0;
     mortgage.month = 12 * 10;
@@ -36,7 +36,7 @@ Q
     double r = mortgage.interest_rate;
     double t = std::pow(1.0 + r, mortgage.month);
 
-    mortgage.payment = K * (r * t) / (t - 1);
+    mortgage.payment = static_cast<RUB>(K * (r * t) / (t - 1));
     mortgage.room_count = room_count;
     mortgage.active = true;
 
@@ -44,7 +44,9 @@ Q
 }
 
 
-Flat flat_init(RUB cost, unsigned int room_count, unsigned int quad_meters) {
+Flat flat_init(const RUB cost, 
+               const unsigned int room_count, 
+               const unsigned int quad_meters) {
     Flat flat;
 
     flat.quad_meters = quad_meters;
@@ -57,73 +59,73 @@ Flat flat_init(RUB cost, unsigned int room_count, unsigned int quad_meters) {
 }
 
 
-
 bool can_afford_mortgage(Mortgage &candidate, double living_expenses)
 {
-    if (peter.cash < candidate.down_payment) {
-        return false;
-    }
+    MONTHES simulation_month = time.month;
+    YEARS simulation_age = peter.age;
     std::vector<Mortgage> mortgages;
-    RUB payments = candidate.payment;
-    for (Mortgage &mortgage : peter.mortgages) {
-        if (mortgage.active and mortgage.principal_amount > 0) {
+    Mortgage mortgage{};
+    RUB cash = peter.cash;
+    double inflation = world.inflation;
+    double cumulative_inflation = 1;
+    unsigned int mortgages_count = 1;
+
+    for (Mortgage mortgage : peter.mortgages) {
+        if (mortgage.active) {
             mortgages.push_back(mortgage);
-            payments += mortgage.payment;
+            mortgages_count += 1;
         }
     }
     mortgages.push_back(candidate);
 
-    RUB reserve = 6.0 * (living_expenses + payments);
-    RUB cash = peter.cash - candidate.down_payment;
-    if (cash < reserve) {
-        return false;
-    }
+    while (mortgages_count > 0) {
+        RUB mortgages_payment = 0;
+        
 
-    RUB salary_income = peter.month_salary_income;
-    YEARS forecast_age = peter.age;
-    MONTHES forecast_month = time.month;
-    while (!mortgages.empty()) {
-        if (++forecast_month > 12) {
-            forecast_month = 1;
-            forecast_age+=1;
+        for (Mortgage& mortgage : mortgages){
+            if (mortgage.month > 0) {
+            cash -= mortgage.payment;
+            mortgage.month -= 1;
+            }
+            else {
+                mortgage.active = false;
+                mortgages_count -= 1;
+            }
         }
-        cash += (peter.retired or forecast_age >= 70) ? peter.pension : salary_income;
-        cash -= living_expenses;
 
-        for (Mortgage &mortgage : mortgages) {
-            if (mortgage.principal_amount == 0) {
-                continue;
-            }
-            RUB interest = static_cast<RUB>(std::round(
-                mortgage.principal_amount * mortgage.interest_rate));
-            RUB payment = std::min(mortgage.payment, mortgage.principal_amount + interest);
-            if (payment <= interest) {
-                return false;
-            }
-            cash -= payment;
-            mortgage.principal_amount -= payment - interest;
+        if (simulation_age < peter.retirement_age) {
+            cash += static_cast<RUB>(peter.salary*cumulative_inflation);
         }
-        if (cash < reserve) {
+        else {
+            cash += static_cast<RUB>(peter.pension*cumulative_inflation);
+        }
+
+        cash -= static_cast<RUB>(living_expenses*cumulative_inflation);
+
+        if (simulation_month == 12) {
+            simulation_age += 1;
+            simulation_month = 0;
+            cumulative_inflation *= (1 + inflation);
+        }
+        else {
+            simulation_month += 1;
+        }
+
+        if (cash <= 0) {
             return false;
         }
-        mortgages.erase(std::remove_if(mortgages.begin(), mortgages.end(), [](const Mortgage &mortgage) {
-            return mortgage.principal_amount == 0;
-        }), mortgages.end());
+
     }
-    return true;
+    return true;   
 }
+
 
 
 void checking_readiness()
 {
     RUB current_living_expenses = peter.month_expenses_on_food
                                + peter.month_expenses_on_healing
-                               + peter.month_expenses_on_entertainment
-                               + peter.month_salary_tax + peter.month_rent_tax
-                               + peter.month_property_tax
-                               + peter.month_transport_tax
-                               + peter.flats.size() * world.flat_annual_insurance / 12
-                               + (peter.car ? world.car_annual_insurance / 12 : 0);
+                               + peter.month_expenses_on_entertainment;
     peter.living_expenses_history.push_back(current_living_expenses);
     if (peter.living_expenses_history.size() > 12) {
         peter.living_expenses_history.erase(peter.living_expenses_history.begin());
@@ -209,12 +211,11 @@ void peter_mortgage()
         if (payment > interest) {
             mortgage.principal_amount -= payment - interest;
         }
-        if (mortgage.month > 0) {
-            --mortgage.month;
-        }
+
         if (mortgage.principal_amount == 0) {
             mortgage.active = false;
             peter.month_mortgage_paid_off = true;
         }
+        --mortgage.month;
     }
 }

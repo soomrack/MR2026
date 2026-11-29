@@ -1,3 +1,6 @@
+#include <algorithm>   // библиотека готовых алгоритмов
+#include <string>
+
 #include "struct_peter.h"
 #include "struct_world.h"
 #include "struct_time.h"
@@ -8,42 +11,45 @@ extern Person peter;
 extern World world;
 extern Time time;
 
-#include <random>
-#include <algorithm>
-
-void peter_add_mental(MP amount, const char *source)
+void peter_add_mental(const MP amount, const std::string& source)
 {
     peter.mental += amount;
-    peter.mental_factor = peter.mental / 100.0;
+    peter.mental_factor = static_cast<double>(peter.mental / 100.0);
     peter.month_mental_plus += amount;
     peter.month_mental += amount;
     peter.month_mental_pluses.push_back(std::string(source) + ": +" + std::to_string(amount));
 }
 
 
-void peter_remove_mental(MP amount, const char *source)
+void peter_remove_mental(const MP amount, const std::string& source)
 {
     peter.mental -= amount;
-    peter.mental_factor = peter.mental / 100.0;
+    peter.mental_factor = static_cast<double>(peter.mental / 100.0);
     peter.month_mental_loss += amount;
     peter.month_mental -= amount;
     peter.month_mental_losses.push_back(std::string(source) + ": -" + std::to_string(amount));
+    
+    if (peter.mental <= 0 and peter.health > 0.0) {
+        peter.last_damage_source = "депрессия";
+        peter_damage(100.0, "депрессия");
+    }
 }
 
 
-void peter_damage(double amount, const char *)
+void peter_damage(const HP amount, const std::string& source)
 {
     peter.health -= amount;
     if (peter.health < 0.0) {
         peter.health = 0.0;
     }
+    peter.month_damage_sources.push_back(std::string(source) + ": -" + std::to_string(amount));
+    peter.damage_counts[source] += 1;
 }
 
 
 void peter_disease_cold()
 {
     if (int_number_generator(1, 36 * peter.mental_factor) == 1) {
-        peter.count_cold +=1 ;
         peter.month_expenses_on_healing += world.expenses_healing_cold;
         peter_damage(0.1, "простуда");
     }
@@ -53,7 +59,6 @@ void peter_disease_cold()
 void peter_disease_angina()
 {
     if (int_number_generator(1, 720 * peter.mental_factor) == 1) {
-        peter.count_angina += 1;
         peter.month_expenses_on_healing += world.expenses_healing_angina;
         peter_damage(0.5, "ангина");
     }
@@ -63,7 +68,6 @@ void peter_disease_angina()
 void peter_disease_broken_bone()
 {
     if (int_number_generator(1, 1440 * peter.mental_factor) == 1) {
-        peter.count_broken_bone += 1;
         peter.month_expenses_on_healing += world.expenses_healing_broken_bone;
         peter_damage(0.3, "перелом кости");
     }
@@ -100,10 +104,12 @@ void peter_mentality()
         peter_remove_mental(5, "домашние обязанности");
     }
     
-    unsigned int dependent_children = peter_dependent_children_count();
-    if (dependent_children > 0) {
-        peter_add_mental(dependent_children, "дети");
-        peter_remove_mental(3 * dependent_children, "забота о детях");
+    if (peter.childs) {
+        peter_add_mental(peter.childs, "дети");
+    }
+
+    if (peter.dependent_childs > 0) {
+        peter_remove_mental(3 * peter.dependent_childs, "забота о детях");
     }
 
     // Влияние работы на менталку
@@ -138,13 +144,3 @@ void peter_mentality()
     }
 }
 
-
-void peter_month_mental_end()
-{
-    peter.mental = std::min(120, peter.mental);
-    peter.mental_factor = std::max(1, peter.mental) / 100.0;
-    if (peter.mental <= 0 and peter.health > 0.0) {
-        peter.last_damage_source = "депрессия";
-        peter_damage(100.0, "депрессия");
-    }
-}
