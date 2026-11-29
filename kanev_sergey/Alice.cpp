@@ -5,7 +5,7 @@
 #include <cmath>
 #include <random>
 
-using rub = long long; // stored in kopecks to avoid floating-point errors
+using rub = long long; // храним в копейках, чтобы избежать погрешностей
 
 std::vector<std::string> month_name = {
 	"January", "February", "March", "April", "May", "June","July", "August", "September", "October", "November", "December"
@@ -37,8 +37,8 @@ rub calc_percent(rub amount, double percent) {
 	return std::llround(amount * percent / 100.0);
 }
 
-bool check_chance(int chance) {
-	if (random_range(1, 100) <= chance) {
+bool check_chance(double chance) {
+	if (random_range(0, 100) < chance) {
 		return true;
 	}
 	else {
@@ -52,6 +52,7 @@ rub inflation(rub amount, double max_yearly_percent) {
 }
 
 bool check_crisis() {
+	part_of_percent = 4;
 	if (check_chance(15) == true) {
 		std::cout << format_date() << "A crisis year has begun!!!" << std::endl;
 		part_of_percent += random_range(2, 4);
@@ -142,23 +143,74 @@ job_data tutor = create_tutor();
 job_data none = create_none();
 
 struct costs_data {
-	rub food = 0;               // total food expenses
+	rub food = 0;// сумма за еду
 	rub vegatebles = 0;
 	rub meat = 0;
 	rub sweets = 0;
-	rub gazuava = 0;            // snacks and treats
-	rub utilities = 0;          // total utilities + internet
-	rub jkh = 0;                // housing and communal services
+	rub gazuava = 0;// на приколюхи
+	rub utilities = 0;// сумма за ЖКХ + интернет
+	rub jkh = 0;// ЖКХ
 	rub internet = 0;
 	rub medicine = 0;
 	rub education = 0;
 	rub sport = 0;
-	rub rent = 0;               // apartment rent
-	rub household_expenses = 0; // home maintenance and cleaning
+	rub yearly_taxes = 0;// НДФЛ, уплаченный за текущий год
+	rub yearly_deductible_expenses = 0;// траты на медицину, спорт и учёбу за текущий год
+	rub rent = 0;// аренда квартиры
+	rub household_expenses = 0;// содержание дома в чистоте
 	rub taxes = 0;
 	rub total_taxes = 0;
 	rub clothes = 0;
+	rub unexpected_costs = 0;
 };
+
+struct unexpected_costs {
+	rub cost = 0;
+	int points_of_happiness = 0;
+	double chance_to_happen = 0;
+	std::string name = "";
+};
+
+unexpected_costs create_broken_phone() {
+	unexpected_costs u;
+	u.cost = random_range(rubles_to_kopecks(5000), rubles_to_kopecks(15000));
+	u.points_of_happiness = -25;
+	u.chance_to_happen = random_range(0.5, 1.5);
+	u.name = "Phone was broken";
+	return u;
+}
+
+unexpected_costs create_broken_household_appliances() {// бытовая техника
+	unexpected_costs u;
+	u.cost = random_range(rubles_to_kopecks(10000), rubles_to_kopecks(35000));
+	u.points_of_happiness = -40;
+	u.chance_to_happen = random_range(0.5, 1.5);
+	u.name = "Household appliances broke down";
+	return u;
+}
+
+unexpected_costs create_friends_invited_to_event() {
+	unexpected_costs u;
+	u.cost = random_range(rubles_to_kopecks(5000), rubles_to_kopecks(20000));
+	u.points_of_happiness = 35;
+	u.chance_to_happen = random_range(2.0, 4.0);
+	u.name = "Friends invited to event";
+	return u;
+}
+
+void chance_of_unexpected_costs(unexpected_costs& u, double min, double max) {
+	u.chance_to_happen = random_range(min, max);
+}
+
+unexpected_costs broken_phone = create_broken_phone();
+unexpected_costs broken_household_appliances = create_broken_household_appliances();
+unexpected_costs friends_invited_to_event = create_friends_invited_to_event();
+
+void change_chance_of_unexpected_costs() {
+	chance_of_unexpected_costs(broken_phone, 0.5, 1.5);
+	chance_of_unexpected_costs(broken_household_appliances, 0.5, 1.5);
+	chance_of_unexpected_costs(friends_invited_to_event, 2.0, 4.0);
+}
 
 struct disease {
 	double chance_to_death = 0;
@@ -172,7 +224,7 @@ struct disease {
 
 disease create_caries() {
 	disease d;
-	d.fall_sick = 4;
+	d.fall_sick = 1.0;
 	d.chance_to_death = 0;
 	d.chance_to_heal = random_range(85, 95);
 	d.costs_to_heal_per_month = random_range(rubles_to_kopecks(5000), rubles_to_kopecks(15000));
@@ -183,7 +235,7 @@ disease create_caries() {
 
 disease create_cold() {
 	disease d;
-	d.fall_sick = 50;
+	d.fall_sick = 2.0;
 	d.chance_to_death = 0;
 	d.chance_to_heal = random_range(90, 98);
 	d.costs_to_heal_per_month = random_range(rubles_to_kopecks(500), rubles_to_kopecks(2000));
@@ -194,8 +246,8 @@ disease create_cold() {
 
 disease create_respiratory_tract_infection() {
 	disease d;
-	d.fall_sick = 3;
-	d.chance_to_death = random_range(0, 1);
+	d.fall_sick = 1.0;
+	d.chance_to_death = random_range(0.0, 0.5);
 	d.chance_to_heal = random_range(75, 85);
 	d.costs_to_heal_per_month = random_range(rubles_to_kopecks(3000), rubles_to_kopecks(8000));
 	d.points_of_happiness = -15;
@@ -205,7 +257,7 @@ disease create_respiratory_tract_infection() {
 
 disease create_headache() {
 	disease d;
-	d.fall_sick = 15;
+	d.fall_sick = 1.5;
 	d.chance_to_death = 0;
 	d.chance_to_heal = random_range(90, 98);
 	d.costs_to_heal_per_month = random_range(rubles_to_kopecks(300), rubles_to_kopecks(1500));
@@ -216,8 +268,8 @@ disease create_headache() {
 
 disease create_stroke() {
 	disease d;
-	d.fall_sick = 1;
-	d.chance_to_death = random_range(15, 35);
+	d.fall_sick = 0.2;
+	d.chance_to_death = random_range(20, 35);
 	d.chance_to_heal = random_range(70, 85);
 	d.costs_to_heal_per_month = random_range(rubles_to_kopecks(15000), rubles_to_kopecks(35000));
 	d.points_of_happiness = -50;
@@ -225,11 +277,25 @@ disease create_stroke() {
 	return d;
 }
 
+void chances_of_diseases(disease& d, double fall_sick_min, double fall_sick_max, double death_min, double death_max, double heal_min, double heal_max) {
+	d.fall_sick = random_range(fall_sick_min, fall_sick_max);
+	d.chance_to_death = random_range(death_min, death_max);
+	d.chance_to_heal = random_range(heal_min, heal_max);
+}
+
 disease caries = create_caries();
 disease cold = create_cold();
 disease respiratory_tract_infection = create_respiratory_tract_infection();
 disease headache = create_headache();
 disease stroke = create_stroke();
+
+void change_chances_of_diseases() {
+	chances_of_diseases(caries, 0.5, 1.5, 0, 0, 85, 95);
+	chances_of_diseases(cold, 1.0, 3.0, 0, 0, 90, 98);
+	chances_of_diseases(respiratory_tract_infection, 0.5, 1.5, 0.0, 0.5, 75, 85);
+	chances_of_diseases(headache, 1.0, 2.0, 0, 0, 90, 98);
+	chances_of_diseases(stroke, 0.1, 0.3, 20, 35, 70, 85);
+}
 
 struct sick {
 	bool is_caries = false;
@@ -264,6 +330,24 @@ struct person {
 	int cnt_disease = 0;
 };
 
+void process_unexpected_costs(person& p) {
+	if (check_chance(broken_phone.chance_to_happen) == true) {
+		p.costs.unexpected_costs += broken_phone.cost;
+		p.points_of_happiness += broken_phone.points_of_happiness;
+		std::cout << format_date() << p.name << "'s " << broken_phone.name << std::endl;
+	}
+	if (check_chance(friends_invited_to_event.chance_to_happen) == true) {
+		p.costs.unexpected_costs += friends_invited_to_event.cost;
+		p.points_of_happiness += friends_invited_to_event.points_of_happiness;
+		std::cout << format_date() << p.name << "'s " << friends_invited_to_event.name << std::endl;
+	}
+	if (check_chance(broken_household_appliances.chance_to_happen) == true) {
+		p.costs.unexpected_costs += broken_household_appliances.cost;
+		p.points_of_happiness += broken_household_appliances.points_of_happiness;
+		std::cout << format_date() << p.name << "'s " << broken_household_appliances.name << std::endl;
+	}
+}
+
 bool is_sick(person& p, const disease& d) {
 	if (check_chance(d.fall_sick) == true) {
 		std::cout << format_date() << p.name << " fell ill with: " << d.name << std::endl;
@@ -272,7 +356,6 @@ bool is_sick(person& p, const disease& d) {
 			p.is_alive = false;
 		}
 		else {
-			p.costs.medicine += d.costs_to_heal_per_month;
 			p.points_of_happiness += d.points_of_happiness;
 		}
 		return true;
@@ -291,7 +374,6 @@ void check_health(person& p) {
 		}
 		else if (check_chance(caries.chance_to_heal) == true) {
 			p.is_sick.is_caries = false;
-			p.costs.medicine -= caries.costs_to_heal_per_month;
 			std::cout << format_date() << p.name << " recovered from: " << caries.name << std::endl;
 			p.points_of_happiness += 10;
 			p.cnt_disease++;
@@ -306,7 +388,6 @@ void check_health(person& p) {
 		}
 		else if (check_chance(respiratory_tract_infection.chance_to_heal) == true) {
 			p.is_sick.is_respiratory_tract_infection = false;
-			p.costs.medicine -= respiratory_tract_infection.costs_to_heal_per_month;
 			std::cout << format_date() << p.name << " recovered from: " << respiratory_tract_infection.name << std::endl;
 			p.points_of_happiness += 10;
 			p.cnt_disease++;
@@ -321,7 +402,6 @@ void check_health(person& p) {
 		}
 		else if (check_chance(cold.chance_to_heal) == true) {
 			p.is_sick.is_cold = false;
-			p.costs.medicine -= cold.costs_to_heal_per_month;
 			std::cout << format_date() << p.name << " recovered from: " << cold.name << std::endl;
 			p.points_of_happiness += 10;
 			p.cnt_disease++;
@@ -336,7 +416,6 @@ void check_health(person& p) {
 		}
 		else if (check_chance(headache.chance_to_heal) == true) {
 			p.is_sick.is_headache = false;
-			p.costs.medicine -= headache.costs_to_heal_per_month;
 			std::cout << format_date() << p.name << " recovered from: " << headache.name << std::endl;
 			p.points_of_happiness += 10;
 			p.cnt_disease++;
@@ -351,12 +430,30 @@ void check_health(person& p) {
 		}
 		else if (check_chance(stroke.chance_to_heal) == true) {
 			p.is_sick.is_stroke = false;
-			p.costs.medicine -= stroke.costs_to_heal_per_month;
 			std::cout << format_date() << p.name << " recovered from: " << stroke.name << std::endl;
 			p.points_of_happiness += 10;
 			p.cnt_disease++;
 		}
 	}
+}
+
+void inflation_of_unexpected_cost(unexpected_costs& u, double min, double max) {
+	u.cost = inflation(u.cost, part_of_percent + random_range(min, max));
+}
+
+void inflation_of_disease(disease& d, double min, double max){
+	d.costs_to_heal_per_month = inflation(d.costs_to_heal_per_month, part_of_percent + random_range(min, max));
+}
+
+void apply_global_inflation() {
+	inflation_of_unexpected_cost(broken_phone, 1, 3);
+	inflation_of_unexpected_cost(broken_household_appliances, 2, 5);
+	inflation_of_unexpected_cost(friends_invited_to_event, 3, 6);
+	inflation_of_disease(caries, 4, 6);
+	inflation_of_disease(cold, 1, 4);
+	inflation_of_disease(headache, 2, 3);
+	inflation_of_disease(respiratory_tract_infection, 3, 7);
+	inflation_of_disease(stroke, 2, 6);
 }
 
 void apply_monthly_inflation(person& p) {
@@ -365,9 +462,9 @@ void apply_monthly_inflation(person& p) {
 	p.costs.sweets = inflation(p.costs.sweets, part_of_percent + random_range(3, 8));
 	p.costs.gazuava = inflation(p.costs.gazuava, part_of_percent + random_range(1, 2));
 	p.costs.rent = inflation(p.costs.rent, part_of_percent + random_range(4, 8));
+	p.costs.medicine = inflation(p.costs.medicine, part_of_percent + random_range(2, 7));
 	p.costs.household_expenses = inflation(p.costs.household_expenses, part_of_percent + random_range(1, 4));
 	p.costs.sport = inflation(p.costs.sport, part_of_percent + random_range(1, 4));
-	p.costs.medicine = inflation(p.costs.medicine, part_of_percent + random_range(2, 7));
 	p.costs.education = inflation(p.costs.education, part_of_percent + random_range(1, 5));
 	p.costs.internet = inflation(p.costs.internet, part_of_percent + random_range(1, 2));
 	p.costs.clothes = inflation(p.costs.clothes, part_of_percent + random_range(1, 6));
@@ -426,6 +523,25 @@ void apply_monthly_costs(person& p) {
 	pay_costs(p, p.costs.medicine);
 	pay_costs(p, p.costs.sport);
 	pay_costs(p, p.costs.education);
+	rub treatment_costs = 0;
+	if (p.is_sick.is_caries) {
+		treatment_costs += caries.costs_to_heal_per_month;
+	}
+	if (p.is_sick.is_cold) {
+		treatment_costs += cold.costs_to_heal_per_month;
+	}
+	if (p.is_sick.is_headache) {
+		treatment_costs += headache.costs_to_heal_per_month;
+	}
+	if (p.is_sick.is_respiratory_tract_infection) {
+		treatment_costs += respiratory_tract_infection.costs_to_heal_per_month;
+	}
+	if (p.is_sick.is_stroke) {
+		treatment_costs += stroke.costs_to_heal_per_month;
+	}
+	pay_costs(p, treatment_costs);
+	p.costs.yearly_deductible_expenses += p.costs.medicine + p.costs.sport + p.costs.education;
+	pay_costs(p, p.costs.unexpected_costs);
 }
 
 void update_person_age(person& p) {
@@ -462,16 +578,21 @@ void calculate_progressive_ndfl(person& p) {
 		p.costs.taxes = (p.first_job.salary + p.first_job.bonus + p.second_job.salary) * 22 / 100;
 		p.costs.total_taxes += p.costs.taxes;
 	}
+	p.costs.yearly_taxes += p.costs.taxes;
 }
 
 rub process_tax_refund(person& p) {
-	p.refund = (p.costs.education + p.costs.medicine + p.costs.sport) * 13 / 100;
-	if (p.refund > p.costs.total_taxes) {
-		p.refund = p.costs.total_taxes;
+	rub deductible_base = p.costs.yearly_deductible_expenses;
+	rub max_base = rubles_to_kopecks(150000);
+	if (deductible_base > max_base) {
+		deductible_base = max_base;
 	}
-	if (p.refund > rubles_to_kopecks(150000)) {
-		p.refund = rubles_to_kopecks(150000);
+	p.refund = calc_percent(deductible_base, 13.0);
+	if (p.refund > p.costs.yearly_taxes) {
+		p.refund = p.costs.yearly_taxes;
 	}
+	p.costs.yearly_deductible_expenses = 0;
+	p.costs.yearly_taxes = 0;
 	return p.refund;
 }
 
@@ -557,14 +678,17 @@ void update_debt_status(person& p) {
 }
 
 void simulate_month(person& p) {
+	change_chances_of_diseases();
+	change_chance_of_unexpected_costs();
 	if (date.month >= 4 && date.month <= 9) {
-		cold.fall_sick = 4;
+		cold.fall_sick = 1;
 	}
 	else {
-		cold.fall_sick = 12;
+		cold.fall_sick = 3;
 	}
 	check_health(p);
 	if (p.is_alive == true) {
+		process_unexpected_costs(p);
 		process_career_changes(p, p.chance_to_raise, p.chance_to_decrease);
 		rub monthly_income = p.first_job.salary + p.second_job.salary;
 		if (date.month == 12) {
@@ -576,19 +700,20 @@ void simulate_month(person& p) {
 		}
 		add_income(p, monthly_income);
 		calculate_progressive_ndfl(p);
+		apply_monthly_costs(p);
 		if (date.month == 12) {
 			update_person_age(p);
 			p.sum_salary_per_year = 0;
 			add_income(p, process_tax_refund(p));
 			p.refund = 0;
 		}
-		apply_monthly_costs(p);
 		apply_monthly_inflation(p);
 		apply_yearly_inflation(p);
 		update_debt_status(p);
 		index_salary(p.first_job);
 		index_salary(p.second_job);
 		p.points_of_happiness += 10;
+		p.costs.unexpected_costs = 0;
 	}
 }
 
@@ -623,7 +748,7 @@ void compare_money(const person& p1, const person& p2, rub p1x, rub p2y, std::st
 		std::cout << str << ": tie" << std::endl;
 	}
 	if (p1x > p2y) {
-		if (p2y == 0) {
+		if (p2y <= 0) {
 			std::cout << str << ": " << p1.name << ", higher by " << format_money(p1x - p2y) << std::endl;
 		}
 		else {
@@ -635,7 +760,7 @@ void compare_money(const person& p1, const person& p2, rub p1x, rub p2y, std::st
 		}
 	}
 	if (p1x < p2y) {
-		if (p1x == 0) {
+		if (p1x <= 0) {
 			std::cout << str << ": " << p2.name << ", higher by " << format_money(p2y - p1x) << std::endl;
 		}
 		else {
@@ -653,7 +778,7 @@ void compare(const person& p1, const person& p2, rub p1x, rub p2y, std::string s
 		std::cout << str << ": tie" << std::endl;
 	}
 	if (p1x > p2y) {
-		if (p2y == 0) {
+		if (p2y <= 0) {
 			std::cout << str << ": " << p1.name << ", higher by " << (p1x - p2y) << std::endl;
 		}
 		else {
@@ -665,7 +790,7 @@ void compare(const person& p1, const person& p2, rub p1x, rub p2y, std::string s
 		}
 	}
 	if (p1x < p2y) {
-		if (p1x == 0) {
+		if (p1x <= 0) {
 			std::cout << str << ": " << p2.name << ", higher by " << (p2y - p1x) << std::endl;
 		}
 		else {
@@ -705,6 +830,7 @@ int main()
 		}
 		simulate_month(vera);
 		simulate_month(anton);
+		apply_global_inflation();
 		if (date.month == 12) {
 			print_yearly_checkpoint(vera);
 			print_yearly_checkpoint(anton);
