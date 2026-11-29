@@ -1,0 +1,128 @@
+#include <Arduino.h>
+#include <DHT.h>
+#include <math.h>
+
+struct Sensor {
+  float (*read)();
+  float value;
+};
+
+struct Relay {
+  uint8_t pin;
+  uint8_t on_level;
+  bool on_requested;
+
+  void begin() const {
+    apply();
+    pinMode(pin, OUTPUT);
+  }
+
+  void apply() const {
+    const uint8_t off_level = on_level == HIGH ? LOW : HIGH;
+    digitalWrite(pin, on_requested ? on_level : off_level);
+  }
+};
+
+using Rule = void (*)();
+
+struct Temperature_profile {
+  float heating_on;
+  float heating_off;
+  float ventilation_on;
+  float ventilation_off;
+};
+
+const Temperature_profile tomato = {18, 20, 28, 26};
+DHT dht(8, DHT11);
+
+float analog_percent(uint8_t pin, int raw_at_zero, int raw_at_full) {
+  const float percent = 100.0f * (analogRead(pin) - raw_at_zero) /
+                        (raw_at_full - raw_at_zero);
+  return constrain(percent, 0.0f, 100.0f);
+}
+
+float read_air_temperature() {
+  return dht.readTemperature();
+}
+
+float read_air_humidity() {
+  return dht.readHumidity();
+}
+
+float read_soil_moisture() {
+  return analog_percent(A0, 850, 350);
+}
+
+float read_light_level() {
+  return analog_percent(A1, 80, 850);
+}
+
+Sensor air_temperature = {read_air_temperature, NAN};
+Sensor air_humidity = {read_air_humidity, NAN};
+Sensor soil_moisture = {read_soil_moisture, NAN};
+Sensor light_level = {read_light_level, NAN};
+
+Relay fan = {7, HIGH, false};
+Relay heater = {3, HIGH, false};
+Relay lamp = {6, HIGH, false};
+Relay pump = {5, HIGH, false};
+
+void overheat_ventilation() {
+  static bool active = false;
+  const float temperature = air_temperature.value;
+  active = !isnan(temperature) &&
+           (active ? temperature > tomato.ventilation_off
+                   : temperature >= tomato.ventilation_on);
+  if (active) {
+    fan.on_requested = true;
+  }
+}
+
+void heating_with_fan() {
+  static bool active = false;
+  const float temperature = air_temperature.value;
+  active = !isnan(temperature) &&
+           (active ? temperature < tomato.heating_off
+                   : temperature <= tomato.heating_on);
+  if (active) {
+    heater.on_requested = true;
+    fan.on_requested = true;
+  }
+}
+
+Sensor* const sensors[] = {
+  &air_temperature, &air_humidity, &soil_moisture, &light_level
+};
+Relay* const actuators[] = {&fan, &heater, &lamp, &pump};
+Rule const rules[] = {overheat_ventilation, heating_with_fan};
+
+constexpr unsigned long sample_interval_ms = 2500UL;
+unsigned long last_sample_ms = 0;
+
+void setup() {
+  for (Relay* actuator : actuators) {
+    actuator->begin();
+  }
+  dht.begin();
+  last_sample_ms = millis();
+}
+
+void loop() {
+  const unsigned long now_ms = millis();
+  if (now_ms - last_sample_ms < sample_interval_ms) {
+    return;
+  }
+  last_sample_ms = now_ms;
+  for (Sensor* sensor : sensors) {
+    sensor->value = sensor->read();
+  }
+  for (Relay* actuator : actuators) {
+    actuator->on_requested = false;
+  }
+  for (Rule rule : rules) {
+    rule();
+  }
+  for (Relay* actuator : actuators) {
+    actuator->apply();
+  }
+}
