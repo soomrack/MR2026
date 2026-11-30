@@ -104,6 +104,7 @@ std::string format_money(rub amount) {
 }
 
 struct job_data {
+	std::string name = "";
 	rub salary = rubles_to_kopecks(0);
 	double salary_index = 1;
 	double bonus_rate = 0;
@@ -112,6 +113,7 @@ struct job_data {
 
 job_data create_manager() {
 	job_data j;
+	j.name = "Manager";
 	j.salary = rubles_to_kopecks(55000);
 	j.bonus_rate = 0.35;
 	j.salary_index = random_range(1.05, 1.08);
@@ -120,6 +122,7 @@ job_data create_manager() {
 
 job_data create_reporter() {
 	job_data j;
+	j.name = "Reporter";
 	j.salary = rubles_to_kopecks(85000);
 	j.bonus_rate = 0.30;
 	j.salary_index = random_range(1.05, 1.08);
@@ -128,13 +131,23 @@ job_data create_reporter() {
 
 job_data create_tutor() {
 	job_data j;
+	j.name = "Tutor";
 	j.salary = rubles_to_kopecks(25000);
 	j.salary_index = random_range(1.04, 1.07);
 	return j;
 }
 
+job_data create_freelancer() {
+	job_data j;
+	j.name = "Freelancer";
+	j.salary = rubles_to_kopecks(40000);
+	j.salary_index = random_range(1.02, 1.05);
+	return j;
+}
+
 job_data create_none() {
 	job_data j;
+	j.name = "None";
 	j.salary = rubles_to_kopecks(0);
 	return j;
 }
@@ -142,7 +155,32 @@ job_data create_none() {
 job_data manager = create_manager();
 job_data reporter = create_reporter();
 job_data tutor = create_tutor();
+job_data freelancer = create_freelancer();
 job_data none = create_none();
+
+std::vector<std::string> pet_names = {
+	"Galaxy Destroyer", "Man-Eater", "Anchovy", "Max Verstappen", "Crime Boss", "Marcy", "Lord of the Void", "Dark Prince", "Eminem", "Batman", 
+	"Nuclear Reactor", "Thanos", "Gremlin", "Sardine", "Mayonnaise", "Ankle Biter", "Arthur", "Reaper", "Pickles", "Gleb", "Doom Slayer"
+};
+
+struct pet_data {
+	bool is_alive = false;
+	std::string name = "";
+	rub costs = 0;
+	int month_to_live = 0;
+	double rate_of_diseases = 0;
+	int months = 0;
+};
+
+pet_data create_pet() {
+	pet_data p;
+	p.costs = random_range(rubles_to_kopecks(3000), rubles_to_kopecks(8000));
+	p.name = pet_names[std::lround(random_range(0, pet_names.size() - 1))];
+	p.month_to_live = std::lround(random_range(5 * 12, 20 * 12));
+	p.rate_of_diseases = random_range(5, 15) / 12;
+	p.months = 0;
+	return p;
+}
 
 struct costs_data {
 	rub food = 0;// сумма за еду
@@ -337,6 +375,12 @@ struct person {
 	rub mortgage = 0;
 	bool has_own_flat = false;
 	rub net_worth = 0;
+	bool has_first_job = false;
+	bool has_second_job = false;
+	int cnt_of_losing_first_job = 0;
+	int cnt_of_losing_second_job = 0;
+	pet_data pet;
+	rub total_on_pet = 0;
 };
 
 void process_unexpected_costs(person& p) {
@@ -474,6 +518,7 @@ void apply_monthly_inflation(person& p) {
 	p.costs.education = inflation(p.costs.education, part_of_percent + random_range(1, 5));
 	p.costs.internet = inflation(p.costs.internet, part_of_percent + random_range(1, 2));
 	p.costs.clothes = inflation(p.costs.clothes, part_of_percent + random_range(1, 6));
+	p.pet.costs = inflation(p.pet.costs, part_of_percent + random_range(3, 6));
 }
 
 void process_food_expenses(person& p) {
@@ -642,27 +687,74 @@ void index_salary(job_data& job) {
 }
 
 void process_career_changes(person& p, int raise, int decrease) {
-	if (date.month == 7) {
-		if (check_chance(raise)) {
-			p.first_job.salary += std::llround(p.first_job.salary * random_range(7, 13) / 100.0);
-			p.cnt_raises++;
-			std::cout << format_date() << p.name << " got promoted!\n";
-			p.points_of_happiness += 20;
-		}
-		else if (check_chance(decrease)) {
-			p.first_job.salary -= std::llround(p.first_job.salary * random_range(6, 10) / 100.0);
-			p.cnt_decrease++;
-			std::cout << format_date() << p.name << " got demoted :(\n";
-			p.points_of_happiness -= 25;
+	if (p.has_first_job)
+	{
+		if (date.month == 7) {
+			if (check_chance(raise)) {
+				p.first_job.salary += std::llround(p.first_job.salary * random_range(7, 13) / 100.0);
+				p.cnt_raises++;
+				std::cout << format_date() << p.name << " got promoted!\n";
+				p.points_of_happiness += 20;
+			}
+			else if (check_chance(decrease)) {
+				p.first_job.salary -= std::llround(p.first_job.salary * random_range(6, 10) / 100.0);
+				p.cnt_decrease++;
+				std::cout << format_date() << p.name << " got demoted :(\n";
+				p.points_of_happiness -= 25;
+			}
 		}
 	}
+}
+
+void try_adopt_pet(person& p) {
+	if (p.pet.is_alive == false && check_chance(random_range(30.0/12.0, 50.0 /12.0))) {
+		p.pet = create_pet();
+		p.pet.is_alive = true;
+		rub costs = std::lround(random_range(rubles_to_kopecks(8000), rubles_to_kopecks(20000)));
+		p.total_on_pet += costs;
+		pay_costs(p, costs);
+		p.points_of_happiness += std::lround(random_range(35, 60));
+		std::cout << format_date() << p.name << " has new pet. Its name is " << p.pet.name << std::endl;
+	}
+}
+
+void process_pet_expenses(person& p) {
+	if (p.pet.is_alive) {
+		pay_costs(p, p.pet.costs);
+		p.total_on_pet += p.pet.costs;
+		p.points_of_happiness += std::lround(random_range(2, 4));
+		if (check_chance(p.pet.rate_of_diseases * p.pet.months / 12)) {
+			pay_costs(p, p.pet.costs + calc_percent(p.pet.costs, 30));
+			p.total_on_pet += p.pet.costs + calc_percent(p.pet.costs, 30);
+		}
+	}
+}
+
+void update_pet_age(person& p) {
+	if (p.pet.is_alive) {
+		p.pet.months++;
+		if (p.pet.month_to_live == p.pet.months) {
+			p.pet.is_alive = false;
+			p.pet.costs = 0;
+			p.points_of_happiness += std::lround(random_range(-80, -50));
+			std::cout << format_date() << p.name << "'s pet " << p.pet.name << " is dead. RIP" << std::endl;
+		}
+	}
+}
+
+void persons_pet(person& p) {
+	try_adopt_pet(p);
+	process_pet_expenses(p);
+	update_pet_age(p);
 }
 
 person create_vera() {
 	person p;
 	p.name = "Vera";
 	p.age = 22;
+	p.has_first_job = true;
 	p.first_job = manager;
+	p.has_second_job = true;
 	p.second_job = tutor;
 	p.savings = rubles_to_kopecks(30000);
 	p.min_savings = p.savings;
@@ -688,7 +780,9 @@ person create_anton() {
 	person p;
 	p.name = "Anton";
 	p.age = 26;
+	p.has_first_job = true;
 	p.first_job = reporter;
+	p.has_second_job = false;
 	p.second_job = none;
 	p.savings = rubles_to_kopecks(80000);
 	p.min_savings = p.savings;
@@ -752,6 +846,54 @@ rub calc_net_worth(const person& p) {
 	return p.savings + p.deposit + flat_value - p.mortgage;
 }
 
+void process_job_events(person& p) {
+	if (!p.has_second_job) {
+		if (check_chance(20.0)) { //шанс найти, если нет подработки
+			p.has_second_job = true;
+			if (p.name == "Vera") {
+				p.second_job = tutor;
+				std::cout << format_date() << p.name << " found second job: Tutor" << std::endl;
+				p.points_of_happiness += 30;
+			}
+			else {
+				p.second_job = freelancer;
+				std::cout << format_date() << p.name << " found second job: Freelancer" << std::endl;
+				p.points_of_happiness += 30;
+			}
+		}
+	}
+	else if (check_chance(10.0 / 12.0)) { //шанс потерять, если подработка есть
+		p.cnt_of_losing_second_job++;
+		p.has_second_job = false;
+		p.points_of_happiness -= 20;
+		p.second_job = none;
+		std::cout << format_date() << p.name << " lost second job :(" << std::endl;
+	}
+
+	if (!p.has_first_job) {
+		if (check_chance(40.0)) { //шанс найти, если нет основной работы
+			p.has_first_job = true;
+			if (p.name == "Vera") {
+				p.first_job = manager;
+				std::cout << format_date() << p.name << " found first job: Manager" << std::endl;
+				p.points_of_happiness += 50;
+			}
+			else {
+				p.first_job = reporter;
+				std::cout << format_date() << p.name << " found first job: Reporter" << std::endl;
+				p.points_of_happiness += 50;
+			}
+		}
+	}
+	else if (check_chance(8.0 / 12.0)) { //шанс потерять, если основная работа есть
+		p.cnt_of_losing_first_job++;
+		p.has_first_job = false;
+		p.points_of_happiness -= 40;
+		p.first_job = none;
+		std::cout << format_date() << p.name << " lost first job :(" << std::endl;
+	}
+}
+
 void simulate_month(person& p) {
 	p.safety_net = 0;
 	change_chances_of_diseases();
@@ -771,6 +913,7 @@ void simulate_month(person& p) {
 		add_income(p, monthly_income);
 		calculate_progressive_ndfl(p);
 		apply_monthly_costs(p);
+		persons_pet(p);
 		if (date.month == 12) {
 			update_person_age(p);
 			p.sum_salary_per_year = 0;
@@ -789,11 +932,13 @@ void simulate_month(person& p) {
 		index_salary(p.second_job);
 		p.points_of_happiness += 2;
 		p.costs.unexpected_costs = 0;
+		process_job_events(p);
 	}
 }
 
 void print_yearly_checkpoint(const person& p) {
 	std::cout << format_date() << p.name << " (age " << p.age << ") | Balance: " << format_money(p.savings) << "; Deposit: " << format_money(p.deposit) << std::endl;
+	std::cout << p.name << "'s first job: " << p.first_job.name << ", second job: " << p.second_job.name << std::endl;
 }
 
 void print_final_report(person& p) {
@@ -819,13 +964,16 @@ void print_final_report(person& p) {
 	std::cout << "Total income: " << format_money(p.total_income) << std::endl;
 	std::cout << "Total expenses: " << format_money(p.total_costs) << std::endl;
 	std::cout << "Spent on clothes: " << format_money(p.total_on_clothes) << std::endl;
+	std::cout << "Spent on pets: " << format_money(p.total_on_pet) << std::endl;
 	std::cout << "Happiness points: " << p.points_of_happiness << std::endl;
 	std::cout << "Promotions: " << p.cnt_raises << std::endl;
 	std::cout << "Demotions: " << p.cnt_decrease << std::endl;
 	std::cout << "Illnesses: " << p.cnt_disease << std::endl;
 	std::cout << "Total taxes paid: " << format_money(p.costs.total_taxes) << std::endl;
 	std::cout << "Minimum balance: " << format_money(p.min_savings) << std::endl;
-	std::cout << "Months in debt: " << p.month_in_debt << std::endl << std::endl;
+	std::cout << "Months in debt: " << p.month_in_debt << std::endl;
+	std::cout << "Times of losing first job: " << p.cnt_of_losing_first_job << std::endl;
+	std::cout << "Times of losing second job: " << p.cnt_of_losing_second_job << std::endl << std::endl;
 }
 
 void compare_money(const person& p1, const person& p2, rub p1x, rub p2y, std::string str) {
@@ -899,6 +1047,7 @@ void print_comparison_summary(person& p1, person& p2) {
 	compare_money(p1, p2, p1.total_income, p2.total_income, "TOP EARNER");
 	compare_money(p1, p2, p1.total_costs, p2.total_costs, "BIGGEST SPENDER");
 	compare_money(p1, p2, p1.total_on_clothes, p2.total_on_clothes, "FASHIONISTA");
+	compare_money(p1, p2, p1.total_on_pet, p2.total_on_pet, "PET'S OWNER");
 	compare(p1, p2, p1.points_of_happiness, p2.points_of_happiness, "HAPPIEST");
 	compare(p1, p2, p1.cnt_raises, p2.cnt_raises, "CAREER CLIMBER");
 	compare(p1, p2, p1.cnt_decrease, p2.cnt_decrease, "MOST DEMOTIONS");
@@ -913,7 +1062,7 @@ int main()
 	person vera = create_vera();
 	person anton = create_anton();
 
-	int total_months = 15 * 12;
+	int total_months = 25 * 12;
 	for (int step = 0; step < total_months; step++) {
 		if (date.month == 1) {
 			check_crisis();
@@ -921,7 +1070,12 @@ int main()
 		simulate_month(vera);
 		simulate_month(anton);
 		apply_global_inflation();
+
 		if (date.month == 12) {
+			index_salary(manager);
+			index_salary(reporter);
+			index_salary(tutor);
+			index_salary(freelancer);
 			print_yearly_checkpoint(vera);
 			print_yearly_checkpoint(anton);
 			std::cout << std::endl;
