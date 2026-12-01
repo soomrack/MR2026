@@ -2,9 +2,9 @@
 #include <DHT.h>
 #include <DHT_U.h>
 
-#define SOILSENSOR 3 //датчик влажности для земли
+#define SOILSENSOR A0 //датчик влажности для земли
 
-#define DHTPIN 2 //подключение DHT 11 к цифровому 2, этот для воздуха
+#define DHTPIN 8 //подключение DHT 11 к цифровому 2, этот для воздуха
 #define DHTTYPE    DHT11
 
 #define CONTROLBUTTON 3
@@ -29,7 +29,7 @@ void setup() {
   
   dht.begin();
   
-   Serial.println("DHT 11. Humidity sensor. Initialistaion test");
+   Serial.println(F("DHT 11. Запуск"));
      sensor_t sensor;
      sensors_event_t event;
       
@@ -37,14 +37,14 @@ void setup() {
      dht.temperature().getSensor(&sensor);
      dht.temperature().getEvent(&event);
      
-  Serial.println("------------------------------------");
-  Serial.println("Temperature Sensor DHT11 for air");
-  Serial.print  ("Sensor Type: "); Serial.println(sensor.name);
-  Serial.print  ("Driver Ver:  "); Serial.println(sensor.version);
-  Serial.print  ("Unique ID:   "); Serial.println(sensor.sensor_id);
-  Serial.print  ("Max Value:   "); Serial.print(sensor.max_value); Serial.println(F("°C"));
-  Serial.print  ("Min Value:   "); Serial.print(sensor.min_value); Serial.println(F("°C"));
-  Serial.print  ("Resolution:  "); Serial.print(sensor.resolution); Serial.println(F("°C"));
+  Serial.println(F("------------------------------------"));
+  Serial.println(F("Temperature Sensor DHT11 for air"));
+  Serial.print  (F("Sensor Type: ")); Serial.println(sensor.name);
+  Serial.print  (F("Driver Ver:  ")); Serial.println(sensor.version);
+  Serial.print  (F("Unique ID:   ")); Serial.println(sensor.sensor_id);
+  Serial.print  (F("Max Value:   ")); Serial.print(sensor.max_value); Serial.println(F("°C"));
+  Serial.print  (F("Min Value:   ")); Serial.print(sensor.min_value); Serial.println(F("°C"));
+  Serial.print  (F("Resolution:  ")); Serial.print(sensor.resolution); Serial.println(F("°C"));
   Serial.println(F("------------------------------------"));
   if (isnan(event.temperature)) {
     Serial.println(F("DHT11 Точно подключен? Температуру не прочитать"));
@@ -78,13 +78,21 @@ void setup() {
   delayMS = sensor.min_delay / 1000;
 
   int val = analogRead(PHOTORESISTOR);
-  Serial.println("Яркость в момент старта:");
+  Serial.println(F("Яркость в момент старта:"));
   Serial.println(val);
   if (val < 300) {
-    Serial.print("Ярко");
+    Serial.print(F("Ярко"));
   } else {
-    Serial.print("Темно");
+    Serial.print(F("Темно"));
   }
+
+int vlag = analogRead(SOILSENSOR);
+Serial.println (F("Влажность ЗЕМЛИ в момент старта"));
+Serial.println (vlag);
+
+
+
+  
 
 digitalWrite(LAMP, HIGH);
 Serial.println("Лампочка зажглась?");
@@ -143,5 +151,27 @@ void loop() {
     Serial.print(event.relative_humidity);
     Serial.println(F("%"));
   }
+
+
+
+
+
+
+//int val = analogRead(PIN_PHOTO_SENSOR);
+  //Serial.println(val);
+
+  //int ledPower = map(val, 0, 1023, 0, 255); // Преобразуем полученное значение в уровень PWM-сигнала. Чем меньше значение освещенности, тем меньше мощности мы должны подавать на светодиод через ШИМ.
+
+  //analogWrite(PIN_LED, ledPower); // Меняем яркость
+
+int LAMPPOWER =  PHOTORESISTOR * 4;
+digitalWrite (LAMP,LAMPPOWER) ;
+
+
+
+
+
+
+  
 // в зависимости от того или иного ввода меняется значение актуатора.
 }
