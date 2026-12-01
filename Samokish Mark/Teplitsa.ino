@@ -5,24 +5,34 @@
 #define DHTPIN 2 //подключение DHT 11 к цифровому 2
 #define DHTTYPE    DHT11
 
+#define PHOTORESISTOR A0 //фоторезистор на А0 - датчик освещения
+#define LAMP 13 //просто светодиод. сейчас заменяет лампочку
+
+
 DHT_Unified dht(DHTPIN, DHTTYPE);
 
-int MSdelay;
+int delayMS; // - ограничимся 32 секундами максимум
 
 void setup() {
-
+// put your setup code here, to run once:
    Serial.begin(9600);
   // Initialize device.
-  dht.begin();
-  // put your setup code here, to run once:
-// - Датчики:
+
+  // - Датчики:
 //  1. температура воздуха - конкретный датчик
   //2. влажность воздуха - конкретный датчик - 2 в 1 DHT11
+
+  
+  dht.begin();
   
    Serial.println("DHT 11. Humidity sensor. Initialistaion test");
      sensor_t sensor;
+     sensors_event_t event;
+      
      
      dht.temperature().getSensor(&sensor);
+     dht.temperature().getEvent(&event);
+     
   Serial.println("------------------------------------");
   Serial.println("Temperature Sensor DHT11");
   Serial.print  ("Sensor Type: "); Serial.println(sensor.name);
@@ -32,9 +42,18 @@ void setup() {
   Serial.print  ("Min Value:   "); Serial.print(sensor.min_value); Serial.println(F("°C"));
   Serial.print  ("Resolution:  "); Serial.print(sensor.resolution); Serial.println(F("°C"));
   Serial.println(F("------------------------------------"));
+  if (isnan(event.temperature)) {
+    Serial.println(F("DHT11 Точно подключен? Температуру не прочитать"));
+  }
+  else {
+    Serial.print(F("Температура в момент старта:"));
+    Serial.print(event.temperature);
+    Serial.println(F("°C"));
+  }
 
 
      dht.humidity().getSensor(&sensor);
+     dht.humidity().getEvent(&event);
   Serial.println(F("Humidity Sensor DHT11"));
   Serial.print  (F("Sensor Type: ")); Serial.println(sensor.name);
   Serial.print  (F("Driver Ver:  ")); Serial.println(sensor.version);
@@ -43,14 +62,32 @@ void setup() {
   Serial.print  (F("Min Value:   ")); Serial.print(sensor.min_value); Serial.println(F("%"));
   Serial.print  (F("Resolution:  ")); Serial.print(sensor.resolution); Serial.println(F("%"));
   Serial.println(F("------------------------------------"));
+  if (isnan(event.relative_humidity)) {
+    Serial.println(F("DHT11 Точно подключен? Влажность не прочитать"));
+  }
+  else {
+    Serial.println(F("Влажность в момент старта: "));
+    Serial.print(event.relative_humidity);
+    Serial.println(F("%"));
+  }
   // Set delay between sensor readings based on sensor details.
   delayMS = sensor.min_delay / 1000;
 
+  int val = analogRead(PHOTORESISTOR);
+  Serial.println("Яркость в момент старта:");
+  Serial.println(val);
+  if (val < 300) {
+    Serial.print("Ярко");
+  } else {
+    Serial.print("Темно");
+  }
 
+digitalWrite(LAMP, HIGH);
+Serial.println("Лампочка зажглась?");
+delay(5000);
+Serial.println("Лампочка погасла?");
 
-
-
-
+  Serial.println(F("Запуск основоного кода"));
 
 }
 
@@ -65,10 +102,10 @@ void setup() {
   //4. помпа - просто модуль ведь, да? 
   
   // старт - снятие занчений со всех датчиков - проверка на адеватность, какой-то способ визуальнтго подтверждения значений.
-  Serial.begin(9600);
+
   
   // 
- }
+
 
 void loop() {
 // put your main code here, to run repeatedly:
