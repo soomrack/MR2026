@@ -1,0 +1,23 @@
+#include <iostream>
+#include <windows.h>
+using namespace std;
+
+int main()
+{
+	SetConsoleCP(1251);
+	SetConsoleOutputCP(1251);
+
+	double alice_money = 100000; // начальная точка
+	double alice_salary = 80000; // зпшка
+	double alice_food = 20000; // еда
+
+	for (int month = 1; month <= 12; month++)
+	{
+		alice_money = alice_money + alice_salary;
+		alice_money = alice_money - alice_food;
+
+		cout << "Месяц " << month << ": у Алисы " << alice_money << " руб." << endl;
+	}
+
+	return 0;
+}
