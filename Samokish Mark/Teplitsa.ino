@@ -2,11 +2,15 @@
 #include <DHT.h>
 #include <DHT_U.h>
 
-#define DHTPIN 2 //подключение DHT 11 к цифровому 2
+#define SOILSENSOR 3 //датчик влажности для земли
+
+#define DHTPIN 2 //подключение DHT 11 к цифровому 2, этот для воздуха
 #define DHTTYPE    DHT11
 
-#define PHOTORESISTOR A0 //фоторезистор на А0 - датчик освещения
-#define LAMP 13 //просто светодиод. сейчас заменяет лампочку
+#define CONTROLBUTTON 3
+
+#define PHOTORESISTOR A1 //фоторезистор на А1 - датчик освещения
+#define LAMP 6 //просто светодиод. сейчас заменяет лампочку
 
 
 DHT_Unified dht(DHTPIN, DHTTYPE);
@@ -34,7 +38,7 @@ void setup() {
      dht.temperature().getEvent(&event);
      
   Serial.println("------------------------------------");
-  Serial.println("Temperature Sensor DHT11");
+  Serial.println("Temperature Sensor DHT11 for air");
   Serial.print  ("Sensor Type: "); Serial.println(sensor.name);
   Serial.print  ("Driver Ver:  "); Serial.println(sensor.version);
   Serial.print  ("Unique ID:   "); Serial.println(sensor.sensor_id);
@@ -54,7 +58,7 @@ void setup() {
 
      dht.humidity().getSensor(&sensor);
      dht.humidity().getEvent(&event);
-  Serial.println(F("Humidity Sensor DHT11"));
+  Serial.println(F("Humidity Sensor DHT11 for air"));
   Serial.print  (F("Sensor Type: ")); Serial.println(sensor.name);
   Serial.print  (F("Driver Ver:  ")); Serial.println(sensor.version);
   Serial.print  (F("Unique ID:   ")); Serial.println(sensor.sensor_id);
@@ -85,10 +89,17 @@ void setup() {
 digitalWrite(LAMP, HIGH);
 Serial.println("Лампочка зажглась?");
 delay(5000);
+digitalWrite(LAMP, LOW);
 Serial.println("Лампочка погасла?");
 
-  Serial.println(F("Запуск основоного кода"));
 
+Serial.println(F("Нажми кнопку для запуска основного кода"));
+
+  while (digitalRead(CONTROLBUTTON) == HIGH) {
+    // таинственное ожидание старта...
+  }
+  delay(50);  // для избежания дребезга контакта
+  Serial.println(F("Запуск основного кода"));
 }
 
      
