@@ -7,19 +7,19 @@
 
 using RUB = unsigned long long int;
 
-long long int vsego_edy = 0;
-long long int vsego_topliva = 0;
-long long int vsego_kommunalki = 0;
-long long int vsego_na_rabotu = 0;
-long long int vsego_procentov = 0;
-long long int vsego_dosrochno = 0;
+long long int total_food = 0;
+long long int total_fuel = 0;
+long long int total_utilities = 0;
+long long int total_earned = 0;
+long long int total_interest = 0;
+long long int total_prepaid = 0;
 
 // ПРОТОТИПЫ
 
 int rand100();
 int rand10000();
 bool pay(RUB amount);
-RUB rasschitat_platezh(RUB dolg, double stavka, int let);
+RUB calculate_payment(RUB debt, double rate, int years);
 
 // ВСПОМОГАТЕЛЬНЫЕ СТРУКТУРЫ
 
@@ -53,7 +53,7 @@ struct BankAccount {
 
 struct TaxInfo {
     RUB income = 0;
-    RUB ndfl_paid = 0;
+    RUB income_tax_paid = 0;
     int tax_year = 0;
 };
 
@@ -70,48 +70,48 @@ struct Person {
 Person Kirill;
 
 // РАБОТА НА ЗАВОДЕ
-struct Rabota {
-    int razryad = 2;
-    double stavka = 450.0;
-    int norm_chasov = 168;
-    int sverhurochnyh = 0;
-    bool nochnaya_smena = false;
-    int staj = 0;
-    int otpusknyh_dney = 0;
-    int bolnichnyh_dney = 0;
-    bool sokratili = false;
-    RUB premiya = 0;
-    RUB dolg_po_zarplate = 0;
-    bool profsoyuz = true;
+struct Job {
+    int grade = 2;
+    double hourly_rate = 450.0;
+    int standard_hours = 168;
+    int overtime_hours = 0;
+    bool night_shift = false;
+    int seniority = 0;
+    int vacation_days = 0;
+    int sick_days = 0;
+    bool laid_off = false;
+    RUB bonus = 0;
+    RUB wage_arrears = 0;
+    bool union_member = true;
 };
 
-Rabota rabota;
+Job job;
 
 // ИПОТЕКА
-struct Ipoteka {
-    RUB summa = 10'000'000;
-    double stavka = 0.13;
-    int srok_let = 30;
-    RUB ostatok = 0;
-    RUB platezh = 0;
-    int mesyacev_vyplacheno = 0;
+struct Mortgage {
+    RUB loan_amount = 10'000'000;
+    double rate = 0.13;
+    int term_years = 30;
+    RUB balance = 0;
+    RUB payment = 0;
+    int months_paid = 0;
 
-    RUB dosrochno_za_god = 0;
-    bool umenshat_srok = true;
+    RUB prepaid_this_year = 0;
+    bool reduce_term = true;
 
-    double novaya_stavka = 0.0;
-    int refi_god = 0;
+    double new_rate = 0.0;
+    int refi_year = 0;
 
-    RUB strahovka_v_god = 0;
+    RUB insurance_per_year = 0;
 
-    RUB vychet_osnovnoj = 0;
-    RUB vychet_procenty = 0;
-    RUB vozvrat_ozhidaetsya = 0;
+    RUB deduction_principal = 0;
+    RUB deduction_interest = 0;
+    RUB refund_expected = 0;
 
-    bool aktivna = false;
+    bool active = false;
 };
 
-Ipoteka ipoteka;
+Mortgage mortgage;
 
 // РАСХОДЫ
 struct Spends {
@@ -155,8 +155,8 @@ bool pay(RUB amount) {
 }
 
 // РАБОТА: ставки и расчёты
-double stavka_po_razryadu(int r) {
-    switch (r) {
+double rate_by_grade(int g) {
+    switch (g) {
     case 1: return 380.0;
     case 2: return 450.0;
     case 3: return 530.0;
@@ -167,64 +167,64 @@ double stavka_po_razryadu(int r) {
     return 450.0;
 }
 
-void proverit_razryad(int year, int month) {
+void check_promotion(int year, int month) {
     if (month != 1) return;
-    if (rabota.sokratili) return;
+    if (job.laid_off) return;
     if (year % 2 != 0) return;
 
-    int chance = 30 + rabota.staj * 5;
+    int chance = 30 + job.seniority * 5;
     if (chance > 80) chance = 80;
 
-    if (rand100() <= chance and rabota.razryad < 6) {
-        rabota.razryad++;
-        rabota.stavka = stavka_po_razryadu(rabota.razryad);
+    if (rand100() <= chance and job.grade < 6) {
+        job.grade++;
+        job.hourly_rate = rate_by_grade(job.grade);
     }
 }
 
-RUB rasschitat_zarplatu(int year, int month) {
-    if (rabota.sokratili) return 0;
+RUB calculate_salary(int year, int month) {
+    if (job.laid_off) return 0;
 
-    double chasov = rabota.norm_chasov;
+    double hours = job.standard_hours;
 
-    double nochnaya_nadbavka = 0.0;
-    if (rabota.nochnaya_smena) {
-        nochnaya_nadbavka = 0.4 * rabota.stavka * 40;
+    double night_premium = 0.0;
+    if (job.night_shift) {
+        night_premium = 0.4 * job.hourly_rate * 40;
     }
 
-    double sverh = 0.0;
-    if (rabota.sverhurochnyh > 0) {
-        int pervyh = std::min(rabota.sverhurochnyh, 2);
-        int ostalnyh = rabota.sverhurochnyh - pervyh;
-        sverh = pervyh * rabota.stavka * 1.5 + ostalnyh * rabota.stavka * 2.0;
+    double overtime_pay = 0.0;
+    if (job.overtime_hours > 0) {
+        int first_hours = std::min(job.overtime_hours, 2);
+        int remaining_hours = job.overtime_hours - first_hours;
+        overtime_pay = first_hours * job.hourly_rate * 1.5 + remaining_hours * job.hourly_rate * 2.0;
     }
 
-    double osnovnaya = chasov * rabota.stavka;
+    double base_pay = hours * job.hourly_rate;
 
-    double premiya_procent = 0.0;
-    if (month == 12) premiya_procent = 0.30;
-    else if (month == 3 or month == 6 or month == 9) premiya_procent = 0.15;
-    else premiya_procent = 0.05;
+    double bonus_percent = 0.0;
+    if (month == 12) bonus_percent = 0.30;
+    else if (month == 3 or month == 6 or month == 9) bonus_percent = 0.15;
+    else bonus_percent = 0.05;
 
-    rabota.premiya = (RUB)(osnovnaya * premiya_procent);
+    job.bonus = (RUB)(base_pay * bonus_percent);
 
-    double raionnyj = 1.15;
-    double profsoyuz = rabota.profsoyuz ? 0.01 : 0.0;
+    double regional_coef = 1.15;
+    double union_fee = job.union_member ? 0.01 : 0.0;
 
-    double itogo = (osnovnaya + nochnaya_nadbavka + sverh) * raionnyj;
-    itogo = itogo * (1.0 - profsoyuz) + rabota.premiya;
+    double total = (base_pay + night_premium + overtime_pay) * regional_coef;
+    total = total * (1.0 - union_fee) + job.bonus;
 
     if (year == 2029 or year == 2033) {
-        RUB zaderzhka = (RUB)(itogo * 0.20);
-        rabota.dolg_po_zarplate += zaderzhka;
-        itogo -= zaderzhka;
+        RUB delayed = (RUB)(total * 0.20);
+        job.wage_arrears += delayed;
+        total -= delayed;
     }
 
-    return (RUB)itogo;
+    return (RUB)total;
 }
 
-void proverit_sokrashchenie(int year, int month) {
+void check_layoff(int year, int month) {
     if (month != 1) return;
-    if (rabota.sokratili) return;
+    if (job.laid_off) return;
 
     int risk = 0;
     if (year == 2029) risk = 15;
@@ -232,198 +232,198 @@ void proverit_sokrashchenie(int year, int month) {
     if (year == 2030 or year == 2034) risk = 5;
 
     if (risk > 0 and rand100() <= risk) {
-        rabota.sokratili = true;
+        job.laid_off = true;
     }
 }
 
-void otpusknye(int year, int month) {
+void vacation_pay(int year, int month) {
     if (month != 7) return;
-    if (rabota.sokratili) return;
-    if (rabota.otpusknyh_dney < 14) return;
+    if (job.laid_off) return;
+    if (job.vacation_days < 14) return;
 
-    RUB srednyaya = (RUB)(rabota.norm_chasov * rabota.stavka * 1.15);
-    RUB otpusk = srednyaya * 14 / 30;
+    RUB average_pay = (RUB)(job.standard_hours * job.hourly_rate * 1.15);
+    RUB vacation = average_pay * 14 / 30;
 
-    Kirill.cash += otpusk;
-    rabota.otpusknyh_dney -= 14;
-    vsego_na_rabotu += otpusk;
+    Kirill.cash += vacation;
+    job.vacation_days -= 14;
+    total_earned += vacation;
 }
 
-void bolnichnyj(int year, int month) {
-    if (rabota.sokratili) return;
+void sick_pay(int year, int month) {
+    if (job.laid_off) return;
     if (rand100() > 5) return;
-    if (rabota.bolnichnyh_dney <= 0) return;
+    if (job.sick_days <= 0) return;
 
-    int dney = 3 + rand100() % 7;
-    if (dney > rabota.bolnichnyh_dney) dney = rabota.bolnichnyh_dney;
+    int days = 3 + rand100() % 7;
+    if (days > job.sick_days) days = job.sick_days;
 
-    RUB vyplata = (RUB)(dney * rabota.stavka * 0.6);
-    Kirill.cash += vyplata;
-    rabota.bolnichnyh_dney -= dney;
+    RUB payout = (RUB)(days * job.hourly_rate * 0.6);
+    Kirill.cash += payout;
+    job.sick_days -= days;
 }
 
-void rabota_mesyac(int year, int month) {
+void job_month(int year, int month) {
     if (month == 1) {
-        rabota.staj++;
-        rabota.otpusknyh_dney = std::min(rabota.otpusknyh_dney + 28, 56);
-        rabota.bolnichnyh_dney = std::min(rabota.bolnichnyh_dney + 10, 30);
+        job.seniority++;
+        job.vacation_days = std::min(job.vacation_days + 28, 56);
+        job.sick_days = std::min(job.sick_days + 10, 30);
     }
 
     if (month == 12 or month <= 2) {
-        rabota.nochnaya_smena = (rand100() < 60);
-        rabota.sverhurochnyh = 5 + rand100() % 15;
+        job.night_shift = (rand100() < 60);
+        job.overtime_hours = 5 + rand100() % 15;
     }
     else if (month >= 6 and month <= 8) {
-        rabota.nochnaya_smena = (rand100() < 20);
-        rabota.sverhurochnyh = rand100() % 5;
+        job.night_shift = (rand100() < 20);
+        job.overtime_hours = rand100() % 5;
     }
     else {
-        rabota.nochnaya_smena = (rand100() < 40);
-        rabota.sverhurochnyh = rand100() % 10;
+        job.night_shift = (rand100() < 40);
+        job.overtime_hours = rand100() % 10;
     }
 
-    proverit_razryad(year, month);
-    proverit_sokrashchenie(year, month);
-    otpusknye(year, month);
-    bolnichnyj(year, month);
+    check_promotion(year, month);
+    check_layoff(year, month);
+    vacation_pay(year, month);
+    sick_pay(year, month);
 
-    RUB zarplata = rasschitat_zarplatu(year, month);
-    Kirill.cash += zarplata;
-    Kirill.salary = zarplata;
+    RUB salary = calculate_salary(year, month);
+    Kirill.cash += salary;
+    Kirill.salary = salary;
 
-    vsego_na_rabotu += zarplata;
+    total_earned += salary;
 }
 
 // ИПОТЕКА: расчёт
-RUB rasschitat_platezh(RUB dolg, double stavka, int let) {
-    double m = stavka / 12.0;
-    double n = let * 12.0;
-    double koef = (m * pow(1.0 + m, n)) / (pow(1.0 + m, n) - 1.0);
-    return (RUB)(dolg * koef);
+RUB calculate_payment(RUB debt, double rate, int years) {
+    double m = rate / 12.0;
+    double n = years * 12.0;
+    double coef = (m * pow(1.0 + m, n)) / (pow(1.0 + m, n) - 1.0);
+    return (RUB)(debt * coef);
 }
 
-struct RazborPlatezha {
-    RUB procenty;
-    RUB telo;
+struct PaymentBreakdown {
+    RUB interest;
+    RUB principal;
 };
 
-RazborPlatezha razobrat_platezh(RUB dolg, double stavka, RUB platezh) {
-    RazborPlatezha r;
-    r.procenty = (RUB)(dolg * stavka / 12.0);
-    r.telo = platezh - r.procenty;
-    if (r.telo > dolg) r.telo = dolg;
+PaymentBreakdown split_payment(RUB debt, double rate, RUB payment) {
+    PaymentBreakdown r;
+    r.interest = (RUB)(debt * rate / 12.0);
+    r.principal = payment - r.interest;
+    if (r.principal > debt) r.principal = debt;
     return r;
 }
 
-void proverit_refinansirovanie(int year, int month) {
-    if (!ipoteka.aktivna) return;
+void check_refinancing(int year, int month) {
+    if (!mortgage.active) return;
     if (month != 1) return;
-    if (ipoteka.refi_god > 0 and year - ipoteka.refi_god < 3) return;
+    if (mortgage.refi_year > 0 and year - mortgage.refi_year < 3) return;
 
-    double rynok = 0.13;
-    if (year >= 2028) rynok = 0.11;
-    if (year >= 2031) rynok = 0.09;
-    if (year >= 2034) rynok = 0.07;
+    double market_rate = 0.13;
+    if (year >= 2028) market_rate = 0.11;
+    if (year >= 2031) market_rate = 0.09;
+    if (year >= 2034) market_rate = 0.07;
 
-    if (rynok < ipoteka.stavka - 0.01) {
-        ipoteka.stavka = rynok;
-        int ostalo_let = ipoteka.srok_let - ipoteka.mesyacev_vyplacheno / 12;
-        if (ostalo_let < 1) ostalo_let = 1;
-        ipoteka.platezh = rasschitat_platezh(ipoteka.ostatok, ipoteka.stavka, ostalo_let);
-        ipoteka.refi_god = year;
+    if (market_rate < mortgage.rate - 0.01) {
+        mortgage.rate = market_rate;
+        int years_left = mortgage.term_years - mortgage.months_paid / 12;
+        if (years_left < 1) years_left = 1;
+        mortgage.payment = calculate_payment(mortgage.balance, mortgage.rate, years_left);
+        mortgage.refi_year = year;
     }
 }
 
-void dosrochnoe_pogashenie(int year, int month) {
-    if (!ipoteka.aktivna) return;
+void early_repayment(int year, int month) {
+    if (!mortgage.active) return;
     if (month != 12) return;
 
-    RUB svobodno = Kirill.cash;
-    RUB rezerv = Kirill.salary * 2;
-    if (svobodno <= rezerv) return;
+    RUB free_cash = Kirill.cash;
+    RUB reserve = Kirill.salary * 2;
+    if (free_cash <= reserve) return;
 
-    RUB na_dosrochku = svobodno - rezerv;
-    RUB max_dosrochka = ipoteka.ostatok / 10;
-    if (na_dosrochku > max_dosrochka) na_dosrochku = max_dosrochka;
+    RUB prepay_amount = free_cash - reserve;
+    RUB max_prepay = mortgage.balance / 10;
+    if (prepay_amount > max_prepay) prepay_amount = max_prepay;
 
-    Kirill.cash -= na_dosrochku;
-    ipoteka.ostatok -= na_dosrochku;
-    ipoteka.dosrochno_za_god += na_dosrochku;
-    vsego_dosrochno += na_dosrochku;
+    Kirill.cash -= prepay_amount;
+    mortgage.balance -= prepay_amount;
+    mortgage.prepaid_this_year += prepay_amount;
+    total_prepaid += prepay_amount;
 
-    int ostalo_let = ipoteka.srok_let - ipoteka.mesyacev_vyplacheno / 12;
-    if (ostalo_let < 1) ostalo_let = 1;
-    ipoteka.platezh = rasschitat_platezh(ipoteka.ostatok, ipoteka.stavka, ostalo_let);
+    int years_left = mortgage.term_years - mortgage.months_paid / 12;
+    if (years_left < 1) years_left = 1;
+    mortgage.payment = calculate_payment(mortgage.balance, mortgage.rate, years_left);
 }
 
-void strahovka(int year, int month) {
-    if (!ipoteka.aktivna) return;
+void insurance(int year, int month) {
+    if (!mortgage.active) return;
     if (month != 1) return;
-    if (ipoteka.ostatok <= 0) return;
+    if (mortgage.balance <= 0) return;
 
-    RUB strah = (RUB)(ipoteka.summa * 0.008);
-    Kirill.cash -= strah;
-    ipoteka.strahovka_v_god = strah;
+    RUB premium = (RUB)(mortgage.loan_amount * 0.008);
+    Kirill.cash -= premium;
+    mortgage.insurance_per_year = premium;
 }
 
-void nalogovyj_vychet(int year, int month) {
-    if (!ipoteka.aktivna) return;
+void tax_deduction(int year, int month) {
+    if (!mortgage.active) return;
     if (month != 1) return;
-    if (year == ipoteka.refi_god) return;
+    if (year == mortgage.refi_year) return;
 
-    if (ipoteka.vychet_osnovnoj < 2'000'000) {
-        RUB ostatok_vycheta = 2'000'000 - ipoteka.vychet_osnovnoj;
-        RUB za_god = std::min(ostatok_vycheta, Kirill.salary * 12);
-        RUB vozvrat = (RUB)(za_god * 0.13);
-        Kirill.cash += vozvrat;
-        ipoteka.vychet_osnovnoj += za_god;
-        ipoteka.vozvrat_ozhidaetsya += vozvrat;
+    if (mortgage.deduction_principal < 2'000'000) {
+        RUB remaining_deduction = 2'000'000 - mortgage.deduction_principal;
+        RUB for_year = std::min(remaining_deduction, Kirill.salary * 12);
+        RUB refund = (RUB)(for_year * 0.13);
+        Kirill.cash += refund;
+        mortgage.deduction_principal += for_year;
+        mortgage.refund_expected += refund;
     }
 
-    if (ipoteka.vychet_procenty < 3'000'000) {
-        RUB procenty_za_god = (RUB)(ipoteka.ostatok * ipoteka.stavka);
-        RUB ostatok_limita = 3'000'000 - ipoteka.vychet_procenty;
-        RUB za_god = std::min(procenty_za_god, ostatok_limita);
-        RUB vozvrat = (RUB)(za_god * 0.13);
-        Kirill.cash += vozvrat;
-        ipoteka.vychet_procenty += za_god;
-        ipoteka.vozvrat_ozhidaetsya += vozvrat;
+    if (mortgage.deduction_interest < 3'000'000) {
+        RUB interest_for_year = (RUB)(mortgage.balance * mortgage.rate);
+        RUB remaining_limit = 3'000'000 - mortgage.deduction_interest;
+        RUB for_year = std::min(interest_for_year, remaining_limit);
+        RUB refund = (RUB)(for_year * 0.13);
+        Kirill.cash += refund;
+        mortgage.deduction_interest += for_year;
+        mortgage.refund_expected += refund;
     }
 }
 
-void ipoteka_mesyac(int year, int month) {
+void mortgage_month(int year, int month) {
     if (year == 2031 and month == 1) {
-        ipoteka.aktivna = true;
-        ipoteka.ostatok = ipoteka.summa;
-        ipoteka.platezh = rasschitat_platezh(ipoteka.summa, ipoteka.stavka, ipoteka.srok_let);
-        ipoteka.mesyacev_vyplacheno = 0;
-        ipoteka.vychet_osnovnoj = 0;
-        ipoteka.vychet_procenty = 0;
-        ipoteka.vozvrat_ozhidaetsya = 0;
-        ipoteka.dosrochno_za_god = 0;
+        mortgage.active = true;
+        mortgage.balance = mortgage.loan_amount;
+        mortgage.payment = calculate_payment(mortgage.loan_amount, mortgage.rate, mortgage.term_years);
+        mortgage.months_paid = 0;
+        mortgage.deduction_principal = 0;
+        mortgage.deduction_interest = 0;
+        mortgage.refund_expected = 0;
+        mortgage.prepaid_this_year = 0;
     }
 
-    if (!ipoteka.aktivna) return;
-    if (ipoteka.ostatok <= 0) return;
+    if (!mortgage.active) return;
+    if (mortgage.balance <= 0) return;
 
-    proverit_refinansirovanie(year, month);
-    strahovka(year, month);
-    nalogovyj_vychet(year, month);
+    check_refinancing(year, month);
+    insurance(year, month);
+    tax_deduction(year, month);
 
-    RazborPlatezha r = razobrat_platezh(ipoteka.ostatok, ipoteka.stavka, ipoteka.platezh);
+    PaymentBreakdown r = split_payment(mortgage.balance, mortgage.rate, mortgage.payment);
 
-    if (Kirill.cash >= ipoteka.platezh) {
-        Kirill.cash -= ipoteka.platezh;
-        ipoteka.ostatok -= r.telo;
-        if (ipoteka.ostatok < 0) ipoteka.ostatok = 0;
-        ipoteka.mesyacev_vyplacheno++;
-        vsego_procentov += r.procenty;
+    if (Kirill.cash >= mortgage.payment) {
+        Kirill.cash -= mortgage.payment;
+        mortgage.balance -= r.principal;
+        if (mortgage.balance < 0) mortgage.balance = 0;
+        mortgage.months_paid++;
+        total_interest += r.interest;
     }
     else {
-        Kirill.unpaid += ipoteka.platezh;
+        Kirill.unpaid += mortgage.payment;
     }
 
-    dosrochnoe_pogashenie(year, month);
+    early_repayment(year, month);
 }
 
 // ЕДА
@@ -439,39 +439,39 @@ void snacks(int month) {
     }
 }
 
-void eda(int month) {
+void food(int month) {
     spends.food = 11'000;
     spends.snack_price = 300;
     snacks(month);
     pay(spends.food);
     pay(spends.snacks);
-    vsego_edy += spends.food + spends.snacks;
+    total_food += spends.food + spends.snacks;
 }
 
 // КОММУНАЛКА
-void kommunalka(int year, int month) {
+void utilities(int year, int month) {
     if (year < 2031) return;
 
     RUB hw = 150;
     RUB cw = 45;
     RUB el = 7;
     RUB heat = 2350;
-    RUB remont = 30 * 60;
+    RUB repair = 30 * 60;
 
     static std::mt19937 gen(std::random_device{}());
     std::uniform_int_distribution<> cwd(3, 4);
     std::uniform_int_distribution<> hwd(4, 5);
     std::uniform_int_distribution<> ed(75, 110);
 
-    RUB summa = cwd(gen) * cw
+    RUB total = cwd(gen) * cw
         + hwd(gen) * hw
         + ed(gen) * el
-        + remont;
+        + repair;
 
-    if (month >= 10 or month <= 4) summa += heat;
+    if (month >= 10 or month <= 4) total += heat;
 
-    pay(summa);
-    vsego_kommunalki += summa;
+    pay(total);
+    total_utilities += total;
 }
 
 // БАНК
@@ -536,7 +536,7 @@ void banking(int year, int month) {
 }
 
 // НАЛОГИ
-RUB ndfl(RUB income) {
+RUB income_tax(RUB income) {
     RUB t = 0;
     if (income <= 2'400'000) {
         t = income * 13 / 100;
@@ -556,18 +556,18 @@ RUB ndfl(RUB income) {
     return t;
 }
 
-void nalog_mesyac(int year) {
+void tax_month(int year) {
     if (Kirill.tax.tax_year != year) {
         Kirill.tax.income = 0;
-        Kirill.tax.ndfl_paid = 0;
+        Kirill.tax.income_tax_paid = 0;
         Kirill.tax.tax_year = year;
     }
     RUB prev = Kirill.tax.income;
     RUB now = prev + Kirill.salary;
-    RUB diff = ndfl(now) - ndfl(prev);
+    RUB diff = income_tax(now) - income_tax(prev);
     pay(diff);
     Kirill.tax.income = now;
-    Kirill.tax.ndfl_paid += diff;
+    Kirill.tax.income_tax_paid += diff;
 }
 
 // МАШИНА
@@ -614,7 +614,7 @@ void car_month(int year, int month) {
     double liters = dist * Kirill.car.fuel_consumption / 100.0;
     spends.fuel = (RUB)(liters * Kirill.car.fuel_price);
     pay(spends.fuel);
-    vsego_topliva += spends.fuel;
+    total_fuel += spends.fuel;
 }
 
 // СИМУЛЯЦИЯ
@@ -623,11 +623,11 @@ void run() {
     int month = 9;
 
     while (!(year == 2036 and month == 9)) {
-        rabota_mesyac(year, month);
-        nalog_mesyac(year);
-        eda(month);
-        ipoteka_mesyac(year, month);
-        kommunalka(year, month);
+        job_month(year, month);
+        tax_month(year);
+        food(month);
+        mortgage_month(year, month);
+        utilities(year, month);
         banking(year, month);
         car_month(year, month);
 
@@ -641,20 +641,20 @@ void setup() {
     Kirill.cash = 25'000;
     Kirill.salary = 100'000;
 
-    rabota.razryad = 2;
-    rabota.stavka = stavka_po_razryadu(2);
-    rabota.staj = 0;
-    rabota.otpusknyh_dney = 14;
-    rabota.bolnichnyh_dney = 10;
+    job.grade = 2;
+    job.hourly_rate = rate_by_grade(2);
+    job.seniority = 0;
+    job.vacation_days = 14;
+    job.sick_days = 10;
 
     Kirill.bank.savings = 0;
     Kirill.bank.savings_rate = 0.08;
     Kirill.bank.save_percent = 0.20;
 
-    ipoteka.summa = 15'000'000;
-    ipoteka.stavka = 0.13;
-    ipoteka.srok_let = 30;
-    ipoteka.aktivna = false;
+    mortgage.loan_amount = 15'000'000;
+    mortgage.rate = 0.13;
+    mortgage.term_years = 30;
+    mortgage.active = false;
 }
 
 // ОТЧЁТ 
@@ -665,26 +665,26 @@ void report() {
     printf("=== ИТОГИ 10 ЛЕТ ===\n\n");
 
     printf("РАБОТА НА ЗАВОДЕ\n");
-    printf("  Разряд:              %d\n", rabota.razryad);
-    printf("  Ставка:              %.0f руб/час\n", rabota.stavka);
-    printf("  Стаж:                %d лет\n", rabota.staj);
-    printf("  Сократили:           %s\n", rabota.sokratili ? "да" : "нет");
-    printf("  Долг по зарплате:    %llu\n", rabota.dolg_po_zarplate);
-    printf("  Всего заработано:    %lld\n\n", vsego_na_rabotu);
+    printf("  Разряд:              %d\n", job.grade);
+    printf("  Ставка:              %.0f руб/час\n", job.hourly_rate);
+    printf("  Стаж:                %d лет\n", job.seniority);
+    printf("  Сократили:           %s\n", job.laid_off ? "да" : "нет");
+    printf("  Долг по зарплате:    %llu\n", job.wage_arrears);
+    printf("  Всего заработано:    %lld\n\n", total_earned);
 
     printf("ИПОТЕКА\n");
-    if (ipoteka.aktivna) {
-        printf("  Сумма:               %llu\n", ipoteka.summa);
-        printf("  Ставка:              %.2f%%\n", ipoteka.stavka * 100);
-        printf("  Срок:                %d лет\n", ipoteka.srok_let);
-        printf("  Остаток долга:       %llu\n", ipoteka.ostatok);
-        printf("  Платёж в месяц:      %llu\n", ipoteka.platezh);
-        printf("  Выплачено месяцев:   %d\n", ipoteka.mesyacev_vyplacheno);
-        printf("  Проценты всего:      %lld\n", vsego_procentov);
-        printf("  Досрочно всего:      %lld\n", vsego_dosrochno);
-        printf("  Вычет основной:      %llu\n", ipoteka.vychet_osnovnoj);
-        printf("  Вычет по процентам:  %llu\n", ipoteka.vychet_procenty);
-        printf("  Страховка в год:     %llu\n", ipoteka.strahovka_v_god);
+    if (mortgage.active) {
+        printf("  Сумма:               %llu\n", mortgage.loan_amount);
+        printf("  Ставка:              %.2f%%\n", mortgage.rate * 100);
+        printf("  Срок:                %d лет\n", mortgage.term_years);
+        printf("  Остаток долга:       %llu\n", mortgage.balance);
+        printf("  Платёж в месяц:      %llu\n", mortgage.payment);
+        printf("  Выплачено месяцев:   %d\n", mortgage.months_paid);
+        printf("  Проценты всего:      %lld\n", total_interest);
+        printf("  Досрочно всего:      %lld\n", total_prepaid);
+        printf("  Вычет основной:      %llu\n", mortgage.deduction_principal);
+        printf("  Вычет по процентам:  %llu\n", mortgage.deduction_interest);
+        printf("  Страховка в год:     %llu\n", mortgage.insurance_per_year);
     }
     else {
         printf("  Ипотека не бралась\n");
@@ -701,9 +701,9 @@ void report() {
         Kirill.bank.savings + dep_total);
 
     printf("РАСХОДЫ\n");
-    printf("  Еда:                 %lld\n", vsego_edy);
-    printf("  Топливо:             %lld\n", vsego_topliva);
-    printf("  Коммуналка:          %lld\n", vsego_kommunalki);
+    printf("  Еда:                 %lld\n", total_food);
+    printf("  Топливо:             %lld\n", total_fuel);
+    printf("  Коммуналка:          %lld\n", total_utilities);
     printf("  Неоплачено:          %llu\n\n", Kirill.unpaid);
 
     printf("МАШИНА\n");
