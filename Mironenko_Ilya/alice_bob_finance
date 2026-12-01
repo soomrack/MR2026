@@ -3,32 +3,119 @@
 #include <iomanip>
 using namespace std;
 
+// ---------- Временные события ----------
+
+// Премия в декабре
+bool is_december(int month)
+{
+    return month % 12 == 0;
+}
+
+// Начало нового года
+bool is_new_year(int month)
+{
+    return month % 12 == 1 && month > 1;
+}
+
+// ---------- Доходы ----------
+
+// Начисляет месячную зарплату
+void alice_receive_salary(double& money, double salary)
+{
+    money = money + salary;
+}
+
+// В декабре начисляет годовую премию
+void alice_receive_bonus(double& money, double bonus, int month)
+{
+    if (is_december(month))
+    {
+        money = money + bonus;
+    }
+}
+
+// В январе зарплата проиндексируется
+void alice_salary_indexation(double& salary, double indexation, int month)
+{
+    if (is_new_year(month))
+    {
+        salary = salary * indexation;
+    }
+}
+
+// ---------- Расходы ----------
+
+void alice_pay_food(double& money, double food_cost)
+{
+    money = money - food_cost;
+}
+
+void alice_pay_utilities(double& money, double utilities_cost)
+{
+    money = money - utilities_cost;
+}
+
+void alice_pay_subscriptions(double& money, double subscriptions_cost)
+{
+    money = money - subscriptions_cost;
+}
+
+void alice_pay_gym(double& money, double gym_cost)
+{
+    money = money - gym_cost;
+}
+
+void apply_food_inflation(double& food_cost, double food_inflation, int month)
+{
+    if (is_new_year(month))
+    {
+        food_cost = food_cost * food_inflation;
+    }
+}
+
+// ---------- Вывод ----------
+
+// Состояние на конец месяца.
+void print_month_report(double money, int month)
+{
+    cout << "Месяц " << month << ": у Алисы " << money << " руб." << endl;
+}
+
+// ---------- Главная функция ----------
+
 int main()
 {
-	SetConsoleCP(1251);
-	SetConsoleOutputCP(1251);
-	cout << fixed << setprecision(2);
+    SetConsoleCP(1251);
+    SetConsoleOutputCP(1251);
+    cout << fixed << setprecision(2);
 
-	double alice_money = 100000; // начальная точка
-	double alice_salary = 80000; // зпшка
-	double alice_food = 20000; // еда
-	double alice_utilities = 6000; //коммуналка
-	double alice_subscriptions = 500; //подписки
+    double alice_money = 100000;        // стартовые деньги
+    double alice_salary = 80000;        // зарплата в месяц
+    double alice_bonus = 50000;         // премия в декабре
+    double alice_food = 20000;          // еда в месяц
+    double alice_utilities = 6000;      // коммуналка в месяц
+    double alice_subscriptions = 500;   // подписки в месяц
+    double alice_gym = 3000;            // зал спортивный
+    double salary_indexation = 1.05;    // индексация зарплаты
+    double food_inflation = 1.08;       // инфляция на еду
 
-	for (int month = 1; month <= 240; month++)
-	{
-		alice_money = alice_money + alice_salary;
-		alice_money = alice_money - alice_food;
-		alice_money = alice_money - alice_subscriptions;
-		alice_money = alice_money - alice_utilities;
+    int simulation_months = 240;        // 20 лет
 
-		if (month % 12 == 0)
-		{
-			alice_money = alice_money + 50000;
-		}
+    for (int month = 1; month <= simulation_months; month++)
+    {
+        apply_food_inflation(alice_food, food_inflation, month);
 
-		cout << "Месяц " << month << ": у Алисы " << alice_money << " руб." << endl;
-	}
+        alice_salary_indexation(alice_salary, salary_indexation, month);
+        alice_receive_salary(alice_money, alice_salary);
+        alice_receive_bonus(alice_money, alice_bonus, month);
 
-	return 0;
+        alice_pay_food(alice_money, alice_food);
+        alice_pay_utilities(alice_money, alice_utilities);
+        alice_pay_subscriptions(alice_money, alice_subscriptions);
+        alice_pay_gym(alice_money, alice_gym);
+
+        print_month_report(alice_money, month);
+    }
+
+    return 0;
 }
