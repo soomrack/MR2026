@@ -1943,6 +1943,16 @@ void simulation()
 
     while (year * 12 + month < planned_end || ivan.mortgage_balance > 0)
     {
+        if (month == 1)
+        {
+            alice_tax_refund();
+            ivan_record_tax_refund(ivan, mortgage_budget);
+            ivan_record_tax_refund(ivan_savings, savings_budget);
+
+            alice_update_yearly_budget();
+            ivan_update_yearly_budget(ivan, mortgage_housing);
+            ivan_update_yearly_budget(ivan_savings, savings_housing);
+        }
         std::cout << "\nYear: " << year
                   << ", Month: " << month << '\n';
 
@@ -2015,18 +2025,10 @@ void simulation()
         }
 
         month++;
-        if (month > 12 && !final_month)
+        if (month > 12)
         {
-            month = 1;
+            month=1;
             year++;
-
-            alice_tax_refund();
-            ivan_record_tax_refund(ivan, mortgage_budget);
-            ivan_record_tax_refund(ivan_savings, savings_budget);
-
-            alice_update_yearly_budget();
-            ivan_update_yearly_budget(ivan, mortgage_housing);
-            ivan_update_yearly_budget(ivan_savings, savings_housing);
         }
     }
 
