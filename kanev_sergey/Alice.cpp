@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <random>
+#include <iomanip>
 
 using rub = long long; // храним в копейках, чтобы избежать погрешностей
 
@@ -20,9 +21,72 @@ struct sim_date {
 
 sim_date date;
 
-std::string format_date() {
-	std::string year_month = "[" + std::to_string(date.year) + ", " + month_name[date.month - 1] + "] ";
-	return year_month;
+int log_mode = 2;
+
+const std::string RESET = "\033[0m";
+const std::string BOLD = "\033[1m";
+const std::string RED = "\033[31m";
+const std::string GREEN = "\033[32m";
+const std::string YELLOW = "\033[33m";
+const std::string CYAN = "\033[36m";
+const std::string MAGENTA = "\033[35m";
+const std::string GRAY = "\033[90m";
+
+std::string get_tag_color(const std::string& tag) {
+	if (tag == "[LIFE]" || tag == "[CRISIS]") {
+		return RED;
+	}
+	else if (tag == "[HOME]") {
+		return GREEN;
+	}
+	else if (tag == "[JOB]") {
+		return CYAN;
+	}
+	else if (tag == "[PET]") {
+		return MAGENTA;
+	}
+	else if (tag == "[MED]" || tag == "[VET]" || tag == "[EVENT]") {
+		return YELLOW;
+	}
+	return RESET;
+}
+
+void choose_log_mod() {
+	int prom_log_mode;
+	std::cout << "Choose log mod:" << std::endl;
+	std::cout << "1 - Summary table only" << std::endl;
+	std::cout << "2 - Key milestones + table" << std::endl;
+	std::cout << "3 - Full chronicle + table" << std::endl;
+	std::cin >> prom_log_mode;
+	if (prom_log_mode == 1) {
+		log_mode = 1;
+	}
+	else if (prom_log_mode == 3) {
+		log_mode = 3;
+	}
+	std::cout << "\033[2J\033[H";
+}
+
+void log_event(int min_level, const std::string& tag, const std::string& text) {
+	if (log_mode >= min_level) {
+		std::string short_month_name = "[" + month_name[date.month - 1].substr(0, 3) + "] ";
+		std::string long_tag = tag;
+		std::string critical_situation = "";
+		if (get_tag_color(tag) == RED) {
+			critical_situation = get_tag_color(tag);
+		}
+		std::cout << GRAY << short_month_name << RESET << std::left << get_tag_color(tag) << std::setw(9) << long_tag << RESET << critical_situation << text << RESET << std::endl;
+		std::cout << std::endl;
+	}
+}
+
+void print_year_header() {
+	if (log_mode >= 2) {
+		if (date.month == 1) {
+			std::cout << BOLD << CYAN << "====================== " << date.year << " ======================" << RESET << std::endl;
+			std::cout << std::endl;
+		}
+	}
 }
 
 std::random_device rd;
@@ -52,16 +116,16 @@ rub inflation(rub amount, double max_yearly_percent) {
 }
 
 bool check_crisis() {
+	if (date.month != 1) {
+		return false;
+	}
 	part_of_percent = 4;
 	if (check_chance(15) == true) {
-		std::cout << format_date() << "A crisis year has begun!!!" << std::endl;
+		log_event(2, "[CRISIS]", "A crisis year has begun!!!");
 		part_of_percent += random_range(2, 4);
 		return true;
 	}
-	else {
-		part_of_percent = 4;
-		return false;
-	}
+	return false;
 }
 
 rub rubles_to_kopecks(rub rubles) {
@@ -114,7 +178,7 @@ struct job_data {
 job_data create_manager() {
 	job_data j;
 	j.name = "Manager";
-	j.salary = rubles_to_kopecks(55000);
+	j.salary = rubles_to_kopecks(65000);
 	j.bonus_rate = 0.35;
 	j.salary_index = random_range(1.05, 1.08);
 	return j;
@@ -140,7 +204,7 @@ job_data create_tutor() {
 job_data create_freelancer() {
 	job_data j;
 	j.name = "Freelancer";
-	j.salary = rubles_to_kopecks(40000);
+	j.salary = rubles_to_kopecks(15000);
 	j.salary_index = random_range(1.02, 1.05);
 	return j;
 }
@@ -159,7 +223,7 @@ job_data freelancer = create_freelancer();
 job_data none = create_none();
 
 std::vector<std::string> pet_names = {
-	"Galaxy Destroyer", "Man-Eater", "Anchovy", "Max Verstappen", "Crime Boss", "Marcy", "Lord of the Void", "Dark Prince", "Eminem", "Batman", 
+	"Galaxy Destroyer", "Man-Eater", "Anchovy", "Max Verstappen", "Crime Boss", "Marcy", "Lord of the Void", "Dark Prince", "Eminem", "Batman",
 	"Nuclear Reactor", "Thanos", "Gremlin", "Sardine", "Mayonnaise", "Ankle Biter", "Arthur", "Reaper", "Pickles", "Gleb", "Doom Slayer"
 };
 
@@ -381,33 +445,41 @@ struct person {
 	int cnt_of_losing_second_job = 0;
 	pet_data pet;
 	rub total_on_pet = 0;
+	std::string status = "Alive";
+	rub own_flat_value = 0;
 };
 
 void process_unexpected_costs(person& p) {
 	if (check_chance(broken_phone.chance_to_happen) == true) {
 		p.costs.unexpected_costs += broken_phone.cost;
 		p.points_of_happiness += broken_phone.points_of_happiness;
-		std::cout << format_date() << p.name << "'s " << broken_phone.name << std::endl;
+		std::string text1 = p.name + "'s " + broken_phone.name;
+		log_event(3, "[EVENT]", text1);
 	}
 	if (check_chance(friends_invited_to_event.chance_to_happen) == true) {
 		p.costs.unexpected_costs += friends_invited_to_event.cost;
 		p.points_of_happiness += friends_invited_to_event.points_of_happiness;
-		std::cout << format_date() << p.name << "'s " << friends_invited_to_event.name << std::endl;
+		std::string text1 = p.name + "'s " + friends_invited_to_event.name;
+		log_event(3, "[EVENT]", text1);
 	}
 	if (check_chance(broken_household_appliances.chance_to_happen) == true) {
 		p.costs.unexpected_costs += broken_household_appliances.cost;
 		p.points_of_happiness += broken_household_appliances.points_of_happiness;
-		std::cout << format_date() << p.name << "'s " << broken_household_appliances.name << std::endl;
+		std::string text1 = p.name + "'s " + broken_household_appliances.name;
+		log_event(3, "[EVENT]", text1);
 	}
 }
 
 bool is_sick(person& p, const disease& d) {
 	if (check_chance(d.fall_sick) == true) {
 		p.cnt_disease++;
-		std::cout << format_date() << p.name << " fell ill with: " << d.name << std::endl;
+		std::string text1 = p.name + " fell ill with: " + d.name;
+		log_event(3, "[MED]", text1);
 		if (check_chance(d.chance_to_death) == true) {
-			std::cout << format_date() << p.name << " passed away :(" << std::endl;
+			std::string text2 = p.name + " passed away :(";
+			log_event(2, "[LIFE]", text2);
 			p.is_alive = false;
+			p.status = "Dead";
 		}
 		else {
 			p.points_of_happiness += d.points_of_happiness;
@@ -428,7 +500,8 @@ void check_health(person& p) {
 		}
 		else if (check_chance(caries.chance_to_heal) == true) {
 			p.is_sick.is_caries = false;
-			std::cout << format_date() << p.name << " recovered from: " << caries.name << std::endl;
+			std::string text1 = p.name + " recovered from: " + caries.name;
+			log_event(3, "[MED]", text1);
 			p.points_of_happiness += 10;
 		}
 	}
@@ -441,7 +514,8 @@ void check_health(person& p) {
 		}
 		else if (check_chance(respiratory_tract_infection.chance_to_heal) == true) {
 			p.is_sick.is_respiratory_tract_infection = false;
-			std::cout << format_date() << p.name << " recovered from: " << respiratory_tract_infection.name << std::endl;
+			std::string text1 = p.name + " recovered from: " + respiratory_tract_infection.name;
+			log_event(3, "[MED]", text1);
 			p.points_of_happiness += 10;
 		}
 	}
@@ -454,7 +528,8 @@ void check_health(person& p) {
 		}
 		else if (check_chance(cold.chance_to_heal) == true) {
 			p.is_sick.is_cold = false;
-			std::cout << format_date() << p.name << " recovered from: " << cold.name << std::endl;
+			std::string text1 = p.name + " recovered from: " + cold.name;
+			log_event(3, "[MED]", text1);
 			p.points_of_happiness += 10;
 		}
 	}
@@ -467,7 +542,8 @@ void check_health(person& p) {
 		}
 		else if (check_chance(headache.chance_to_heal) == true) {
 			p.is_sick.is_headache = false;
-			std::cout << format_date() << p.name << " recovered from: " << headache.name << std::endl;
+			std::string text1 = p.name + " recovered from: " + headache.name;
+			log_event(3, "[MED]", text1);
 			p.points_of_happiness += 10;
 		}
 	}
@@ -480,7 +556,8 @@ void check_health(person& p) {
 		}
 		else if (check_chance(stroke.chance_to_heal) == true) {
 			p.is_sick.is_stroke = false;
-			std::cout << format_date() << p.name << " recovered from: " << stroke.name << std::endl;
+			std::string text1 = p.name + " recovered from: " + stroke.name;
+			log_event(3, "[MED]", text1);
 			p.points_of_happiness += 10;
 		}
 	}
@@ -503,7 +580,7 @@ void apply_global_inflation() {
 	inflation_of_disease(headache, 2, 3);
 	inflation_of_disease(respiratory_tract_infection, 3, 7);
 	inflation_of_disease(stroke, 2, 6);
-	price_of_own_flat = inflation(price_of_own_flat, part_of_percent + random_range(5, 9));
+	price_of_own_flat = inflation(price_of_own_flat, part_of_percent + random_range(10, 14));
 }
 
 void apply_monthly_inflation(person& p) {
@@ -511,7 +588,7 @@ void apply_monthly_inflation(person& p) {
 	p.costs.meat = inflation(p.costs.meat, part_of_percent + random_range(2, 6));
 	p.costs.sweets = inflation(p.costs.sweets, part_of_percent + random_range(3, 8));
 	p.costs.gazuava = inflation(p.costs.gazuava, part_of_percent + random_range(1, 2));
-	p.costs.rent = inflation(p.costs.rent, part_of_percent + random_range(4, 8));
+	p.costs.rent = inflation(p.costs.rent, part_of_percent + random_range(6, 10));
 	p.costs.medicine = inflation(p.costs.medicine, part_of_percent + random_range(2, 7));
 	p.costs.household_expenses = inflation(p.costs.household_expenses, part_of_percent + random_range(1, 4));
 	p.costs.sport = inflation(p.costs.sport, part_of_percent + random_range(1, 4));
@@ -560,14 +637,15 @@ void process_mortage(person& p) {
 	if (p.is_alive == false) {
 		return;
 	}
-	const double yearly_rate = 12.5;
-	const double monthly_rate_percent = yearly_rate / 12.0; // ~1.04% в месяц
+	const double yearly_rate = 10.5;
+	const double monthly_rate_percent = yearly_rate / 12.0; // ~0.875% в месяц
 	if (p.has_own_flat == false) {
 		rub initial_payment = calc_percent(price_of_own_flat, 20);
 		if (p.deposit >= initial_payment) {
 			p.has_own_flat = true;
 			p.points_of_happiness += 80;
-			std::cout << format_date() << p.name << " bought a flat for " << format_money(price_of_own_flat) << "!!!" << std::endl;
+			std::string text1 = p.name + " bought a flat for " + format_money(price_of_own_flat) + "!!!";
+			log_event(2, "[HOME]", text1);
 			p.deposit -= initial_payment;
 			p.total_costs += initial_payment;
 			p.mortgage = price_of_own_flat - initial_payment;
@@ -586,7 +664,8 @@ void process_mortage(person& p) {
 		if (p.mortgage <= 0) {
 			p.mortgage = 0;
 			p.costs.for_mortage = 0;
-			std::cout << format_date() << p.name << " paid off the mortgage!!!" << std::endl;
+			std::string text1 = p.name + " paid off the mortgage!!!";
+			log_event(2, "[HOME]", text1);
 			p.points_of_happiness += 100;
 		}
 	}
@@ -693,13 +772,15 @@ void process_career_changes(person& p, int raise, int decrease) {
 			if (check_chance(raise)) {
 				p.first_job.salary += std::llround(p.first_job.salary * random_range(7, 13) / 100.0);
 				p.cnt_raises++;
-				std::cout << format_date() << p.name << " got promoted!\n";
+				std::string text1 = p.name + " got promoted!";
+				log_event(2, "[JOB]", text1);
 				p.points_of_happiness += 20;
 			}
 			else if (check_chance(decrease)) {
 				p.first_job.salary -= std::llround(p.first_job.salary * random_range(6, 10) / 100.0);
 				p.cnt_decrease++;
-				std::cout << format_date() << p.name << " got demoted :(\n";
+				std::string text1 = p.name + " got demoted :(";
+				log_event(2, "[JOB]", text1);
 				p.points_of_happiness -= 25;
 			}
 		}
@@ -707,14 +788,15 @@ void process_career_changes(person& p, int raise, int decrease) {
 }
 
 void try_adopt_pet(person& p) {
-	if (p.pet.is_alive == false && check_chance(random_range(30.0/12.0, 50.0 /12.0))) {
+	if (p.pet.is_alive == false && check_chance(random_range(30.0 / 12.0, 50.0 / 12.0))) {
 		p.pet = create_pet();
 		p.pet.is_alive = true;
 		rub costs = std::lround(random_range(rubles_to_kopecks(8000), rubles_to_kopecks(20000)));
 		p.total_on_pet += costs;
 		pay_costs(p, costs);
 		p.points_of_happiness += std::lround(random_range(35, 60));
-		std::cout << format_date() << p.name << " has new pet. Its name is " << p.pet.name << std::endl;
+		std::string text1 = p.name + " has new pet. Its name is " + p.pet.name;
+		log_event(2, "[PET]", text1);
 	}
 }
 
@@ -724,6 +806,8 @@ void process_pet_expenses(person& p) {
 		p.total_on_pet += p.pet.costs;
 		p.points_of_happiness += std::lround(random_range(2, 4));
 		if (check_chance(p.pet.rate_of_diseases * p.pet.months / 12)) {
+			std::string text1 = p.name + " had a visit to the vet";
+			log_event(3, "[VET]", text1);
 			pay_costs(p, p.pet.costs + calc_percent(p.pet.costs, 30));
 			p.total_on_pet += p.pet.costs + calc_percent(p.pet.costs, 30);
 		}
@@ -737,7 +821,8 @@ void update_pet_age(person& p) {
 			p.pet.is_alive = false;
 			p.pet.costs = 0;
 			p.points_of_happiness += std::lround(random_range(-80, -50));
-			std::cout << format_date() << p.name << "'s pet " << p.pet.name << " is dead. RIP" << std::endl;
+			std::string text1 = p.name + "'s pet " + p.pet.name + " is dead. RIP";
+			log_event(2, "[PET]", text1);
 		}
 	}
 }
@@ -806,7 +891,7 @@ person create_anton() {
 
 void update_debt_status(person& p) {
 	if (p.savings < 0) {
-		pay_costs(p, calc_percent(-p.savings, 20.0/ 12.0));
+		pay_costs(p, calc_percent(-p.savings, 20.0 / 12.0));
 		p.month_in_debt++;
 		p.points_of_happiness -= 15;
 		p.has_been_in_debt = true;
@@ -828,14 +913,14 @@ void process_deposit(person& p) {
 		p.savings += withdraw;
 	}
 	if (p.deposit > 0) {
-		double yearly_rate = random_range(part_of_percent + 4.0, part_of_percent + 8.0);
+		double yearly_rate = random_range(part_of_percent + 3.0, part_of_percent + 6.0);
 		rub percent = calc_percent(p.deposit, yearly_rate / 12.0);
 		p.deposit += percent;
 		p.total_income += percent;
 	}
 }
 
-rub calc_net_worth(const person& p) {
+rub calc_net_worth(person& p) {
 	rub flat_value = 0;
 	if (p.has_own_flat) {
 		flat_value = price_of_own_flat;
@@ -843,54 +928,62 @@ rub calc_net_worth(const person& p) {
 	else {
 		flat_value = 0;
 	}
+	p.own_flat_value = flat_value;
+	p.net_worth = p.savings + p.deposit + flat_value - p.mortgage;
 	return p.savings + p.deposit + flat_value - p.mortgage;
 }
 
 void process_job_events(person& p) {
 	if (!p.has_second_job) {
-		if (check_chance(20.0)) { //шанс найти, если нет подработки
+		if (check_chance(10.0)) { // шанс найти, если нет подработки
 			p.has_second_job = true;
 			if (p.name == "Vera") {
 				p.second_job = tutor;
-				std::cout << format_date() << p.name << " found second job: Tutor" << std::endl;
+				std::string text1 = p.name + " found second job: Tutor";
+				log_event(2, "[JOB]", text1);
 				p.points_of_happiness += 30;
 			}
 			else {
 				p.second_job = freelancer;
-				std::cout << format_date() << p.name << " found second job: Freelancer" << std::endl;
+				std::string text1 = p.name + " found second job: Freelancer";
+				log_event(2, "[JOB]", text1);
 				p.points_of_happiness += 30;
 			}
 		}
 	}
-	else if (check_chance(10.0 / 12.0)) { //шанс потерять, если подработка есть
+	else if (check_chance(12.0 / 12.0)) { // шанс потерять, если подработка есть
 		p.cnt_of_losing_second_job++;
 		p.has_second_job = false;
 		p.points_of_happiness -= 20;
 		p.second_job = none;
-		std::cout << format_date() << p.name << " lost second job :(" << std::endl;
+		std::string text1 = p.name + " lost second job :(";
+		log_event(2, "[JOB]", text1);
 	}
 
 	if (!p.has_first_job) {
-		if (check_chance(40.0)) { //шанс найти, если нет основной работы
+		if (check_chance(40.0)) { // шанс найти, если нет основной работы
 			p.has_first_job = true;
 			if (p.name == "Vera") {
 				p.first_job = manager;
-				std::cout << format_date() << p.name << " found first job: Manager" << std::endl;
+				std::string text1 = p.name + " found first job: Manager";
+				log_event(2, "[JOB]", text1);
 				p.points_of_happiness += 50;
 			}
 			else {
 				p.first_job = reporter;
-				std::cout << format_date() << p.name << " found first job: Reporter" << std::endl;
+				std::string text1 = p.name + " found first job: Reporter";
+				log_event(2, "[JOB]", text1);
 				p.points_of_happiness += 50;
 			}
 		}
 	}
-	else if (check_chance(8.0 / 12.0)) { //шанс потерять, если основная работа есть
+	else if (check_chance(8.0 / 12.0)) { // шанс потерять, если основная работа есть
 		p.cnt_of_losing_first_job++;
 		p.has_first_job = false;
 		p.points_of_happiness -= 40;
 		p.first_job = none;
-		std::cout << format_date() << p.name << " lost first job :(" << std::endl;
+		std::string text1 = p.name + " lost first job :(";
+		log_event(2, "[JOB]", text1);
 	}
 }
 
@@ -936,137 +1029,152 @@ void simulate_month(person& p) {
 	}
 }
 
-void print_yearly_checkpoint(const person& p) {
-	std::cout << format_date() << p.name << " (age " << p.age << ") | Balance: " << format_money(p.savings) << "; Deposit: " << format_money(p.deposit) << std::endl;
-	std::cout << p.name << "'s first job: " << p.first_job.name << ", second job: " << p.second_job.name << std::endl;
-}
-
-void print_final_report(person& p) {
-	p.net_worth = calc_net_worth(p);
-	std::cout << "=== Final Report: " << p.name << " ===" << std::endl;
-	if (p.is_alive == true) {
-		std::cout << "Status: Alive" << std::endl;
+void end_of_the_year(person& p) {
+	std::string text = "Unemployed";
+	if (p.has_first_job && p.has_second_job) {
+		text = p.first_job.name + " + " + p.second_job.name;
+	}
+	if (p.has_first_job && !p.has_second_job) {
+		text = p.first_job.name;
+	}
+	if (!p.has_first_job && p.has_second_job) {
+		text = p.second_job.name;
+	}
+	if (calc_net_worth(p) >= 0) {
+		std::cout << GRAY << "| " << RESET << std::setw(6) << p.name << "(" << p.age << ")" << GRAY << " | " << RESET
+			<< "Net Worth: " << GREEN << std::setw(20) << format_money(calc_net_worth(p)) << RESET << GRAY << " | " << RESET << std::left << std::setw(32) << text << std::endl;
 	}
 	else {
-		std::cout << "Status: Deceased" << std::endl;
+		std::cout << GRAY << "| " << RESET << std::setw(6) << p.name << "(" << p.age << ")" << GRAY << " | " << RESET
+			<< "Net Worth: " << RED << std::setw(20) << format_money(calc_net_worth(p)) << RESET << GRAY << " | " << RESET << std::left << std::setw(32) << text << std::endl;
 	}
-	std::cout << "Age: " << p.age << std::endl;
-	std::cout << "Current balance: " << format_money(p.savings) << std::endl;
-	std::cout << "Money on deposit: " << format_money(p.deposit) << std::endl;
-	std::cout << "Mortgage: " << format_money(p.mortgage) << std::endl;
-	std::cout << "Net Worth: " << format_money(p.net_worth) << std::endl;
-	if (p.has_own_flat) {
-		std::cout << "Own flat value: " << format_money(price_of_own_flat) << std::endl;
+}
+
+void print_yearly_checkpoint(person& p1, person& p2) {
+	if (log_mode >= 2) {
+		std::cout << std::left << GRAY << std::setw(9) << "Year End" << RESET;
+		end_of_the_year(p1);
+		std::cout << std::left << std::setw(9) << " ";
+		end_of_the_year(p2);
+	}
+}
+
+void print_table_divider() {
+	std::cout << "+------------------------" << "+------------------------" << "+------------------------" << "+----------------------------------------+" << std::endl;
+}
+
+void print_table_section(const std::string& title) {
+	std::string long_title = " --- " + title + " ---";
+	std::cout << "|" << BOLD << CYAN << std::setw(24) << long_title << RESET << "|" << std::setw(24) << " " << "|" << std::setw(24) << " " << "| " << std::setw(39) << " " << "|" << std::endl;
+}
+
+void print_table_row(const std::string& label, const std::string& val1, const std::string& val2, const std::string& diff) {
+	if (!val1.empty() && val1[0] == '-') {
+		std::cout << "| " << std::setw(22) << label << " |" << std::right << RED << std::setw(23) << val1 << RESET << " |";
+	}
+	if (!val1.empty() && val1[0] != '-') {
+		std::cout << "| " << std::setw(22) << label << " |" << std::right << std::setw(23) << val1 << " |";
+	}
+	if (!val2.empty() && val2[0] == '-') {
+		std::cout << RED << std::setw(23) << val2 << RESET << " | " << std::left << std::setw(39) << diff << "|" << std::endl;
+	}
+	if (!val2.empty() && val2[0] != '-') {
+		std::cout << std::setw(23) << val2 << " | " << std::left << std::setw(39) << diff << "|" << std::endl;
+	}
+}
+
+std::string format_money_diff(const person& p1, const person& p2, rub v1, rub v2) {
+	if (v1 == v2) {
+		return "Tie";
+	}
+	else if (v1 > v2) {
+		if (v2 <= 0) {
+			return p1.name + " (" + format_money(v1 - v2) + ")";
+		}
+		else {
+			long long diff_percent = std::llround(static_cast<double>(v1 - v2) / v2 * 100);
+			return p1.name + " (" + format_money(v1 - v2) + ", +" + std::to_string(diff_percent) + "%)";
+		}
 	}
 	else {
-		std::cout << "Own flat value: None" << std::endl;
-	}
-	std::cout << "Total income: " << format_money(p.total_income) << std::endl;
-	std::cout << "Total expenses: " << format_money(p.total_costs) << std::endl;
-	std::cout << "Spent on clothes: " << format_money(p.total_on_clothes) << std::endl;
-	std::cout << "Spent on pets: " << format_money(p.total_on_pet) << std::endl;
-	std::cout << "Happiness points: " << p.points_of_happiness << std::endl;
-	std::cout << "Promotions: " << p.cnt_raises << std::endl;
-	std::cout << "Demotions: " << p.cnt_decrease << std::endl;
-	std::cout << "Illnesses: " << p.cnt_disease << std::endl;
-	std::cout << "Total taxes paid: " << format_money(p.costs.total_taxes) << std::endl;
-	std::cout << "Minimum balance: " << format_money(p.min_savings) << std::endl;
-	std::cout << "Months in debt: " << p.month_in_debt << std::endl;
-	std::cout << "Times of losing first job: " << p.cnt_of_losing_first_job << std::endl;
-	std::cout << "Times of losing second job: " << p.cnt_of_losing_second_job << std::endl << std::endl;
-}
-
-void compare_money(const person& p1, const person& p2, rub p1x, rub p2y, std::string str) {
-	if (p1x == p2y) {
-		std::cout << str << ": tie" << std::endl;
-	}
-	if (p1x > p2y) {
-		if (p2y <= 0) {
-			std::cout << str << ": " << p1.name << ", higher by " << format_money(p1x - p2y) << std::endl;
+		if (v1 <= 0) {
+			return p2.name + " (" + format_money(v2 - v1) + ")";
 		}
 		else {
-			long long diff_percent = std::llround(static_cast<double>(p1x - p2y) / p2y * 100);
-			if (diff_percent < 0) {
-				diff_percent *= -1;
-			}
-			std::cout << str << ": " << p1.name << ", higher by " << format_money(p1x - p2y) << " (" << diff_percent << "%)" << std::endl;
-		}
-	}
-	if (p1x < p2y) {
-		if (p1x <= 0) {
-			std::cout << str << ": " << p2.name << ", higher by " << format_money(p2y - p1x) << std::endl;
-		}
-		else {
-			long long diff_percent = std::llround(static_cast<double>(p2y - p1x) / p1x * 100);
-			if (diff_percent < 0) {
-				diff_percent *= -1;
-			}
-			std::cout << str << ": " << p2.name << ", higher by " << format_money(p2y - p1x) << " (" << diff_percent << "%)" << std::endl;
+			long long diff_percent = std::llround(static_cast<double>(v2 - v1) / v1 * 100);
+			return p2.name + " (" + format_money(v2 - v1) + ", +" + std::to_string(diff_percent) + "%)";
 		}
 	}
 }
 
-void compare(const person& p1, const person& p2, rub p1x, rub p2y, std::string str) {
-	if (p1x == p2y) {
-		std::cout << str << ": tie" << std::endl;
+std::string format_int_diff(const person& p1, const person& p2, rub v1, rub v2) {
+	if (v1 == v2) {
+		return "Tie";
 	}
-	if (p1x > p2y) {
-		if (p2y <= 0) {
-			std::cout << str << ": " << p1.name << ", higher by " << (p1x - p2y) << std::endl;
+	else if (v1 > v2) {
+		if (v2 <= 0) {
+			return p1.name + " (" + std::to_string(v1 - v2) + ")";
 		}
 		else {
-			long long diff_percent = std::llround(static_cast<double>(p1x - p2y) / p2y * 100);
-			if (diff_percent < 0) {
-				diff_percent *= -1;
-			}
-			std::cout << str << ": " << p1.name << ", higher by " << (p1x - p2y) << " (" << diff_percent << "%)" << std::endl;
+			long long diff_percent = std::llround(static_cast<double>(v1 - v2) / v2 * 100);
+			return p1.name + " (" + std::to_string(v1 - v2) + ", +" + std::to_string(diff_percent) + "%)";
 		}
 	}
-	if (p1x < p2y) {
-		if (p1x <= 0) {
-			std::cout << str << ": " << p2.name << ", higher by " << (p2y - p1x) << std::endl;
+	else {
+		if (v1 <= 0) {
+			return p2.name + " (" + std::to_string(v2 - v1) + ")";
 		}
 		else {
-			long long diff_percent = std::llround(static_cast<double>(p2y - p1x) / p1x * 100);
-			if (diff_percent < 0) {
-				diff_percent *= -1;
-			}
-			std::cout << str << ": " << p2.name << ", higher by " << (p2y - p1x) << " (" << diff_percent << "%)" << std::endl;
+			long long diff_percent = std::llround(static_cast<double>(v2 - v1) / v1 * 100);
+			return p2.name + " (" + std::to_string(v2 - v1) + ", +" + std::to_string(diff_percent) + "%)";
 		}
 	}
 }
 
-void print_comparison_summary(person& p1, person& p2) {
-	p1.net_worth = calc_net_worth(p1);
-	p2.net_worth = calc_net_worth(p2);
-	std::cout << "=== MODEL COMPARISON ===" << std::endl;
-	compare_money(p1, p2, p1.savings, p2.savings, "CARD");
-	compare_money(p1, p2, p1.deposit, p2.deposit, "TOP SAVER");
-	compare_money(p1, p2, p1.mortgage, p2.mortgage, "REMAINING MORTGAGE");
-	compare_money(p1, p2, p1.net_worth, p2.net_worth, "TOP NET WORTH");
-	compare_money(p1, p2, p1.total_income, p2.total_income, "TOP EARNER");
-	compare_money(p1, p2, p1.total_costs, p2.total_costs, "BIGGEST SPENDER");
-	compare_money(p1, p2, p1.total_on_clothes, p2.total_on_clothes, "FASHIONISTA");
-	compare_money(p1, p2, p1.total_on_pet, p2.total_on_pet, "PET'S OWNER");
-	compare(p1, p2, p1.points_of_happiness, p2.points_of_happiness, "HAPPIEST");
-	compare(p1, p2, p1.cnt_raises, p2.cnt_raises, "CAREER CLIMBER");
-	compare(p1, p2, p1.cnt_decrease, p2.cnt_decrease, "MOST DEMOTIONS");
-	compare(p1, p2, p1.cnt_disease, p2.cnt_disease, "MOST ILLNESSES");
-	compare_money(p1, p2, p1.costs.total_taxes, p2.costs.total_taxes, "TOP TAXPAYER");
-	compare_money(p1, p2, p1.min_savings, p2.min_savings, "SAFETY NET");
-	compare(p1, p2, p1.month_in_debt, p2.month_in_debt, "MOST MONTHS IN DEBT");
+std::string format_one_fraction_two(const person& p, int v1, int v2) {
+	return std::to_string(v1) + " / " + std::to_string(v2);
+}
+
+void print_final_table(person& p1, person& p2) {
+	print_table_divider();
+	std::string str1 = " " + p1.name + ": " + p1.status + ", age " + std::to_string(p1.age);
+	std::string str2 = " " + p2.name + ": " + p2.status + ", age " + std::to_string(p2.age);
+	std::cout << "|" << std::left << BOLD << CYAN << std::setw(24) << " METRIC" << RESET << "|" << std::setw(24) << str1 << "|" << std::setw(24) << str2 << "|" << BOLD << CYAN << std::setw(40) << " DIFFERENCE" << RESET << "|" << std::endl;
+	print_table_divider();
+	print_table_section("ASSETS");
+	print_table_row("Net Worth", format_money(p1.net_worth), format_money(p2.net_worth), format_money_diff(p1, p2, p1.net_worth, p2.net_worth));
+	print_table_row("Card Balance", format_money(p1.savings), format_money(p2.savings), format_money_diff(p1, p2, p1.savings, p2.savings));
+	print_table_row("Deposit", format_money(p1.deposit), format_money(p2.deposit), format_money_diff(p1, p2, p1.deposit, p2.deposit));
+	print_table_row("Own Flat Value", format_money(p1.own_flat_value), format_money(p2.own_flat_value), format_money_diff(p1, p2, p1.own_flat_value, p2.own_flat_value));
+	print_table_row("Remaining Mortgage", format_money(p1.mortgage), format_money(p2.mortgage), format_money_diff(p1, p2, p1.mortgage, p2.mortgage));
+	print_table_row("Min Balance", format_money(p1.min_savings), format_money(p2.min_savings), format_money_diff(p1, p2, p1.min_savings, p2.min_savings));
+	print_table_divider();
+	print_table_section("CASH FLOW");
+	print_table_row("Total Income", format_money(p1.total_income), format_money(p2.total_income), format_money_diff(p1, p2, p1.total_income, p2.total_income));
+	print_table_row("Total Expenses", format_money(p1.total_costs), format_money(p2.total_costs), format_money_diff(p1, p2, p1.total_costs, p2.total_costs));
+	print_table_row("Taxes Paid", format_money(p1.costs.total_taxes), format_money(p2.costs.total_taxes), format_money_diff(p1, p2, p1.costs.total_taxes, p2.costs.total_taxes));
+	print_table_row("Spent on Clothes", format_money(p1.total_on_clothes), format_money(p2.total_on_clothes), format_money_diff(p1, p2, p1.total_on_clothes, p2.total_on_clothes));
+	print_table_row("Spent on Pets", format_money(p1.total_on_pet), format_money(p2.total_on_pet), format_money_diff(p1, p2, p1.total_on_pet, p2.total_on_pet));
+	print_table_divider();
+	print_table_section("LIFE STATS");
+	print_table_row("Happiness", std::to_string(p1.points_of_happiness), std::to_string(p2.points_of_happiness), format_int_diff(p1, p2, p1.points_of_happiness, p2.points_of_happiness));
+	print_table_row("Raises / Demotions", format_one_fraction_two(p1, p1.cnt_raises, p1.cnt_decrease), format_one_fraction_two(p2, p2.cnt_raises, p2.cnt_decrease), "-");
+	print_table_row("Job Losses (1st / 2nd)", format_one_fraction_two(p1, p1.cnt_of_losing_first_job, p1.cnt_of_losing_second_job), format_one_fraction_two(p2, p2.cnt_of_losing_first_job, p2.cnt_of_losing_second_job), "-");
+	print_table_row("Illnesses", std::to_string(p1.cnt_disease), std::to_string(p2.cnt_disease), format_int_diff(p1, p2, p1.cnt_disease, p2.cnt_disease));
+	print_table_row("Months in Debt", std::to_string(p1.month_in_debt), std::to_string(p2.month_in_debt), format_int_diff(p1, p2, p1.month_in_debt, p2.month_in_debt));
+	print_table_divider();
 }
 
 int main()
 {
+	choose_log_mod();
 	person vera = create_vera();
 	person anton = create_anton();
 
 	int total_months = 25 * 12;
 	for (int step = 0; step < total_months; step++) {
-		if (date.month == 1) {
-			check_crisis();
-		}
+		print_year_header();
+		check_crisis();
 		simulate_month(vera);
 		simulate_month(anton);
 		apply_global_inflation();
@@ -1076,15 +1184,13 @@ int main()
 			index_salary(reporter);
 			index_salary(tutor);
 			index_salary(freelancer);
-			print_yearly_checkpoint(vera);
-			print_yearly_checkpoint(anton);
+			print_yearly_checkpoint(vera, anton);
 			std::cout << std::endl;
 		}
 		next_month();
 	}
-	print_final_report(vera);
-	std::cout << "\n";
-	print_final_report(anton);
-	print_comparison_summary(vera, anton);
+	calc_net_worth(vera);
+	calc_net_worth(anton);
+	print_final_table(vera, anton);
 	return 0;
 }
