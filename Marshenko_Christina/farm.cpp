@@ -1,6 +1,18 @@
 #include <stdio.h>
 
 
+#define HEATER_PIN 3
+#define PUMP_PIN 5
+#define LAMP_PIN 6
+#define FAN_PIN 7
+
+#define DHT_PIN 8
+#define SOIL_PIN A0
+#define LIGHT_PIN A1
+
+#define DHT_TYPE DHT11
+
+
 class Thermometer {
 public:
     int temperature;  // Celcius
