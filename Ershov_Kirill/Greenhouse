@@ -1,24 +1,23 @@
 #include <DHT.h>
 
-// ================= PINS AND HARDWARE SETTINGS =================
 #define PIN_DHT    9    // датчик температуры и влажности воздуха
-#define PIN_LIGHT  A0   // датчик освещённости
-#define PIN_SOIL   A1   // датчик влажности почвы
+#define PIN_LIGHT  A1   // датчик освещённости
+#define PIN_SOIL   A0   // датчик влажности почвы
 #define PIN_FAN    7    // реле вентилятора
 #define PIN_LAMP   6    // реле лампы
 #define PIN_PUMP   5    // реле помпы
 #define PIN_HEATER 4    // реле нагревателя
 
-#define DHT_TYPE DHT22  // если не работает - попробуйте DHT11
+#define DHT_TYPE DHT11  
 
-#define RELAY_ON  HIGH  // реле включается высоким уровнем
+#define RELAY_ON  HIGH  
 #define RELAY_OFF LOW
 
-#define START_HOUR 12   // час суток в момент включения Arduino (часов реального времени нет)
+#define START_HOUR 16   
 
 #define COUNT(array) (sizeof(array) / sizeof(array[0]))
 
-// ================= CLIMATE PROFILES =================
+//CLIMATE PROFILES
 struct Climate {
   const char* name;
   float minTemp, maxTemp;         // допустимая температура, °C
@@ -32,17 +31,15 @@ struct Climate {
 Climate TOMATO_CLIMATE        = {"Tomatoes",     15, 30, 70, 770, 300, 22, 6, 120, 5};
 Climate LEAFY_GREENS_CLIMATE  = {"Leafy greens", 12, 25, 75, 700, 400, 23, 5,  90, 5};
 
-Climate* currentClimate = &TOMATO_CLIMATE;   // <-- переключение климата: поменять одну строку
+Climate* currentClimate = &TOMATO_CLIMATE;   
 
-// ================= COMMON CONSTANTS =================
+// COMMON CONSTANTS
 const float TEMP_HYSTERESIS     = 2.0;         // гистерезис температуры
 const float HUMIDITY_HYSTERESIS = 5.0;         // гистерезис влажности
 const unsigned long PUMP_RUN_TIME_MS  = 7000UL;    // работа помпы, мс
 const unsigned long PUMP_WAIT_TIME_MS = 60000UL;   // пауза после полива, мс
 
-// ================= TIME =================
-// Время считается от включения платы. Для точного времени подключите часы DS3231
-// и поменяйте только эту функцию.
+// TIME
 unsigned long getMinutesOfDay() {
   return (START_HOUR * 60UL + millis() / 60000UL) % 1440UL;
 }
@@ -55,7 +52,7 @@ bool isNight(const Climate& climate) {
   return hour >= climate.nightStartHour && hour < climate.nightEndHour;
 }
 
-// ================= SENSORS =================
+// SENSORS
 class Sensor {
 public:
   const char* name;
@@ -86,10 +83,7 @@ public:
   void update() { value = analogRead(pin); isValid = true; }
 };
 
-// ================= ACTUATORS =================
-// Алгоритмы только "просят" включить устройство (requestOn),
-// а итоговое решение применяется один раз за проход (apply).
-// Поэтому несколько алгоритмов могут управлять одним вентилятором и не мешают друг другу.
+// ACTUATORS
 class Actuator {
   int pin;
   bool isRequested = false;
@@ -102,7 +96,7 @@ public:
   void apply()     { isOn = isRequested; digitalWrite(pin, isOn ? RELAY_ON : RELAY_OFF); isRequested = false; }
 };
 
-// ================= REGULATION ALGORITHMS =================
+// REGULATION ALGORITHMS
 class Regulator {
 public:
   virtual void run(const Climate& climate) = 0;
@@ -121,7 +115,7 @@ public:
   }
 };
 
-// 2. Полив: работа -> пауза -> проверка, пока почва сухая
+// 2. Полив: работа - пауза - проверка сухости почвы
 class PumpRegulator : public Regulator {
   Sensor& soilSensor;
   Actuator& pump;
@@ -147,7 +141,7 @@ public:
   }
 };
 
-// 3 и 4. Температура: жарко -> вентилятор; холодно -> нагреватель и вентилятор
+// 3 и 4. Температура: жарко - вентилятор; холодно - нагреватель и вентилятор
 class TemperatureRegulator : public Regulator {
   Sensor& temperatureSensor;
   Actuator& fan;
@@ -170,7 +164,7 @@ public:
   }
 };
 
-// 5. Влажность воздуха: высокая -> проветривать
+// 5. Влажность воздуха: высокая - вентилятор
 class HumidityRegulator : public Regulator {
   Sensor& humiditySensor;
   Actuator& fan;
@@ -198,7 +192,7 @@ public:
   }
 };
 
-// ================= GREENHOUSE COMPOSITION =================
+// GREENHOUSE COMPOSITION
 
 // Sensors
 AirTemperatureSensor airTemperature("Air temperature");
@@ -214,7 +208,7 @@ Actuator lamp("Lamp", PIN_LAMP);
 Actuator pump("Pump", PIN_PUMP);
 Actuator* actuators[] = { &fan, &heater, &lamp, &pump };
 
-// Regulators: что регулируется и чем
+// Regulators: 
 LampRegulator       lampRegulator(lightLevel, lamp);
 PumpRegulator       pumpRegulator(soilMoisture, pump);
 TemperatureRegulator temperatureRegulator(airTemperature, fan, heater);
@@ -223,7 +217,7 @@ VentilationSchedule ventilationSchedule(fan);
 Regulator* regulators[] = { &lampRegulator, &pumpRegulator, &temperatureRegulator,
                             &humidityRegulator, &ventilationSchedule };
 
-// ================= PROGRAM =================
+// PROGRAM 
 void printStatus() {
   Serial.print(F("Climate: "));
   Serial.print(currentClimate->name);
@@ -256,5 +250,5 @@ void loop() {
   for (unsigned i = 0; i < COUNT(regulators); i++) regulators[i]->run(*currentClimate);   // 2. запускаем алгоритмы
   for (unsigned i = 0; i < COUNT(actuators); i++)  actuators[i]->apply();                 // 3. включаем/выключаем устройства
   printStatus();
-  delay(2000);   // DHT22 нельзя опрашивать чаще раза в 2 секунды
+  delay(2000);   
 }
