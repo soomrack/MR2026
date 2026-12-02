@@ -92,7 +92,7 @@ Serial.println (vlag);
 
 
 
-  
+
 
 digitalWrite(LAMP, HIGH);
 Serial.println("Лампочка зажглась?");
@@ -106,7 +106,7 @@ Serial.println(F("Нажми кнопку для запуска основног
   while (digitalRead(CONTROLBUTTON) == HIGH) {
     // таинственное ожидание старта...
   }
-  delay(50);  // для избежания дребезга контакта
+  // для избежания дребезга контакта
   Serial.println(F("Запуск основного кода"));
 }
 
@@ -164,8 +164,9 @@ void loop() {
 
   //analogWrite(PIN_LED, ledPower); // Меняем яркость
 
-int LAMPPOWER =  PHOTORESISTOR * 4;
-digitalWrite (LAMP,LAMPPOWER) ;
+int Photopower = analogRead(A1);
+int Lamppower =  Photopower / 4;
+digitalWrite (LAMP,Lamppower) ;
 
 
 
