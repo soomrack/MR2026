@@ -265,7 +265,7 @@ struct Pet
                         if (angry < 0){
                             angry = 0;
                         }
-                        person.stress_point -= 7;
+                        person.stress_point -= 6;
                         if(person.stress_point < 0){
                             person.stress_point = 0;
                         }
@@ -279,7 +279,7 @@ struct Pet
                         if (angry < 0){
                             angry = 0;
                         }
-                        person.stress_point -= 3;
+                        person.stress_point -= 2;
                         if(person.stress_point < 0){
                             person.stress_point = 0;
                         }
@@ -297,7 +297,7 @@ struct Pet
                     angry -= 5;
                     happy += 10;
                 }
-                person.stress_point -= 8;
+                person.stress_point -= 6;
                 if(person.stress_point < 0){
                     person.stress_point = 0;
                 }
@@ -1115,6 +1115,10 @@ struct Bank
                     }
                     RUB percents = std::lround(mortgage_sum*mortgage_rate/1200.00);
 
+                    if(person.type_mortage == "dif"){
+                        percents = 0;
+                    }
+
                     if(mortgage_sum > 0){
                         if(mortgage_sum > payment){
                             mortgage_sum -= (payment-percents);
@@ -1368,7 +1372,7 @@ void flat_init()
     flat.summer_utilities = 6000;
     flat.winter_utilities = 10000;
     flat.medium_repair_expences = 3000;
-    flat.flat_price = 9000000;
+    flat.flat_price = 8000000;
 
 }
 
