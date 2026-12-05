@@ -5,7 +5,7 @@ using namespace std;
 
 // ---------- Временные события ----------
 
-// Премия в декабре
+// Премия в декабр
 bool is_december(int month)
 {
     return month % 12 == 0;
