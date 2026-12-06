@@ -3,7 +3,7 @@
 #include <map>
 #include <random>
 #include <string>
-#include <algorithm> 
+#include <algorithm>
 #include <cmath>
 
 using RUB = unsigned long long int;
@@ -12,11 +12,11 @@ using RUB = unsigned long long int;
 using month = unsigned int;
 using years = unsigned int;
 using hp = double;
-unsigned int globalYears {2027};
-unsigned int globalMonth {1};
-const month globalMonthTreatment {6};
+unsigned int global_years {2027};
+unsigned int global_month {1};
+const month global_month_treatment {6};
 
-enum class diseases {  
+enum class diseases {
     hypertension,
     osteochondrosis,
     gastritis,
@@ -24,150 +24,169 @@ enum class diseases {
 };
 
 enum class season {
-    Winter,
-    Spring,
-    Summer,
-    Autumn
+    winter,
+    spring,
+    summer,
+    autumn
 };
 
-enum class catDiseases {  
+enum class cat_diseases {
     urolithiasis,
-    dentalCalculus,
+    dental_calculus,
     infectious,
     parasitic
 };
 
-season getSeason(unsigned int mseason){
-    switch(mseason){
-        case 12: case 1: case 2: return season::Winter;
-        case 3: case 4: case 5: return season::Spring;
-        case 6: case 7: case 8: return season::Summer;
-        case 9: case 10: case 11: return season::Autumn;
-        default: return season::Winter;
+
+season get_season(unsigned int mseason) {
+    switch(mseason) {
+        case 12: case 1: case 2: return season::winter;
+        case 3: case 4: case 5: return season::spring;
+        case 6: case 7: case 8: return season::summer;
+        case 9: case 10: case 11: return season::autumn;
+        default: return season::winter;
     }
-};
+}
 
 
 ////Структуры для Person////////////////////////////
-struct money{
+struct money {
     RUB cash;
-	RUB pension;
-	RUB birthday_expenses;
-	RUB transport;
-	RUB savingsAccount;
-    RUB ndflYear;
-    RUB deposit;                     
-    int depositMonths;               
-    double savingsPercent = 0.07;   
-    double depositPercent = 0.12;    
+    RUB pension;
+    RUB birthday_expenses;
+    RUB transport;
+    RUB savings_account;
+    RUB ndfl_year;
+    RUB deposit;
+    int deposit_months;
+    double savings_percent = 0.07;
+    double deposit_percent = 0.12;
 };
 
-struct workAlice{
+struct work_alice {
     RUB salary;
     bool work = false;
-    month mEmploeyed {};
-    years yEmploeyed {};
-    unsigned int countCourses {};
-    double findworkPercent = 0.35;
-    double gocoursesPercent = 0.20;
-    double growSalarycourses = 1.05;
+    month months_employed {};
+    years years_employed {};
+    unsigned int count_courses {};
+    double find_work_percent = 0.35;
+    double go_courses_percent = 0.20;
+    double grow_salary_courses = 1.05;
 };
 
-struct treatmentCost{
-    diseases Disease;
-    RUB monthlyPayment;
-    int remainingMonthPaid;
+struct treatment_cost {
+    diseases disease;
+    RUB monthly_payment;
+    int remaining_months_paid;
 };
 
-struct healthAlice{
-   years Age {20};/////////////
-   month mAge {1};///////////////
+struct health_alice {
+   years age {20};/////////////
+   month month_age {1};///////////////
    hp health = 100.0;
-   std::vector<diseases> activeDiseases;
-   std::vector<treatmentCost> activeTreatment;
-   RUB healingExpenses {};
+   std::vector<diseases> active_diseases;
+   std::vector<treatment_cost> active_treatment;
+   RUB healing_expenses {};
 };
 
-struct food{
-    RUB basefoodBasket = 12000;
-    RUB monthfoodBasket;
-    std::vector<double> yearfoodInflation;
+struct food {
+    RUB base_food_basket = 12000;
+    RUB month_food_basket;
+    std::vector<double> year_food_inflation;
 };
 
-struct rent{
-    RUB baserentCost = 40'000;                     
-    RUB monthrentCost;                     
-    std::vector<double> yearlyInflation;
+struct rent {
+    RUB base_rent_cost = 40'000;
+    RUB month_rent_cost;
+    std::vector<double> yearly_inflation;
 };
 
-struct car{
+struct car {
     bool existence = false;
-    double findCarPercent = 0.15;
-    RUB priceCar = 350000;
-    double creditPercent=0.18;
-    RUB monthlyPaymentcar = 0;
-    int creditMonths = 60;
-    RUB creditDebt = 0;
+    double find_car_percent = 0.15;
+    RUB price_car = 350000;
+    double credit_percent=0.18;
+    RUB monthly_payment_car = 0;
+    int credit_months = 60;
+    RUB credit_debt = 0;
 
+    int age_months = 0;               
+    int max_age_months = 120;         
+    double depreciation_year = 0.12;  
+
+    RUB fuel_base = 6000;             
+    RUB osago_base = 12000;           
+    RUB tax_base = 3500;             
+    RUB service_base = 15000;        
+    RUB repair_base = 20000;         
+    month osago_month = 1;            
+    month service_month = 4;         
+    month tax_month = 12;             
+
+    double fuel_inflation = 0.09;     
+    double repair_inflation = 0.11;  
+    double repair_percent = 0.04;     
 };
 
-struct clothes{
-    RUB baseclothesCost = 5000;
-    RUB monthclothesCost;
-    std::vector<double> yearclothesInflation;
+struct clothes {
+    RUB base_clothes_cost = 5000;
+    RUB month_clothes_cost;
+    std::vector<double> year_clothes_inflation;
 };
 
 /* struct mortgage {
-    bool activeMorgage = false;                       
-    RUB fullCredit = 9'874'000;                
-    double percent = 0.19;                   
-    int periodYears = 30;                      
-    RUB monthlyPayment = 0;                    
-    int monthsLeft = 0;                       
+    bool activeMorgage = false;
+    RUB fullCredit = 9'874'000;
+    double percent = 0.19;
+    int periodYears = 30;
+    RUB monthlyPayment = 0;
+    int monthsLeft = 0;
 };
-*/ 
+*/
 
 ////Кошачья суета
-struct catDiseaseScore {
-    double young_probability;    
-    double old_factorPercent;    
-    double damage;               
-    double inflationCost;        
-    RUB    baseCost;             
+struct cat_disease_score {
+    double young_probability;
+    double old_factor_percent;
+    double damage;
+    double inflation_cost;
+    RUB    base_cost;
 };
 
-struct catTreatment {
-    catDiseases Disease;
-    RUB monthlyPayment;
-    int remainingMonthPaid;
+struct cat_treatment {
+    cat_diseases disease;
+    RUB monthly_payment;
+    int remaining_months_paid;
 };
 
 struct cat {
-    bool exists = false;           
-    int age = 0;                  
-    int health = 100;              
-    RUB foodCost = 6100;         
-    RUB careCost = 1500;          
-    std::vector<catDiseases> activecatDiseases;
-    std::vector<catTreatment> activecatTreatment;
+    bool exists = false;
+    int age = 0;
+    int health = 100;
+    RUB food_cost = 6100;
+    RUB care_cost = 1500;
+    std::vector<cat_diseases> active_cat_diseases;
+    std::vector<cat_treatment> active_cat_treatment;
 };
 
-std::map<catDiseases, catDiseaseScore> catDiseasesChance = {
-    {catDiseases::urolithiasis,{0.025,0.0005, 3.0, 1.05, 8000}},
-    {catDiseases::dentalCalculus,{0.004,  0.0004, 1.0, 1.03, 8000}},
-    {catDiseases::infectious, {0.0045, 0.0003, 2.0, 1.06, 6000}},
-    {catDiseases::parasitic, {0.0055, 0.0002, 1.5, 1.05, 3000}},
+std::map<cat_diseases, cat_disease_score> cat_diseases_chance = {
+    {cat_diseases::urolithiasis,{0.025,0.0005, 3.0, 1.05, 8000}},
+    {cat_diseases::dental_calculus,{0.004,  0.0004, 1.0, 1.03, 8000}},
+    {cat_diseases::infectious, {0.0045, 0.0003, 2.0, 1.06, 6000}},
+    {cat_diseases::parasitic, {0.0055, 0.0002, 1.5, 1.05, 3000}},
 };
 
-std::string getCatDiseaseName(catDiseases disease) {
+
+std::string get_cat_disease_name(cat_diseases disease) {
     switch (disease) {
-        case catDiseases::urolithiasis: return "Мочекаменная";
-        case catDiseases::dentalCalculus:return "Зубной камень";
-        case catDiseases::infectious: return "Инфекция";
-        case catDiseases::parasitic: return "Паразиты";
+        case cat_diseases::urolithiasis: return "Мочекаменная";
+        case cat_diseases::dental_calculus:return "Зубной камень";
+        case cat_diseases::infectious: return "Инфекция";
+        case cat_diseases::parasitic: return "Паразиты";
         default: return "Неизвестно";
     }
-};
+}
+
 
 /////////////////////////////////////////////////
 
@@ -176,33 +195,33 @@ struct Person {
     food food;
     rent rent;
     clothes clothes;
-    healthAlice healthPerson;
-    workAlice workPerson;
+    health_alice health_person;
+    work_alice work_person;
     cat cat;
     car car;
     // иное
-    double inflationPercent=0.0606;
-    double findcatPercent = 0.40;
+    double inflation_percent=0.0606;
+    double find_cat_percent = 0.40;
     bool men;
     bool husben;
 
     std::string name = "Alice";
-    void growingUp() {
-        ++healthPerson.mAge;
-        if (healthPerson.mAge == 13) {
-            healthPerson.Age += 1;
-            healthPerson.mAge= 1;
+    void growing_up() {
+        ++health_person.month_age;
+        if (health_person.month_age == 13) {
+            health_person.age += 1;
+            health_person.month_age= 1;
         }
-    } 
+    }
 };
 
 /////////////////////////////////////////точка управления log
 
-struct Log {
+struct log_info {
     bool health = true;
     bool work = true;
-    bool catHealth = true;
-    bool catVkl = true;
+    bool cat_health = true;
+    bool cat_adopt = true;
     ///Ало? Да-да бизнес
     bool money = true;
     bool food = true;
@@ -211,28 +230,44 @@ struct Log {
     bool calendar = true;
     bool tax = true;
     bool car = true;
+    bool car_fuel = true;      // платеж за бензин
+    bool car_osago = true;     // платеж за ОСАГО
+    bool car_service = true;   // платеж за плановое ТО
+    bool car_tax = true;       // платеж транспортного налога
+    bool car_repair = true;    // ремонт после поломки
+    bool car_sale = true;      // продажа машины
 };
 
-struct Simulation{
-    years endAge;
-    month endMonth;
+struct simulation_info {
+    years end_age;
+    month end_month;
     Person alice;
-    Log log;
+    log_info log;
 };
 
 
-void addMoney (Person& alice, RUB amount, const std::string& reason, const Log& log){
+// возвращает причину для лога, если этот лог включен, иначе пустую строку
+std::string reason_if_logged(bool is_logged, const std::string& reason) {
+    if (is_logged) {
+        return reason;
+    }
+    return "";
+}
+
+
+void add_money(Person& alice, RUB amount, const std::string& reason, const log_info& log) {
     if (amount == 0) return;
 
     alice.money.cash += amount;
 
-    if(log.money && !reason.empty()){
+    if (log.money && !reason.empty()) {
         std::cout << " +" << amount << " (" << reason << ")\n";
     }
 }
 
-bool spendMoney (Person&alice, RUB amount, const std::string& reason, const Log& log){
-    if (amount == 0){
+
+bool spend_money(Person& alice, RUB amount, const std::string& reason, const log_info& log) {
+    if (amount == 0) {
         return true;
     }
 
@@ -244,21 +279,21 @@ bool spendMoney (Person&alice, RUB amount, const std::string& reason, const Log&
         return true;
     }
 
-  
-    RUB availableMoney = alice.money.cash + alice.money.savingsAccount;
 
-    if (availableMoney < amount && availableMoney + alice.money.deposit >= amount) {
-        alice.money.savingsAccount += alice.money.deposit;
+    RUB available_money = alice.money.cash + alice.money.savings_account;
+
+    if (available_money < amount && available_money + alice.money.deposit >= amount) {
+        alice.money.savings_account += alice.money.deposit;
         alice.money.deposit = 0;
-        alice.money.depositMonths = 0;
+        alice.money.deposit_months = 0;
         if (log.money)
             std::cout << "  вклад закрыт досрочно, проценты потеряны\n";
     }
 
     RUB remainder = amount - alice.money.cash;
 
-    if (alice.money.savingsAccount >= remainder) {
-        alice.money.savingsAccount -= remainder;
+    if (alice.money.savings_account >= remainder) {
+        alice.money.savings_account -= remainder;
         alice.money.cash = 0;
         if (log.money && !reason.empty())
             std::cout << "  -" << amount << " (" << reason
@@ -272,80 +307,166 @@ bool spendMoney (Person&alice, RUB amount, const std::string& reason, const Log&
     return false;
 }
 
-//Машина упаси господь рено твинго 
-void buyCar(Person& alice, std::mt19937& rng, const Log& log) {
 
-    if (!alice.workPerson.work || alice.car.existence) {
+//Машина упаси господь рено твинго
+
+RUB inflated_cost(RUB base_cost, double year_inflation) {
+    unsigned int years_since_base = global_years - 2027;             
+    return static_cast<RUB>(base_cost * std::pow(1.0 + year_inflation, years_since_base)); 
+}
+
+RUB car_residual_price(const car& old_car) {
+    double car_years = old_car.age_months / 12.0;                   
+    return static_cast<RUB>(old_car.price_car * std::pow(1.0 - old_car.depreciation_year, car_years)); 
+}
+
+
+void sell_car(Person& alice, const std::string& reason, const log_info& log) {
+    RUB sale_price = car_residual_price(alice.car);                   
+    RUB debt_paid = std::min(sale_price, alice.car.credit_debt);      
+
+    alice.car.credit_debt -= debt_paid;                               
+    alice.car.existence = false;                                      
+    alice.car.age_months = 0;                           
+
+    if (log.car_sale) {
+        std::cout << "  Машина продана (" << reason << ")\n";        
+        
+    }
+
+    add_money(alice, sale_price - debt_paid, reason_if_logged(log.car_sale, "продажа машины"), log); 
+}
+
+
+void buy_car(Person& alice, std::mt19937& rng, const log_info& log) {
+
+    if (!alice.work_person.work || alice.car.existence || alice.car.credit_debt > 0) { 
         return;
     }
 
     std::uniform_real_distribution<double> dis(0.0, 1.0);
 
-    if (dis(rng) > alice.car.findCarPercent) {
+    if (dis(rng) > alice.car.find_car_percent) {
         return;
     }
 
-    RUB price = static_cast<RUB>(alice.car.priceCar * std::pow(1.0 + alice.inflationPercent, globalYears - 2027));
+    RUB price = static_cast<RUB>(alice.car.price_car * std::pow(1.0 + alice.inflation_percent, global_years - 2027));
 
-    if (alice.money.savingsAccount >= price) {            
-        alice.money.savingsAccount -= price;
+    if (alice.money.savings_account >= price) {
+        alice.money.savings_account -= price;
     }
 
-    else if (alice.money.savingsAccount >= price / 2) {   
-        alice.money.savingsAccount -= price / 2;
-        alice.car.creditDebt = price - price / 2;
+    else if (alice.money.savings_account >= price / 2) {
+        alice.money.savings_account -= price / 2;
+        alice.car.credit_debt = price - price / 2;
     }
 
     else {
         return; }
 
     alice.car.existence = true;
+    alice.car.price_car = price;                                  
+    alice.car.age_months = 0;                                        
+    alice.car.credit_months = 60;                                    
 
     if (log.car) {
-        std::cout << " легенда твинга из сбережений, цена " << price << " руб\n";
-        if (alice.car.creditDebt > 0) {
-            std::cout << "  Кредит..  " << alice.car.creditDebt << " руб\n";
+        std::cout << " Легенда твинга из сбережений, цена " << price << " руб\n";
+        if (alice.car.credit_debt > 0) {
+            std::cout << "  Кредит..  " << alice.car.credit_debt << " руб\n";
         }
         std::cout << alice.name << " Купила француза! Ура очередной финансовой ошибке!!! \n";
     }
 }
 
 
-void payCarCredit(Person& alice, const Log& log) {
-    if (alice.car.creditDebt == 0) {
+void pay_car_credit(Person& alice, const log_info& log) {
+    if (alice.car.credit_debt == 0) {
         return;
-    } 
-
-    RUB percent = alice.car.creditDebt * alice.car.creditPercent / 12;
-    RUB partCredit = alice.car.creditDebt / alice.car.creditMonths;
-
-    if (spendMoney(alice, percent + partCredit, log.car ? "кредит за то, что назвали машиной" : "", log)) {
-        alice.car.creditDebt -= partCredit;
-        --alice.car.creditMonths;
     }
+
+    RUB percent = alice.car.credit_debt * alice.car.credit_percent / 12;
+    RUB part_credit = alice.car.credit_debt;                          
+    if (alice.car.credit_months > 0) {                               
+        part_credit = alice.car.credit_debt / alice.car.credit_months; 
+    }
+
+    if (spend_money(alice, percent + part_credit, reason_if_logged(log.car, "кредит за то, что назвали машиной"), log)) {
+        alice.car.credit_debt -= part_credit;
+        --alice.car.credit_months;
+    }
+
     else {
-        alice.car.creditDebt += percent;
+        alice.car.credit_debt += percent;
     }
-} 
-    
+}
+
+
+void car_running_costs(Person& alice, std::mt19937& rng, const log_info& log) {
+    if (!alice.car.existence) {                                      
+        return;
+    }
+
+    ++alice.car.age_months;                                       
+
+    if (alice.work_person.work) {                                    
+        RUB fuel = inflated_cost(alice.car.fuel_base, alice.car.fuel_inflation);  
+        spend_money(alice, fuel, reason_if_logged(log.car_fuel, "бензин"), log);  
+    }
+
+    if (global_month == alice.car.osago_month) {                     
+        RUB osago = inflated_cost(alice.car.osago_base, alice.inflation_percent); 
+        spend_money(alice, osago, reason_if_logged(log.car_osago, "ОСАГО"), log); 
+    }
+
+    if (global_month == alice.car.service_month) {                   
+        RUB service = inflated_cost(alice.car.service_base, alice.inflation_percent); 
+        spend_money(alice, service, reason_if_logged(log.car_service, "плановое ТО"), log); 
+    }
+
+    if (global_month == alice.car.tax_month) {                       
+        RUB tax = inflated_cost(alice.car.tax_base, alice.inflation_percent); 
+        spend_money(alice, tax, reason_if_logged(log.car_tax, "транспортный налог"), log); 
+    }
+
+    std::uniform_real_distribution<double> dis(0.0, 1.0);            
+    double wear_factor = 1.0 + alice.car.age_months / 60.0;           
+    double break_chance = alice.car.repair_percent * wear_factor;  
+
+    if (dis(rng) <= break_chance) {                                   
+        RUB repair = inflated_cost(alice.car.repair_base, alice.car.repair_inflation); 
+        repair = static_cast<RUB>(repair * wear_factor);              
+
+        if (!spend_money(alice, repair, reason_if_logged(log.car_repair, "ремонт машины"), log)) {
+            sell_car(alice, "не хватило денег на ремонт", log);     
+            return;
+        }
+    }
+
+    if (alice.car.age_months >= alice.car.max_age_months) {           
+        sell_car(alice, "Капец, рено слишком старая", log);
+    }
+}
+
+
 // Здоровье
-struct diseasesScore{
+struct diseases_score {
     double young_probability;  // 20 лет
-    double old_factorPercent;  // 65 старость 
+    double old_factor_percent;  // 65 старость
     double damage;  //по месяцам
-    double inflationCost;  //по годам 
-    RUB baseCost;
+    double inflation_cost;  //по годам
+    RUB base_cost;
 };
 
 //косметика и математика болезни
-std::map <diseases, diseasesScore> diseasesChance={
+std::map <diseases, diseases_score> diseases_chance={
     {diseases::hypertension, {0.02, 0.00045, 2.0, 1.0476, 3000}}, //ЖНВЛП
     {diseases::osteochondrosis, {0.04, 0.000125, 0.2, 1.11, 6000}}, //частично, но в общем не ЖНВЛП
     {diseases::gastritis, {0.025, 0.0004, 0.5, 1.0476, 4000}}, //ЖНВЛП~
     {diseases::diabetes, {0.017, 0.00004, 3.0, 1.0476, 8900}}, //прям ЖНВЛП
 };
 
-std::string getDiseaseName(diseases disease) {
+
+std::string get_disease_name(diseases disease) {
     switch (disease) {
         case diseases::hypertension: return "Гипертония";
         case diseases::osteochondrosis: return "Остеохондроз";
@@ -355,129 +476,133 @@ std::string getDiseaseName(diseases disease) {
     }
 }
 
-double mathProbability(Person& person, diseases dDisease) {
-    std::map<diseases, diseasesScore>::const_iterator it =
-        diseasesChance.find(dDisease);
 
-    if (it == diseasesChance.end()) {
+double math_probability(Person& person, diseases disease_type) {
+    std::map<diseases, diseases_score>::const_iterator it =
+        diseases_chance.find(disease_type);
+
+    if (it == diseases_chance.end()) {
         return 0.0;
     }
 
-    const diseasesScore& stats = it->second;
-    double finalProb = stats.young_probability;
+    const diseases_score& stats = it->second;
+    double final_prob = stats.young_probability;
 
-    for (years Age = 20; Age < person.healthPerson.Age; ++Age) {
+    for (years age = 20; age < person.health_person.age; ++age) {
 
-        for (month mAge = 1; mAge <= 12; ++mAge) {
-            finalProb += stats.old_factorPercent;
+        for (month month_age = 1; month_age <= 12; ++month_age) {
+            final_prob += stats.old_factor_percent;
 
-            if (finalProb > 1.0) {
-                finalProb = 1.0;
+            if (final_prob > 1.0) {
+                final_prob = 1.0;
                 break;
             }
         }
     }
 
-    return finalProb;
+    return final_prob;
 }
+
 
 //логика оплаты и попытки оплаты
-RUB monthlyCost(diseases rDiseases){
-    std::map<diseases, diseasesScore>::const_iterator it =
-        diseasesChance.find(rDiseases);
+RUB monthly_cost(diseases disease_type) {
+    std::map<diseases, diseases_score>::const_iterator it =
+        diseases_chance.find(disease_type);
 
-    if (it == diseasesChance.end()) {
+    if (it == diseases_chance.end()) {
         return 0;
     }
-        
-    const diseasesScore& stats = it->second;
 
-    unsigned int yearsSinceBase = globalYears - 2027;
+    const diseases_score& stats = it->second;
 
-    double inflationMultiplier = 1.0;
+    unsigned int years_since_base = global_years - 2027;
 
-    for (int i = 0; i < yearsSinceBase; ++i) {
-        inflationMultiplier *= stats.inflationCost;
+    double inflation_multiplier = 1.0;
+
+    for (int i = 0; i < years_since_base; ++i) {
+        inflation_multiplier *= stats.inflation_cost;
     }
 
-    return static_cast<RUB>(stats.baseCost * inflationMultiplier);
-        
+    return static_cast<RUB>(stats.base_cost * inflation_multiplier);
+
 }
 
-bool tryStartTreatment(Person& alice, diseases tryDeseas, const Log& log){
-    RUB monthly = monthlyCost(tryDeseas);
 
-    if (alice.money.cash+ alice.money.savingsAccount < monthly){
+bool try_start_treatment(Person& alice, diseases try_disease, const log_info& log) {
+    RUB monthly = monthly_cost(try_disease);
 
-        if(log.health){  std::cout << "  Денег на лечение (" << monthly
+    if (alice.money.cash+ alice.money.savings_account < monthly) {
+
+        if (log.health) {  std::cout << "  Денег на лечение (" << monthly
                   << " руб/мес) не хватает.\n";}
         return false;
     }
 
-    treatmentCost treat;
-    treat.Disease = tryDeseas;
-    treat.monthlyPayment = monthly;
-    treat.remainingMonthPaid = globalMonthTreatment - 1;
+    treatment_cost treat;
+    treat.disease = try_disease;
+    treat.monthly_payment = monthly;
+    treat.remaining_months_paid = global_month_treatment - 1;
 
-    alice.healthPerson.activeTreatment.push_back(treat);
+    alice.health_person.active_treatment.push_back(treat);
     return true;
 
 }
 
-void payTreatment(Person& alice, const Log& log) {
 
-    if (alice.healthPerson.activeTreatment.empty()) {
+void pay_treatment(Person& alice, const log_info& log) {
+
+    if (alice.health_person.active_treatment.empty()) {
         return;
     }
 
     RUB total = 0;
     std::string names;
 
-    for (const treatmentCost& olltreat : alice.healthPerson.activeTreatment) {
-        total += olltreat.monthlyPayment;
+    for (const treatment_cost& olltreat : alice.health_person.active_treatment) {
+        total += olltreat.monthly_payment;
 
         if (!names.empty()) {
             names += ", ";
         }
 
-        names += getDiseaseName(olltreat.Disease);
+        names += get_disease_name(olltreat.disease);
     }
 
-    if (!spendMoney(alice, total, log.health ? "лечение: " + names : "", log)) {
+    if (!spend_money(alice, total, reason_if_logged(log.health, "лечение: " + names), log)) {
 
         if (log.health) {
             std::cout << "  Песенка спета, нет даже "
                       << total << " руб.\n";
         }
 
-        alice.healthPerson.activeTreatment.clear();
+        alice.health_person.active_treatment.clear();
         return;
     }
 
-    std::vector<treatmentCost>::iterator it =
-        alice.healthPerson.activeTreatment.begin();
+    std::vector<treatment_cost>::iterator it =
+        alice.health_person.active_treatment.begin();
 
-    while (it != alice.healthPerson.activeTreatment.end()) {
-        alice.healthPerson.healingExpenses += it->monthlyPayment;
-        --it->remainingMonthPaid;
+    while (it != alice.health_person.active_treatment.end()) {
+        alice.health_person.healing_expenses += it->monthly_payment;
+        --it->remaining_months_paid;
 
-        if (it->remainingMonthPaid == 0) {
-            diseases curedDisease = it->Disease;///////////////////////
+        if (it->remaining_months_paid == 0) {
+            diseases cured_disease = it->disease;
 
-            alice.healthPerson.activeDiseases.erase(
+            alice.health_person.active_diseases.erase(
                 std::remove(
-                    alice.healthPerson.activeDiseases.begin(),
-                    alice.healthPerson.activeDiseases.end(),
-                    curedDisease),
-                alice.healthPerson.activeDiseases.end()
+                    alice.health_person.active_diseases.begin(),
+                    alice.health_person.active_diseases.end(),
+                    cured_disease),
+                alice.health_person.active_diseases.end()
             );
 
             if (log.health) {
-                std::cout << "  " << getDiseaseName(curedDisease)
+                std::cout << "  " << get_disease_name(cured_disease)
                           << " вылечена!\n";
             }
 
-            it = alice.healthPerson.activeTreatment.erase(it);
+            it = alice.health_person.active_treatment.erase(it);
         }
         else {
             ++it;
@@ -485,402 +610,411 @@ void payTreatment(Person& alice, const Log& log) {
     }
 }
 
-//логика ндфл на здоровье
-void healthTax (Person&alice, const Log&log){
-    RUB comeback =static_cast<RUB>(alice.healthPerson.healingExpenses * 0.13);
 
-    if (comeback >= alice.money.ndflYear){
-        comeback = alice.money.ndflYear;
+//логика ндфл на здоровье
+void health_tax(Person& alice, const log_info& log) {
+    RUB comeback =static_cast<RUB>(alice.health_person.healing_expenses * 0.13);
+
+    if (comeback >= alice.money.ndfl_year) {
+        comeback = alice.money.ndfl_year;
     }
 
     else {
         alice.money.cash += comeback;
     }
 
-    if(log.tax){
+    if (log.tax) {
         std::cout << " + Возврат НДФЛ за лечение :Ъ  "<< comeback ;
     }
 }
 
 
-void health(Person& alice, std::mt19937& rng, const Log& log) {
+void health(Person& alice, std::mt19937& rng, const log_info& log) {
     std::uniform_real_distribution<double> dis(0.0, 1.0);
 
-    for (const std::pair<const diseases, diseasesScore>& disease : diseasesChance) {
-        std::vector<diseases>::const_iterator alreadyHas =
-            std::find(alice.healthPerson.activeDiseases.begin(),
-                alice.healthPerson.activeDiseases.end(),
+    for (const std::pair<const diseases, diseases_score>& disease : diseases_chance) {
+        std::vector<diseases>::const_iterator already_has =
+            std::find(alice.health_person.active_diseases.begin(),
+                alice.health_person.active_diseases.end(),
                 disease.first
             );
 
-        if (alreadyHas != alice.healthPerson.activeDiseases.end()) {
+        if (already_has != alice.health_person.active_diseases.end()) {
             continue;
         }
 
-        double currentChance = mathProbability(alice, disease.first);
+        double current_chance = math_probability(alice, disease.first);
         double roll = dis(rng);
 
-        if (roll <= currentChance) {
-            alice.healthPerson.activeDiseases.push_back(disease.first);
+        if (roll <= current_chance) {
+            alice.health_person.active_diseases.push_back(disease.first);
 
             if (log.health) {
-                std::cout << "Обнаружен " << getDiseaseName(disease.first)
-                          << " Шанс был: " << (currentChance * 100) << "% ";
+                std::cout << "Обнаружен " << get_disease_name(disease.first)
+                          << " Шанс был: " << (current_chance * 100) << "% ";
             }
 
-            tryStartTreatment(alice, disease.first, log);
+            try_start_treatment(alice, disease.first, log);
         }
     }
 
-    for (const diseases& disease : alice.healthPerson.activeDiseases) {
-        bool beingTreated = false;
+    for (const diseases& disease : alice.health_person.active_diseases) {
+        bool being_treated = false;
 
-        for (const treatmentCost& act : alice.healthPerson.activeTreatment) {
+        for (const treatment_cost& act : alice.health_person.active_treatment) {
 
-            if (act.Disease == disease) {
-                beingTreated = true;
+            if (act.disease == disease) {
+                being_treated = true;
                 break;
             }
         }
 
-        if (beingTreated) {
+        if (being_treated) {
             continue;
         }
 
-        RUB monthly = monthlyCost(disease);
+        RUB monthly = monthly_cost(disease);
 
-        if (alice.money.cash + alice.money.savingsAccount < monthly) {
+        if (alice.money.cash + alice.money.savings_account < monthly) {
             continue;
         }
 
-        if (tryStartTreatment(alice, disease, log) && log.health) {
+        if (try_start_treatment(alice, disease, log) && log.health) {
             std::cout << "  Возобновлена попытка лечения "
-                      << getDiseaseName(disease) << "\n";
+                      << get_disease_name(disease) << "\n";
         }
     }
 
-    payTreatment(alice, log);
+    pay_treatment(alice, log);
 
-    bool damageDealt = false;
+    bool damage_dealt = false;
 
-    if (!alice.healthPerson.activeDiseases.empty()) {
+    if (!alice.health_person.active_diseases.empty()) {
 
-        for (const diseases& disease : alice.healthPerson.activeDiseases) {
-            bool beingTreated = false;
+        for (const diseases& disease : alice.health_person.active_diseases) {
+            bool being_treated = false;
 
-            for (const treatmentCost& treatment : alice.healthPerson.activeTreatment) {
-                if (treatment.Disease == disease) {
-                    beingTreated = true;
+            for (const treatment_cost& treatment : alice.health_person.active_treatment) {
+                if (treatment.disease == disease) {
+                    being_treated = true;
                     break;
                 }
             }
 
-            if (beingTreated) {
+            if (being_treated) {
                 continue;
             }
 
-            std::map<diseases, diseasesScore>::const_iterator it =
-                diseasesChance.find(disease);
+            std::map<diseases, diseases_score>::const_iterator it =
+                diseases_chance.find(disease);
 
-            if (it != diseasesChance.end()) {
-                alice.healthPerson.health -= it->second.damage;
-                damageDealt = true;
+            if (it != diseases_chance.end()) {
+                alice.health_person.health -= it->second.damage;
+                damage_dealt = true;
 
                 if (log.health) {
-                    std::cout << getDiseaseName(disease)
+                    std::cout << get_disease_name(disease)
                               << " не излечен " << "\n";
                 }
             }
         }
     }
 
-    if (log.health && damageDealt) {
+    if (log.health && damage_dealt) {
         std::cout << "Итоговое здоровье: "
-                  << alice.healthPerson.health << "\n";
+                  << alice.health_person.health << "\n";
     }
 
-    if (log.health && alice.healthPerson.health <= 0) {
+    if (log.health && alice.health_person.health <= 0) {
         std::cout << alice.name << " Скончалась от болезней в возрасте "
-                  << alice.healthPerson.Age << " лет. \n";
+                  << alice.health_person.age << " лет. \n";
         return;
     }
 }
+
 
 //Конец всякому здоровью
 
 // Работа
 
-void work(Person& alice,std::mt19937& rng, const Log &log){
+void work(Person& alice,std::mt19937& rng, const log_info& log) {
     std::uniform_real_distribution<double> dis(0.0, 1.0);
 
-    if (!alice.workPerson.work){
+    if (!alice.work_person.work) {
 
-        if (dis(rng)<= alice.workPerson.findworkPercent) {
+        if (dis(rng)<= alice.work_person.find_work_percent) {
 
-            alice.workPerson.work = true;
-            alice.workPerson.salary = 100'000;
-            if(log.work){ std::cout << alice.name << " нашла работу "
-                      << "Зарплата: " << alice.workPerson.salary << "\n";}
+            alice.work_person.work = true;
+            alice.work_person.salary = 100'000;
+            if (log.work) { std::cout << alice.name << " нашла работу "
+                      << "Зарплата: " << alice.work_person.salary << "\n";}
         }
     }
 
-    if (!alice.workPerson.work){
+    if (!alice.work_person.work) {
 
-        if(dis(rng)<= alice.workPerson.gocoursesPercent){
-            alice.workPerson.findworkPercent *=1.2;
-            ++alice.workPerson.countCourses;
-            if(log.work){  std::cout << alice.name << " решила пройти курсы проф переподготовки."
+        if (dis(rng)<= alice.work_person.go_courses_percent) {
+            alice.work_person.find_work_percent *=1.2;
+            ++alice.work_person.count_courses;
+            if (log.work) {  std::cout << alice.name << " решила пройти курсы проф переподготовки."
                       <<" шанс найти работу увеличен.\n ";}
         }
     }
-   
 
-    if (alice.workPerson.work){
-        ++alice.workPerson.mEmploeyed;
+
+    if (alice.work_person.work) {
+        ++alice.work_person.months_employed;
+
+        if (alice.work_person.months_employed % 12 ==0) {
+            ++alice.work_person.years_employed;
+        }
+
+        if (global_month == 1) {
+            alice.work_person.salary = static_cast<RUB>(alice.work_person.salary * (1 + alice.inflation_percent));
+        }
+
+        if (alice.work_person.years_employed % 10 ==0 && alice.work_person.months_employed % 12 == 0) {
+            alice.work_person.salary = alice.work_person.salary * alice.work_person.grow_salary_courses;
+            ++alice.work_person.count_courses;
+            if (log.work) {    std::cout << alice.name << " направили на курсы повышения квалификации "
+                    << "за такие движения ей повысят зарплату " << alice.work_person.salary << "\n";}
+        }
         
-        if (alice.workPerson.mEmploeyed % 12 ==0){
-            ++alice.workPerson.yEmploeyed;
-        }
-
-        if (globalMonth == 1){
-            alice.workPerson.salary = static_cast<RUB>(alice.workPerson.salary * (1 + alice.inflationPercent));
-        }
-
-        if (alice.workPerson.yEmploeyed % 10 ==0 && alice.workPerson.mEmploeyed % 12 == 0){
-            alice.workPerson.salary = alice.workPerson.salary * alice.workPerson.growSalarycourses;
-            ++alice.workPerson.countCourses;
-            if(log.work){    std::cout << alice.name << " направили на курсы повышения квалификации "
-                    << "за такие движения ей повысят зарплату " << alice.workPerson.salary << "\n";}
-        }
-        RUB ndflWork = static_cast<RUB>(alice.workPerson.salary * 0.13);
-        alice.money.ndflYear += ndflWork;
-        addMoney(alice, alice.workPerson.salary - ndflWork, "зарплата", log);
+        RUB ndfl_work = static_cast<RUB>(alice.work_person.salary * 0.13);
+        alice.money.ndfl_year += ndfl_work;
+        add_money(alice, alice.work_person.salary - ndfl_work, "зарплата", log);
     }
-}   
+}
+
 
 // не работа
 
 //Тратs
 
-const std::map<season, double> seasonMulti={
-    {season::Winter, 1.074},
-    {season::Autumn, 1.044},
-    {season::Summer, 0.99},
-    {season::Spring, 0.95},
+const std::map<season, double> season_multi={
+    {season::winter, 1.074},
+    {season::autumn, 1.044},
+    {season::summer, 0.99},
+    {season::spring, 0.95},
 };
 
-RUB foodCost(food& infFood){
-    unsigned int yearsSinceBase = globalYears - 2027;
 
-    if(yearsSinceBase> infFood.yearfoodInflation.size()){
-        yearsSinceBase= static_cast<unsigned int>(infFood.yearfoodInflation.size());
+RUB food_cost(food& info_food) {
+    unsigned int years_since_base = global_years - 2027;
+
+    if (years_since_base> info_food.year_food_inflation.size()) {
+        years_since_base= static_cast<unsigned int>(info_food.year_food_inflation.size());
     }
 
-    double inflationMultiplier = 1.0;
-    for (unsigned int i = 1; i < yearsSinceBase; ++i) {
-        inflationMultiplier *= infFood.yearfoodInflation[i];
+    double inflation_multiplier = 1.0;
+    for (unsigned int i = 1; i < years_since_base; ++i) {
+        inflation_multiplier *= info_food.year_food_inflation[i];
     }
 
-    season Season= getSeason(globalMonth);
-    double seasonfoodMultiplier = seasonMulti.at(Season);
+    season current_season= get_season(global_month);
+    double season_food_multiplier = season_multi.at(current_season);
 
-    return static_cast<RUB>(infFood.basefoodBasket *inflationMultiplier*seasonfoodMultiplier);
+    return static_cast<RUB>(info_food.base_food_basket *inflation_multiplier*season_food_multiplier);
 }
 
 
-void food(Person& alice, std::mt19937& rng, const Log& log){
-    if (globalMonth == 1 && globalYears > 2027){
+void food(Person& alice, std::mt19937& rng, const log_info& log) {
+    if (global_month == 1 && global_years > 2027) {
         std::uniform_real_distribution<double> dis(1.06, 1.08);
-        alice.food.yearfoodInflation.push_back(dis(rng));
+        alice.food.year_food_inflation.push_back(dis(rng));
     }
 
-    RUB cost = foodCost(alice.food);
+    RUB cost = food_cost(alice.food);
 
-    if (alice.cat.exists && alice.cat.health > 0) { 
-    cost += static_cast<RUB>(alice.cat.foodCost *
-        std::pow(1.0 + alice.inflationPercent, globalYears - 2027));
-}
-    alice.food.monthfoodBasket = cost;
- 
-    if (!spendMoney(alice, cost, log.food ? "продукты" : "", log) &&  log.food){
+    if (alice.cat.exists && alice.cat.health > 0) {
+        cost += static_cast<RUB>(alice.cat.food_cost *
+            std::pow(1.0 + alice.inflation_percent, global_years - 2027));
+    }
+    alice.food.month_food_basket = cost;
+
+    if (!spend_money(alice, cost, reason_if_logged(log.food, "продукты"), log) &&  log.food) {
         std::cout << "  На продукты не хватает (" << cost << " руб).\n";
     }
 }
 
-RUB rentCost(rent& infRent) {
-    unsigned int yearsSinceBase = globalYears - 2027;
 
-    if (yearsSinceBase > infRent.yearlyInflation.size()) {
-        yearsSinceBase = static_cast<unsigned int>(infRent.yearlyInflation.size());
+RUB rent_cost(rent& info_rent) {
+    unsigned int years_since_base = global_years - 2027;
+
+    if (years_since_base > info_rent.yearly_inflation.size()) {
+        years_since_base = static_cast<unsigned int>(info_rent.yearly_inflation.size());
     }
 
-    double inflationMultiplier = 1.0;
-    for (unsigned int i = 1; i < yearsSinceBase; ++i) {
-        inflationMultiplier *= infRent.yearlyInflation[i];
+    double inflation_multiplier = 1.0;
+    for (unsigned int i = 1; i < years_since_base; ++i) {
+        inflation_multiplier *= info_rent.yearly_inflation[i];
     }
 
-    return static_cast<RUB>(infRent.baserentCost * inflationMultiplier);
+    return static_cast<RUB>(info_rent.base_rent_cost * inflation_multiplier);
 }
 
 
-void housing(Person& alice, std::mt19937& rng, const Log& log) {
+void housing(Person& alice, std::mt19937& rng, const log_info& log) {
 
-    if (globalMonth == 1 && globalYears > 2027) {
+    if (global_month == 1 && global_years > 2027) {
         std::uniform_real_distribution<double> dis(1.04, 1.08);
-        alice.rent.yearlyInflation.push_back(dis(rng));
+        alice.rent.yearly_inflation.push_back(dis(rng));
     }
 
-    RUB cost = rentCost(alice.rent);
-    alice.rent.monthrentCost = cost;
+    RUB cost = rent_cost(alice.rent);
+    alice.rent.month_rent_cost = cost;
 
-    if (!spendMoney(alice, cost, log.rent ? "аренда" : "", log) && log.rent) {
+    if (!spend_money(alice, cost, reason_if_logged(log.rent, "аренда"), log) && log.rent) {
         std::cout << "  На аренду не хватает (" << cost << " руб).\n";
     }
 }
 
-RUB clothesCost(clothes& infClothes) {
-    unsigned int yearsSinceBase = globalYears - 2027;
 
-    if (yearsSinceBase > infClothes.yearclothesInflation.size()) {
-        yearsSinceBase = static_cast<unsigned int>(infClothes.yearclothesInflation.size());
+RUB clothes_cost(clothes& info_clothes) {
+    unsigned int years_since_base = global_years - 2027;
+
+    if (years_since_base > info_clothes.year_clothes_inflation.size()) {
+        years_since_base = static_cast<unsigned int>(info_clothes.year_clothes_inflation.size());
     }
 
-    double inflationMultiplier = 1.0;
-    for (unsigned int i = 1; i < yearsSinceBase; ++i) {
-        inflationMultiplier *= infClothes.yearclothesInflation[i];
+    double inflation_multiplier = 1.0;
+    for (unsigned int i = 1; i < years_since_base; ++i) {
+        inflation_multiplier *= info_clothes.year_clothes_inflation[i];
     }
 
-    return static_cast<RUB>(infClothes.baseclothesCost * inflationMultiplier);
+    return static_cast<RUB>(info_clothes.base_clothes_cost * inflation_multiplier);
 }
 
 
-void clothes(Person& alice, std::mt19937& rng, const Log& log) {
-    if (globalMonth == 1 && globalYears > 2027) {
+void clothes(Person& alice, std::mt19937& rng, const log_info& log) {
+    if (global_month == 1 && global_years > 2027) {
         std::uniform_real_distribution<double> dis(1.06, 1.08);
-        alice.clothes.yearclothesInflation.push_back(dis(rng));
+        alice.clothes.year_clothes_inflation.push_back(dis(rng));
     }
 
-    RUB cost = clothesCost(alice.clothes);
-    alice.clothes.monthclothesCost = cost;
+    RUB cost = clothes_cost(alice.clothes);
+    alice.clothes.month_clothes_cost = cost;
 
-    if (!spendMoney(alice, cost, log.clothes ? "одежда" : "", log) && log.clothes) {
+    if (!spend_money(alice, cost, reason_if_logged(log.clothes, "одежда"), log) && log.clothes) {
         std::cout << "  На одежду не хватает (" << cost << " руб).\n";
     }
 }
 
+
 //Живые траты
 
-double catMathProbability(cat& Cat, catDiseases dcatDiseases) {
-    auto it = catDiseasesChance.find(dcatDiseases);
+double cat_math_probability(cat& cat_data, cat_diseases disease_type) {
+    auto it = cat_diseases_chance.find(disease_type);
 
-    if (it == catDiseasesChance.end()) return 0.0;
+    if (it == cat_diseases_chance.end()) return 0.0;
 
     const auto& stats = it->second;
-    double finalProb = stats.young_probability;
-    int monthsAge = Cat.age;
+    double final_prob = stats.young_probability;
+    int months_age = cat_data.age;
 
-    for (int m = 0; m < monthsAge; ++m) {
-        finalProb += stats.old_factorPercent;
+    for (int m = 0; m < months_age; ++m) {
+        final_prob += stats.old_factor_percent;
 
-        if (finalProb > 1.0) {
-            finalProb = 1.0;
+        if (final_prob > 1.0) {
+            final_prob = 1.0;
             break;
         }
     }
-    return finalProb;
+    return final_prob;
 }
 
-RUB catMonthlyCost(catDiseases rDisease) {
-    auto it = catDiseasesChance.find(rDisease);
 
-    if (it == catDiseasesChance.end()) return 0;
+RUB cat_monthly_cost(cat_diseases disease_type) {
+    auto it = cat_diseases_chance.find(disease_type);
+
+    if (it == cat_diseases_chance.end()) return 0;
 
     const auto& stats = it->second;
-    unsigned int yearsSinceBase = globalYears - 2027;
-    double inflationMultiplier = 1.0;
+    unsigned int years_since_base = global_years - 2027;
+    double inflation_multiplier = 1.0;
 
-    for (unsigned int i = 0; i < yearsSinceBase; ++i) {
-        inflationMultiplier *= stats.inflationCost;
+    for (unsigned int i = 0; i < years_since_base; ++i) {
+        inflation_multiplier *= stats.inflation_cost;
     }
 
-    return static_cast<RUB>(stats.baseCost * inflationMultiplier);
+    return static_cast<RUB>(stats.base_cost * inflation_multiplier);
 }
 
 
-void cat(Person& alice, std:: mt19937& rng, const Log& log){
+void cat(Person& alice, std:: mt19937& rng, const log_info& log) {
 
     if (alice.cat.exists) {
-        if (globalMonth == 1) ++alice.cat.age;
+        if (global_month == 1) ++alice.cat.age;
         return;
     }
 
     std::uniform_real_distribution<double> dis(0.0, 1.00);
 
-    if (dis(rng) <= alice.findcatPercent) {
+    if (dis(rng) <= alice.find_cat_percent) {
         alice.cat.exists = true;
         alice.cat.age = 1;
         alice.cat.health = 100;
-        if(log.catVkl){std::cout <<  alice.name << " завела кошку\n";}
+        if (log.cat_adopt) {std::cout <<  alice.name << " завела кошку\n";}
     }
 }
 
 
-bool tryStartCatTreatment(Person& alice, catDiseases tryDisease, const Log& log) {
-    RUB monthly = catMonthlyCost(tryDisease);
+bool try_start_cat_treatment(Person& alice, cat_diseases try_disease, const log_info& log) {
+    RUB monthly = cat_monthly_cost(try_disease);
 
-    if (alice.money.cash + alice.money.savingsAccount < monthly) {
-        if(log.catHealth ){std::cout << "  Денег на лечение кота (" << monthly
+    if (alice.money.cash + alice.money.savings_account < monthly) {
+        if (log.cat_health ) {std::cout << "  Денег на лечение кота (" << monthly
                   << " руб/мес) не хватает.\n";}
         return false;
     }
 
-    catTreatment treat;
-    treat.Disease = tryDisease;
-    treat.monthlyPayment = monthly;
-    treat.remainingMonthPaid = globalMonthTreatment - 1;
-    alice.cat.activecatTreatment.push_back(treat);
+    cat_treatment treat;
+    treat.disease = try_disease;
+    treat.monthly_payment = monthly;
+    treat.remaining_months_paid = global_month_treatment - 1;
+    alice.cat.active_cat_treatment.push_back(treat);
     return true;
 }
 
 
-void payCatTreatment(Person& alice, const Log& log) {
-    if (alice.cat.activecatTreatment.empty()) return;
+void pay_cat_treatment(Person& alice, const log_info& log) {
+    if (alice.cat.active_cat_treatment.empty()) return;
     RUB total = 0;
     std::string names;
 
-    for (const catTreatment& olltreat : alice.cat.activecatTreatment) {
-        total += olltreat.monthlyPayment;
+    for (const cat_treatment& olltreat : alice.cat.active_cat_treatment) {
+        total += olltreat.monthly_payment;
 
         if (!names.empty()) names += ", ";
-        names += getCatDiseaseName(olltreat.Disease);
+        names += get_cat_disease_name(olltreat.disease);
     }
 
-    if (!spendMoney(alice, total, log.catHealth ? "лечение: " + names : "", log)) {
-       
-        if (log.catHealth) {
+    if (!spend_money(alice, total, reason_if_logged(log.cat_health, "лечение: " + names), log)) {
+
+        if (log.cat_health) {
             std::cout << " песенка спета, нет даже "
-                      << total << " руб.\n";}        
-        alice.cat.activecatTreatment.clear();
+                      << total << " руб.\n";}
+        alice.cat.active_cat_treatment.clear();
         return;
     }
-    std::vector<catTreatment>::iterator it =
-        alice.cat.activecatTreatment.begin();
+    std::vector<cat_treatment>::iterator it =
+        alice.cat.active_cat_treatment.begin();
 
-    while (it != alice.cat.activecatTreatment.end()) {
-        --it->remainingMonthPaid;
+    while (it != alice.cat.active_cat_treatment.end()) {
+        --it->remaining_months_paid;
 
-        if (it->remainingMonthPaid <= 0) {
-            alice.cat.activecatDiseases.erase(
-                std::remove(alice.cat.activecatDiseases.begin(),
-                    alice.cat.activecatDiseases.end(),
-                    it->Disease),
-                alice.cat.activecatDiseases.end());
+        if (it->remaining_months_paid <= 0) {
+            alice.cat.active_cat_diseases.erase(
+                std::remove(alice.cat.active_cat_diseases.begin(),
+                    alice.cat.active_cat_diseases.end(),
+                    it->disease),
+                alice.cat.active_cat_diseases.end());
 
-            if (log.catHealth) {
-                std::cout << "  " << getCatDiseaseName(it->Disease)
+            if (log.cat_health) {
+                std::cout << "  " << get_cat_disease_name(it->disease)
                           << " вылечен!\n";
             }
-            it = alice.cat.activecatTreatment.erase(it);
+            it = alice.cat.active_cat_treatment.erase(it);
         }
         else {
             ++it;
@@ -889,95 +1023,95 @@ void payCatTreatment(Person& alice, const Log& log) {
 }
 
 
-void cathealth(Person& alice, std::mt19937& rng, const Log& log) {
+void cat_health(Person& alice, std::mt19937& rng, const log_info& log) {
 
-    if (!alice.cat.exists || alice.cat.health <= 0){
+    if (!alice.cat.exists || alice.cat.health <= 0) {
         return; }
 
     std::uniform_real_distribution<double> dis(0.0, 1.00);
-    for (const std::pair<const catDiseases, catDiseaseScore>& disease : catDiseasesChance) {
+    for (const std::pair<const cat_diseases, cat_disease_score>& disease : cat_diseases_chance) {
 
-        if (std::find(alice.cat.activecatDiseases.begin(),alice.cat.activecatDiseases.end(), disease.first) != alice.cat.activecatDiseases.end()) {
+        if (std::find(alice.cat.active_cat_diseases.begin(),alice.cat.active_cat_diseases.end(), disease.first) != alice.cat.active_cat_diseases.end()) {
             continue;
         }
-        double currentChance = catMathProbability(alice.cat, disease.first);
+        double current_chance = cat_math_probability(alice.cat, disease.first);
         double roll = dis(rng);
 
-        if (roll <= currentChance) {
-            alice.cat.activecatDiseases.push_back(disease.first);
+        if (roll <= current_chance) {
+            alice.cat.active_cat_diseases.push_back(disease.first);
 
-            if (log.catHealth) {
-                std::cout << "У кошки обнаружен " << getCatDiseaseName(disease.first)
-                          << " Шанс был: " << (currentChance * 100) << "% ";
+            if (log.cat_health) {
+                std::cout << "У кошки обнаружен " << get_cat_disease_name(disease.first)
+                          << " Шанс был: " << (current_chance * 100) << "% ";
             }
 
-            tryStartCatTreatment(alice, disease.first, log);
+            try_start_cat_treatment(alice, disease.first, log);
         }
     }
 
-    for (const catDiseases& disease : alice.cat.activecatDiseases) {
-        bool beingTreated = false;
+    for (const cat_diseases& disease : alice.cat.active_cat_diseases) {
+        bool being_treated = false;
 
-        for (const catTreatment& act : alice.cat.activecatTreatment) {
+        for (const cat_treatment& act : alice.cat.active_cat_treatment) {
 
-            if (act.Disease == disease) {
-                beingTreated = true;
+            if (act.disease == disease) {
+                being_treated = true;
                 break;
             }
         }
 
-        if (beingTreated) continue;
-        RUB monthly = catMonthlyCost(disease);
+        if (being_treated) continue;
+        RUB monthly = cat_monthly_cost(disease);
 
-        if (alice.money.cash + alice.money.savingsAccount < monthly) continue;
+        if (alice.money.cash + alice.money.savings_account < monthly) continue;
 
-        if (tryStartCatTreatment(alice, disease, log) && log.catHealth) {
+        if (try_start_cat_treatment(alice, disease, log) && log.cat_health) {
             std::cout << "  Возобновлена попытка лечения "
-                      << getCatDiseaseName(disease) << "\n";
+                      << get_cat_disease_name(disease) << "\n";
         }
     }
 
-    payCatTreatment(alice, log);
-    bool damageDealt = false;
+    pay_cat_treatment(alice, log);
+    bool damage_dealt = false;
 
-    if (!alice.cat.activecatDiseases.empty()) {
+    if (!alice.cat.active_cat_diseases.empty()) {
 
-        for (const catDiseases& disease : alice.cat.activecatDiseases) {
-            bool beingTreated = false;
+        for (const cat_diseases& disease : alice.cat.active_cat_diseases) {
+            bool being_treated = false;
 
-            for (const catTreatment& t : alice.cat.activecatTreatment) {
+            for (const cat_treatment& t : alice.cat.active_cat_treatment) {
 
-                if (t.Disease == disease) {
-                    beingTreated = true;
+                if (t.disease == disease) {
+                    being_treated = true;
                     break;
                 }
             }
 
-            if (beingTreated) {
+            if (being_treated) {
                 continue;
             }
 
-            std::map<catDiseases, catDiseaseScore>::const_iterator it =
-                catDiseasesChance.find(disease);
+            std::map<cat_diseases, cat_disease_score>::const_iterator it =
+                cat_diseases_chance.find(disease);
 
-            if (it != catDiseasesChance.end()) {
+            if (it != cat_diseases_chance.end()) {
                 alice.cat.health -= it->second.damage;
-                damageDealt = true;
+                damage_dealt = true;
 
-                if (log.catHealth) {
-                    std::cout << getCatDiseaseName(disease)
+                if (log.cat_health) {
+                    std::cout << get_cat_disease_name(disease)
                               << " не излечен " << "\n";
                 }
             }
         }
     }
 
-    if (log.catHealth && damageDealt) {
+    if (log.cat_health && damage_dealt) {
         std::cout << "Итоговое здоровье кошки: "
                   << alice.cat.health << "\n";
     }
 
-    if (log.catHealth && alice.cat.health <= 0) {
+    if (log.cat_health && alice.cat.health <= 0) {
         std::cout << " Кошка скончалась от болезней в возрасте "
                   << alice.cat.age << " лет. \n";
         return;
@@ -985,109 +1119,112 @@ void cathealth(Person& alice, std::mt19937& rng, const Log& log) {
 }
 
 
-void saveMoney(Person& alice, const Log& log) {
+void save_money(Person& alice, const log_info& log) {
     RUB save = alice.money.cash * 15 / 100;
     alice.money.cash -= save;
-    alice.money.savingsAccount += save;
+    alice.money.savings_account += save;
 
     if (log.money && save > 0) {
         std::cout << "  в сбережения: " << save
-                  << " всего " << alice.money.savingsAccount << "\n";
+                  << " всего " << alice.money.savings_account << "\n";
     }
 }
 
 
-void bank(Person& alice, const Log& log) {
-    alice.money.savingsAccount +=
-        alice.money.savingsAccount * alice.money.savingsPercent / 12;
+void bank(Person& alice, const log_info& log) {
+    alice.money.savings_account +=
+        alice.money.savings_account * alice.money.savings_percent / 12;
 
     if (alice.money.deposit > 0) {
-        --alice.money.depositMonths;
+        --alice.money.deposit_months;
 
-        if (alice.money.depositMonths == 0) {
-            RUB income = alice.money.deposit * alice.money.depositPercent;
-            alice.money.savingsAccount += alice.money.deposit + income;
+        if (alice.money.deposit_months == 0) {
+            RUB income = alice.money.deposit * alice.money.deposit_percent;
+            alice.money.savings_account += alice.money.deposit + income;
             if (log.money)
                 std::cout << "  вклад закончился, доход: " << income << "\n";
             alice.money.deposit = 0;
         }
     }
 
-    if (alice.money.deposit == 0 && alice.money.savingsAccount >= 100'000) {
-        alice.money.deposit = alice.money.savingsAccount / 2;
-        alice.money.savingsAccount -= alice.money.deposit;
-        alice.money.depositMonths = 12;
+    if (alice.money.deposit == 0 && alice.money.savings_account >= 100'000) {
+        alice.money.deposit = alice.money.savings_account / 2;
+        alice.money.savings_account -= alice.money.deposit;
+        alice.money.deposit_months = 12;
 
         if (log.money)
             std::cout << "  открыт вклад: " << alice.money.deposit << "\n";
     }
-    
+
     if (log.money && alice.money.deposit > 0) {
-        RUB income = alice.money.deposit * alice.money.depositPercent;
+        RUB income = alice.money.deposit * alice.money.deposit_percent;
         std::cout << "  на вкладе " << alice.money.deposit
-                  << ", осталось месяцев " << alice.money.depositMonths
+                  << ", осталось месяцев " << alice.money.deposit_months
                   << ", в конце срока на счет придет " << alice.money.deposit + income<< ")\n";
     }
 }
 
-// Календарь симуляции 
 
-void simulate(Simulation& Sim, std::mt19937& rng, const Log& log) {
-    if(log.calendar){std::cout << "Старт " << Sim.alice.name 
-              << " (Возраст: " << Sim.alice.healthPerson.Age << " лет) \n\n";}
-    globalYears = 2027;
-    globalMonth = 1;
+// Календарь симуляции
 
-    while (not (globalYears == 2057 && globalMonth == 1)) {
+void simulate(simulation_info& sim, std::mt19937& rng, const log_info& log) {
+    if (log.calendar) {std::cout << "Старт " << sim.alice.name
+              << " (Возраст: " << sim.alice.health_person.age << " лет) \n\n";}
+    global_years = 2027;
+    global_month = 1;
 
-        if(log.calendar){ std::cout << globalYears << " год " << globalMonth
+    while (not (global_years == 2057 && global_month == 1)) {
+
+        if (log.calendar) { std::cout << global_years << " год " << global_month
                   << " мес. \n";}
 
-        Sim.alice.growingUp();          
-        work(Sim.alice, rng, log);
-        health(Sim.alice, rng, log);
-        food(Sim.alice, rng, log);
-        housing(Sim.alice, rng, log);
-        clothes(Sim.alice, rng, log);
-        cat (Sim.alice, rng, log);
-        cathealth(Sim.alice, rng, log);
-        payCarCredit(Sim.alice, log);    
-        buyCar(Sim.alice, rng, log);
+        sim.alice.growing_up();
+        work(sim.alice, rng, log);
+        health(sim.alice, rng, log);
+        food(sim.alice, rng, log);
+        housing(sim.alice, rng, log);
+        clothes(sim.alice, rng, log);
+        cat(sim.alice, rng, log);
+        cat_health(sim.alice, rng, log);
+        pay_car_credit(sim.alice, log);
+        car_running_costs(sim.alice, rng, log);   
+        buy_car(sim.alice, rng, log);
 
 
-        if (Sim.alice.healthPerson.health <=0) {
+        if (sim.alice.health_person.health <=0) {
 
-            if(log.calendar){std::cout << " Земля ей помидором.\n";}
+            if (log.calendar) {std::cout << " Земля ей помидором.\n";}
             break;
         }
 
-        if (globalMonth == 12) {
-             healthTax(Sim.alice, log);
+        if (global_month == 12) {
+             health_tax(sim.alice, log);
         }
 
-        ++globalMonth;
-        if (globalMonth == 13){
-            ++globalYears;
-            globalMonth =1;
+        ++global_month;
+        if (global_month == 13) {
+            ++global_years;
+            global_month =1;
         }
 
-        saveMoney(Sim.alice, log); 
-        bank(Sim.alice, log);
+        save_money(sim.alice, log);
+        bank(sim.alice, log);
 
         if (log.money) {
-            std::cout << "  на счету: " << Sim.alice.money.cash << " руб.\n\n";
+            std::cout << "  на счету: " << sim.alice.money.cash << " руб.\n\n";
         }
     }
-    
-    if (log.calendar && Sim.alice.healthPerson.health > 0) {
+
+    if (log.calendar && sim.alice.health_person.health > 0) {
         std::cout << "Конец \n";
-        std::cout << Sim.alice.name << " Выжила. Оставшееся здоровье: " << Sim.alice.healthPerson.health << "\n";
+        std::cout << sim.alice.name << " Выжила. Оставшееся здоровье: " << sim.alice.health_person.health << "\n";
     }
 }
 
+
 int main() {
-    Simulation Sim{};
-    Sim.alice.money.savingsAccount = 150'000; // в конвертиках с др накопила
+    simulation_info sim{};
+    sim.alice.money.savings_account = 150'000; // в конвертиках с др накопила
     std::mt19937 rng(std::random_device{}());
-    simulate(Sim, rng, Sim.log);
-};
+    simulate(sim, rng, sim.log);
+}
