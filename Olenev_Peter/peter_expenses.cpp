@@ -1,10 +1,13 @@
 #include "struct_peter.h"
 #include "struct_world.h"
 #include "struct_time.h"
+#include "struct_agama.h"
+
 
 extern Person peter;
 extern World world;
 extern Time time;
+extern Pet agama;
 
 void birthday(MONTHES birthday_month, RUB expenses, MP mental_bonus,
                     const char *person)
@@ -151,10 +154,7 @@ void peter_month_expenses()
 {
     RUB expenses = peter.month_expenses_on_food
         + peter.month_expenses_on_healing
-        + peter.month_expenses_on_entertainment
-        + peter.month_salary_tax + peter.month_rent_tax + peter.month_property_tax
-        + peter.month_transport_tax
-        + peter.month_flat_insurance + peter.month_car_insurance;
+        + peter.month_expenses_on_entertainment;
     if (peter.cash < expenses) {
         RUB help = expenses - peter.cash;
         peter.cash += help;
@@ -170,15 +170,15 @@ void peter_agama()
 {
 
     if (!peter.agama and peter.flat) {
-        peter.agama = true;
+        agama.active = true;
         peter.agama_months_left = world.agama_lifespan_months;
         peter.month_expenses_on_entertainment += world.agama_purchase_cost;
-        peter_add_mental(8, "покупка бородатой агамы");
+        peter_add_mental(8, "покупка домашней агамы");
     }
 
     if (peter.agama) {
         if (peter.agama_months_left == 0) {
-            peter.agama = false;
+            agama.active = false;
             peter.month_agama_died = true;
             peter_remove_mental(10, "смерть домашней агамы");
         }
