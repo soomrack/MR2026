@@ -3,13 +3,13 @@
 
 class AHT21 : public AHTxx {                                    // Class for processing sensor value
 private:
-  float _ahtval;                                                // Attribute for sensor value (temperature or humidity)
-  uint8_t _err_code;                                            // Error code
-  AHTxx _sensor;                                                // Sensor object from parent library
-  uint8_t _err_get();                                           // Returns error code
+  float ahtval;                                                 // Attribute for sensor value (temperature or humidity)
+  uint8_t err_code;                                             // Error code
+  AHTxx sensor;                                                 // Sensor object from parent library
+  uint8_t err_get();                                            // Returns error code
 
 public:
-  AHT21() : _sensor(AHTXX_ADDRESS_X38, AHT2x_SENSOR) {}         // Creates object and configures sensor
+  AHT21() : sensor(AHTXX_ADDRESS_X38, AHT2x_SENSOR) {}          // Creates object and configures sensor
   void INIT();                                                  // Initialization method
   float get_temperature();                                      // Returns current temperature
   float get_humidity();                                         // Returns current humidity
@@ -22,7 +22,7 @@ void AHT21::INIT() {
   Wire.begin();
 
   // Запуск и проверка датчика
-  if (_sensor.begin() == false) {
+  if (sensor.begin() == false) {
     #ifdef DEBUG
         Serial.println("AHT21 initialization failed!");
     #endif
@@ -34,34 +34,34 @@ void AHT21::INIT() {
 }
 
 float AHT21::get_temperature() {
-  _ahtval = _sensor.readTemperature();
-  if (_ahtval != AHTXX_ERROR) {
-    return _ahtval;
+  ahtval = sensor.readTemperature();
+  if (ahtval != AHTXX_ERROR) {
+    return ahtval;
   } else {
-    _err_code = _err_get();
-    if (_sensor.softReset() == true) return get_temperature();
+    err_code = err_get();
+    if (sensor.softReset() == true) return get_temperature();
     else return -300;
   }
 }
 
 float AHT21::get_humidity() {
-  _ahtval = _sensor.readHumidity();
-  if (_ahtval != AHTXX_ERROR) {
-    return _ahtval;
+  ahtval = sensor.readHumidity();
+  if (ahtval != AHTXX_ERROR) {
+    return ahtval;
   } else {
-    _err_code = _err_get();
-    if (_sensor.softReset() == true) return get_humidity();
+    err_code = err_get();
+    if (sensor.softReset() == true) return get_humidity();
     else return -1;
   }
 }
 
-uint8_t AHT21::_err_get() {
-  return _sensor.getStatus();
+uint8_t AHT21::err_get() {
+  return sensor.getStatus();
 }
 
 
 void AHT21::err_decode() {
-  switch (_err_code) {
+  switch (err_code) {
     case AHTXX_NO_ERROR:
       Serial.println(F("no error"));
       break;
