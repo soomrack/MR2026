@@ -46,7 +46,7 @@ int read_int(string message, int min_value, int max_value)
         }
         else
         {
-            cout << "Ошибка! Нужно ввести целое число" << endl;
+            cout << "Ошибка! Нужно ввести целое число." << endl;
 
             cin.clear();
             cin.ignore(numeric_limits<streamsize>::max(), '\n');
