@@ -37,16 +37,15 @@ struct World {
     RUB agama_purchase_cost;
     RUB agama_month_cost;
     MONTHES agama_lifespan_months;
-    FACTOR factor_expenses_car;
-
+    
     // Машина
+    FACTOR factor_expenses_car;
     RUB car_purchase_cost;
     RUB car_month_cost;
     MONTHES car_replacement_months;
-    unsigned int car_horsepower;
-    RUB transport_tax_per_horsepower;
-    RUB flat_annual_insurance;
-    RUB car_annual_insurance;
+    RUB car_tax;
+    RUB car_annual_casco;
+    RUB car_annual_osago;
 
     // Дни рождения
     RUB birthday_expenses_girlfriend;
@@ -73,6 +72,11 @@ struct World {
     RUB rent_cost_per_room;
     double factor_expenses_rent;
 
+    // Квартиры
+    FACTOR factor_tax_cost_indexation;
+    RUB tax_cost_per_quad_meter;
+    FACTOR factor_annual_insurance;
+    RUB insurance_cost_per_quad_meter;
 
     // Стоимость квадратного метра
     FACTOR factor_cost_per_quad_meter;
