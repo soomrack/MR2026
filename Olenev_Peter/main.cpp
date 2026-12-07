@@ -25,6 +25,7 @@ void simulation()
     do
     {
         peter_reset_month_stats();
+        peter_tax_refund();
         
         peter_dismissial_from_work();
         peter_find_work();
@@ -35,7 +36,6 @@ void simulation()
         peter_month_rent_income();
         peter_month_income();
     
-
         peter_food();
         peter_entertainment();
 

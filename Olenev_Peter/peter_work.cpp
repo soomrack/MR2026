@@ -132,6 +132,7 @@ void peter_month_income()
     else {
         peter.month_salary_income = peter.salary_this_month + peter.second_salary_this_month;
     }
-    peter.month_income = peter.month_salary_income + peter.month_pension + peter.month_rent_income;
-    peter.cash += peter.month_income;
+    RUB income = peter.month_salary_income + peter.month_pension + peter.month_rent_income;
+    peter.month_income += income;
+    peter.cash += income;
 }

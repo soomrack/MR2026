@@ -137,6 +137,8 @@ void checking_readiness()
         peter.cash -= mortgage.down_payment;
         peter.month_expenses += mortgage.down_payment;
         peter.month_down_payment += mortgage.down_payment;
+        peter.tax_deduction_purchase = std::min(2000000LL,
+            peter.tax_deduction_purchase + mortgage.debt);
         peter.mortgages.push_back(mortgage);
         peter.flats.push_back(
             flat_init(mortgage.debt, room_count, mortgage.quad_meters)
@@ -178,6 +180,10 @@ void peter_mortgage()
         RUB interest = static_cast<RUB>(std::round(
             mortgage.principal_amount * mortgage.interest_rate));
         RUB payment = std::min(mortgage.payment, mortgage.principal_amount + interest);
+        if (&mortgage == &peter.mortgages.front()) {
+            peter.tax_deduction_interest = std::min(3000000LL,
+                peter.tax_deduction_interest + std::min(interest, payment));
+        }
 
         if (peter.cash < payment) {
             RUB help = payment;

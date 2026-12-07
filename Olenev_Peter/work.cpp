@@ -1,5 +1,7 @@
 #include "struct_peter.h"
 #include "struct_world.h"
+#include "struct_time.h"
+#include <algorithm>
 
 
 void peter_salary_after_promotion()
@@ -51,4 +53,20 @@ void peter_salary_tax()
     }
     peter.cash -= peter.month_salary_tax;
     peter.month_expenses += peter.month_salary_tax;
+    peter.salary_tax_last_year += peter.month_salary_tax;
+}
+
+void peter_tax_refund()
+{
+    if (time.month != 1) {
+        return;
+    }
+
+    RUB available = (peter.tax_deduction_purchase + peter.tax_deduction_interest) * 13 / 100
+                    - peter.tax_refunded;
+    peter.month_tax_refund = std::min(peter.salary_tax_last_year, available);
+    peter.cash += peter.month_tax_refund;
+    peter.month_income += peter.month_tax_refund;
+    peter.tax_refunded += peter.month_tax_refund;
+    peter.salary_tax_last_year = 0;
 }

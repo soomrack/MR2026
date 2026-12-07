@@ -20,6 +20,10 @@ void peter_init()
     peter.last_damage_source = "старость";
 
     peter.year_taxable_income = 0;
+    peter.salary_tax_last_year = 0;
+    peter.tax_deduction_purchase = 0;
+    peter.tax_deduction_interest = 0;
+    peter.tax_refunded = 0;
     peter.year_rent_income = 0;
     peter.rent_tax_due = 0;
     peter.property_tax_due = 0;
@@ -84,6 +88,7 @@ void peter_reset_month_stats()
 
     // Налог
     peter.month_salary_tax = 0;
+    peter.month_tax_refund = 0;
     peter.month_rent_tax = 0;
     peter.month_property_tax = 0;
     peter.month_transport_tax = 0;

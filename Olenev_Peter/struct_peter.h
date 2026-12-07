@@ -82,6 +82,11 @@ struct Person {
     RUB property_tax_due;
     RUB transport_tax_due;
     RUB month_salary_tax;
+    RUB salary_tax_last_year = 0;
+    RUB tax_deduction_purchase = 0;
+    RUB tax_deduction_interest = 0;
+    RUB tax_refunded = 0;
+    RUB month_tax_refund = 0;
     RUB month_rent_tax;
     RUB month_property_tax;
     RUB month_transport_tax;
@@ -146,6 +151,7 @@ void peter_disease_caries();
 
 void peter_salary();
 void peter_salary_tax();
+void peter_tax_refund();
 void peter_salary_after_promotion();
 void peter_pension();
 

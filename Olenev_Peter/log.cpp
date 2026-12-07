@@ -60,6 +60,9 @@ void log_finance()
         fprintf(log_file, "    доход от работы: 0 (безработный)\n");
     }
     fprintf(log_file, "    аренда: +%lld\n", peter.month_rent_income);
+    if (peter.month_tax_refund > 0) {
+        fprintf(log_file, "    возврат НДФЛ: +%lld\n", peter.month_tax_refund);
+    }
 
     fprintf(log_file, "    НДФЛ с зарплаты: -%lld\n", peter.month_salary_tax);
     if (peter.month_rent_tax > 0) {
