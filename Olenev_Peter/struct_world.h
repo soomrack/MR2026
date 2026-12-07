@@ -84,16 +84,12 @@ struct World {
 
     // Зарплата
     FACTOR factor_salary_indexation;
-    RUB first_promotion_salary_min;
-    RUB first_promotion_salary_max;
-    RUB second_promotion_salary_min;
-    RUB second_promotion_salary_max;
-    RUB third_promotion_salary_min;
-    RUB third_promotion_salary_max;
-    RUB fourth_promotion_salary_min;
-    RUB fourth_promotion_salary_max;
-    RUB fifth_promotion_salary_min;
-    RUB fifth_promotion_salary_max;
+    double work_tax_24;
+    double work_tax_50;
+    double work_tax_200;
+    double work_tax_500;
+    double work_tax_max;
+
 
 };
 

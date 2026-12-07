@@ -99,16 +99,23 @@ void world_init()
 
     // Работа
     world.factor_salary_indexation = 1.0;
-    world.first_promotion_salary_min = 70000;
-    world.first_promotion_salary_max = 90000;
-    world.second_promotion_salary_min = 110000;
-    world.second_promotion_salary_max = 130000;
-    world.third_promotion_salary_min = 150000;
-    world.third_promotion_salary_max = 160000;
-    world.fourth_promotion_salary_min = 190000;
-    world.fourth_promotion_salary_max = 210000;
-    world.fifth_promotion_salary_min = 230000;
-    world.fifth_promotion_salary_max = 300000;
+    peter.first_work.junior_salary_min = 70000;
+    peter.first_work.junior_salary_max = 90000;
+    peter.first_work.middle_salary_min = 140000;
+    peter.first_work.middle_salary_max = 160000;
+    peter.first_work.senior_salary_min = 200000;
+    peter.first_work.senior_salary_max = 250000;
+    peter.first_work.teamlead_salary_min = 400000;
+    peter.first_work.teamlead_salary_max = 500000;
+
+    peter.second_work.teamlead_salary_min = 400000;
+    peter.second_work.teamlead_salary_max = 500000;
+
+    world.work_tax_24 = 0.13;
+    world.work_tax_50 = 0.15;
+    world.work_tax_200 = 0.18;
+    world.work_tax_500 = 0.20;
+    world.work_tax_max = 0.22;
 
     // Квартиры
     world.factor_tax_cost_indexation = 1.0;
@@ -187,29 +194,25 @@ void inflation_in_this_year()
         flat.cost = world.cost_per_quad_meter * flat.quad_meters;
         flat.rent = flat.room_count * world.rent_cost_per_room;
     }
-    world.factor_tax_cost_indexation = 1.0 + qm_grow;
-    world.tax_cost_per_quad_meter *= world.factor_tax_cost_indexation;
-    world.factor_annual_insurance = 1.0 + qm_grow;
-    world.insurance_cost_per_quad_meter *= world.factor_tax_cost_indexation;
+    world.tax_cost_per_quad_meter *= world.factor_cost_per_quad_meter;
+    world.insurance_cost_per_quad_meter *= world.factor_cost_per_quad_meter;
 
     // Работа
     world.factor_salary_indexation = 1.0 + world.inflation;
     world.min_salary_for_marriage *= world.factor_salary_indexation;
 
-    world.first_promotion_salary_min *= (world.inflation + 1.0);
-    world.first_promotion_salary_max *= (world.inflation + 1.0);
+    peter.first_work.junior_salary_min *= (world.inflation + 1.0);
+    peter.first_work.junior_salary_max *= (world.inflation + 1.0);
+    peter.first_work.middle_salary_min *= (world.inflation + 1.0);
+    peter.first_work.middle_salary_max *= (world.inflation + 1.0);
+    peter.first_work.senior_salary_min *= (world.inflation + 1.0);
+    peter.first_work.senior_salary_max *= (world.inflation + 1.0);
+    peter.first_work.teamlead_salary_min *= (world.inflation + 1.0);
+    peter.first_work.teamlead_salary_max *= (world.inflation + 1.0);
 
-    world.second_promotion_salary_min *= (world.inflation + 1.0);
-    world.second_promotion_salary_max *= (world.inflation + 1.0);
+    peter.second_work.teamlead_salary_min *= (world.inflation + 1.0);
+    peter.second_work.teamlead_salary_max *= (world.inflation + 1.0);    
 
-    world.third_promotion_salary_min *= (world.inflation + 1.0);
-    world.third_promotion_salary_max *= (world.inflation + 1.0);
-
-    world.fourth_promotion_salary_min *= (world.inflation + 1.0);
-    world.fourth_promotion_salary_max *= (world.inflation + 1.0);
-
-    world.fifth_promotion_salary_min *= (world.inflation + 1.0);
-    world.fifth_promotion_salary_max *= (world.inflation + 1.0);
     
     peter.salary = peter.salary * (1.0 + world.inflation);
     peter.pension = peter.pension * (1.0 + world.inflation);

@@ -57,7 +57,8 @@ struct Person {
     
     // Доходы
     RUB cash;
-    RUB salary;
+    RUB salary_first_work;
+    RUB salary_second_work;
     RUB pension;
     RUB month_income;
     RUB month_salary_income;
@@ -133,8 +134,8 @@ void peter_entertainment();
 void peter_birthdays();
 void peter_mentality();
 
-void peter_add_mental(MP amount, const char *source);
-void peter_remove_mental(MP amount, const char *source);
+void peter_add_mental(MP amount, const std::string& person);
+void peter_remove_mental(MP amount, const std::string& person);
 void peter_month_mental_end();
 
 void peter_disease_cold();

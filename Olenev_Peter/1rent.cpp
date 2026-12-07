@@ -1,8 +1,8 @@
-#include "log.h"
-#include "mortgage.h"
-#include "peter.h"
-#include "time.h"
-#include "world.h"
+#include "struct_log.h"
+#include "struct_mortgage.h"
+#include "struct_peter.h"
+#include "struct_time.h"
+#include "struct_world.h"
 extern Person peter;
 extern World world;
 extern Time time;
@@ -19,7 +19,7 @@ void peter_month_rent_income()
         if (flat.tenant_stay_months > 0) {
             --flat.tenant_stay_months;
         
-            if (flat.tenant_stay_months == 0 or int_number_generator(1, 100) <= 2) {
+            if (flat.tenant_stay_months == 0 || int_number_generator(1, 100) <= 2) {
 
                 flat.tenant_stay_months = 0;
                 flat.tenant_search_months = 0;

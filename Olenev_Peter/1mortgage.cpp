@@ -78,9 +78,6 @@ bool can_afford_mortgage(Mortgage &candidate, double living_expenses)
     mortgages.push_back(candidate);
 
     while (mortgages_count > 0) {
-        RUB mortgages_payment = 0;
-        
-
         for (Mortgage& mortgage : mortgages){
             if (mortgage.month > 0) {
             cash -= mortgage.payment;
@@ -122,19 +119,9 @@ bool can_afford_mortgage(Mortgage &candidate, double living_expenses)
 
 void checking_readiness()
 {
-    RUB current_living_expenses = peter.month_expenses_on_food
+    RUB living_expenses = peter.month_expenses_on_food
                                + peter.month_expenses_on_healing
                                + peter.month_expenses_on_entertainment;
-    peter.living_expenses_history.push_back(current_living_expenses);
-    if (peter.living_expenses_history.size() > 12) {
-        peter.living_expenses_history.erase(peter.living_expenses_history.begin());
-    }
-    long double living_expenses = 0;
-    for (RUB expenses : peter.living_expenses_history) {
-        living_expenses += expenses;
-    }
-    living_expenses = std::max(static_cast<long double>(current_living_expenses),
-        living_expenses / peter.living_expenses_history.size());
 
     if (peter.age >= 60) {
         return;
@@ -149,18 +136,18 @@ void checking_readiness()
     }
 
     Mortgage mortgage = mortgage_init(room_count);
-    
+
     if (can_afford_mortgage(mortgage, living_expenses)) {
         peter.cash -= mortgage.down_payment;
         peter.month_expenses += mortgage.down_payment;
         peter.month_down_payment += mortgage.down_payment;
         peter.mortgages.push_back(mortgage);
-        peter.flats.push_back(flat_init(mortgage.debt, room_count, mortgage.quad_meters));
+        peter.flats.push_back(
+            flat_init(mortgage.debt, room_count, mortgage.quad_meters)
+        );
         log_event("взял в ипотеку %u-комн. квартиру", room_count);
-        peter_personal_flat();  
+        peter_personal_flat();
     }
-
-
 }
 
 

@@ -18,5 +18,4 @@ struct Work {
     RUB teamlead_salary_max;
 
     bool active;
-
 };

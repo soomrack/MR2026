@@ -220,9 +220,12 @@ void peter_car()
 
 void peter_flat()
 {
-    for (const Flat& flat : peter.flats) {
-        peter.month_expenses += static_cast<RUB>((flat.quad_meters-10*flat.room_count) * 
-                                                  world.tax_cost_per_quad_meter / 10000);
-        peter.month_expenses += flat.                           
+    if (time.month == 12) {
+        for (const Flat& flat : peter.flats) {
+            peter.month_expenses += static_cast<RUB>((flat.quad_meters-10*flat.room_count) * 
+                                                      world.tax_cost_per_quad_meter / 10000);
+            peter.month_expenses += static_cast<RUB>(flat.quad_meters * world.factor_tax_cost_indexation);
+        }
     }
+    
 }
