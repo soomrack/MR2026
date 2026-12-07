@@ -1,13 +1,8 @@
 #include "struct_peter.h"
 #include "struct_world.h"
 #include "struct_time.h"
-#include "struct_agama.h"
 
 
-extern Person peter;
-extern World world;
-extern Time time;
-extern Pet agama;
 
 void birthday(const MONTHES birthday_month, 
               const RUB expenses, 
@@ -156,7 +151,8 @@ void peter_month_expenses()
 {
     RUB expenses = peter.month_expenses_on_food
         + peter.month_expenses_on_healing
-        + peter.month_expenses_on_entertainment;
+        + peter.month_expenses_on_entertainment
+        + peter.month_expenses_on_car;
     if (peter.cash < expenses) {
         RUB help = expenses - peter.cash;
         peter.cash += help;
@@ -172,24 +168,25 @@ void peter_agama()
 {
 
     if (!peter.agama and peter.flat) {
-        agama.active = true;
+        peter.agama = true;
         peter.agama_months_left = world.agama_lifespan_months;
-        peter.month_expenses_on_entertainment += world.agama_purchase_cost;
+        peter.month_expenses_on_agama += world.agama_purchase_cost;
         peter_add_mental(8, "покупка домашней агамы");
     }
 
     if (peter.agama) {
         if (peter.agama_months_left == 0) {
-            agama.active = false;
+            peter.agama = false;
             peter.month_agama_died = true;
             peter_remove_mental(10, "смерть домашней агамы");
         }
         else {
-            peter.month_expenses_on_entertainment = world.agama_month_cost;
+            peter.month_expenses_on_agama += world.agama_month_cost;
             --peter.agama_months_left;
             peter_add_mental(1, "домашняя агама");
         }
     }
+    peter.month_expenses_on_entertainment += peter.month_expenses_on_agama;
 }
 
 
@@ -198,34 +195,25 @@ void peter_car()
     if (!peter.car and peter.flat and peter.cash > world.car_purchase_cost) {
         peter.car = true;
         peter.car_months = 0;
-        peter.month_expenses += world.car_purchase_cost;
+        peter.month_car_purchase = world.car_purchase_cost;
+        peter.month_expenses_on_car += world.car_purchase_cost;
         peter_add_mental(8, "покупка машины");
     }
 
     if (peter.car) {
         if (peter.car_months >= world.car_replacement_months) {
             peter.car_months = 0;
-            peter.month_expenses += world.car_purchase_cost;
+            peter.month_car_purchase = world.car_purchase_cost;
+            peter.month_car_replaced = true;
+            peter.month_expenses_on_car += world.car_purchase_cost;
             peter_add_mental(5, "замена машины");
         }
         ++peter.car_months;
-        peter.month_expenses = world.car_month_cost;
-    }
-    if (time.month == 12) {
-        peter.month_expenses += world.car_annual_casco;
-        peter.month_expenses += world.car_annual_osago;
-        peter.month_expenses += world.car_tax;
-    }
-}
-
-void peter_flat()
-{
-    if (time.month == 12) {
-        for (const Flat& flat : peter.flats) {
-            peter.month_expenses += static_cast<RUB>((flat.quad_meters-10*flat.room_count) * 
-                                                      world.tax_cost_per_quad_meter / 10000);
-            peter.month_expenses += static_cast<RUB>(flat.quad_meters * world.factor_tax_cost_indexation);
+        peter.month_expenses_on_car += world.car_month_cost;
+        if (time.month == 12) {
+            peter.month_car_insurance = world.car_annual_casco + world.car_annual_osago;
+            peter.month_transport_tax = world.car_tax;
+            peter.month_expenses_on_car += peter.month_car_insurance + peter.month_transport_tax;
         }
     }
-    
 }

@@ -1,8 +1,7 @@
 #pragma once
 
-#include <string>
 
-using RUB = unsigned long long int;
+using RUB = long long int;
 using PERCENT = unsigned int;
 using FACTOR = double;
 using YEARS = unsigned int;

@@ -1,12 +1,7 @@
 #include "struct_peter.h"
 #include "struct_world.h"
-#include "struct_time.h"
-#include "struct_mortgage.h"
 #include "struct_log.h"
 
-extern Person peter;
-extern World world;
-extern Time time;
 
 void peter_girlfriend()
 {
@@ -51,7 +46,7 @@ void peter_married()
 {
     if (!peter.married
         && peter.girlfriend_time > static_cast<unsigned int>(int_number_generator(24, 36)) 
-        && peter.salary >= world.min_salary_for_marriage) {
+        && peter.salary_first_work >= world.min_salary_for_marriage) {
         peter.married = true;
         peter.girlfriend = false;
         peter.girlfriend_possibility = false;
@@ -97,15 +92,3 @@ void peter_childrens()
 }
 
 
-void peter_dependent_children_count()
-{
-    peter.dependent_childs = 0;
-
-    if (peter.childs > 0 and peter.first_child_age < 20) {
-        peter.dependent_childs += 1;
-    }
-
-    if (peter.childs > 1 and peter.second_child_age < 20) {
-        peter.dependent_childs += 1;
-    }
-}

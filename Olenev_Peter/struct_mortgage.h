@@ -1,6 +1,5 @@
 #pragma once
 
-#include <string>
 
 using RUB = long long int;
 using PERCENT = unsigned int;
@@ -23,4 +22,3 @@ Mortgage mortgage_init(unsigned int room_count);
 void checking_readiness();
 void peter_mortgage();
 void peter_personal_flat();
-void peter_personal_flat_indexation();

@@ -1,37 +1,11 @@
 #include "struct_peter.h"
 #include "struct_world.h"
-#include "struct_time.h"
-#include "struct_mortgage.h"
 #include "struct_log.h"
-#include <algorithm>
-extern Person peter;
-extern World world;
-extern Time time;
 
 
 void peter_vacation()
 {
     peter.vacation_month = int_number_generator(1, 12);
-}
-
-
-void peter_salary_after_promotion()
-{
-    if (peter.number_of_promotions == 0) {
-        peter.salary = static_cast<RUB>(int_number_generator(world.first_promotion_salary_min, world.first_promotion_salary_max));
-    }
-    else if (peter.number_of_promotions == 1) {
-        peter.salary = static_cast<RUB>(int_number_generator(world.second_promotion_salary_min, world.second_promotion_salary_max));
-    }
-    else if (peter.number_of_promotions == 2) {
-        peter.salary = static_cast<RUB>(int_number_generator(world.third_promotion_salary_min, world.third_promotion_salary_max));
-    }
-    else if (peter.number_of_promotions == 3) {
-        peter.salary = static_cast<RUB>(int_number_generator(world.fourth_promotion_salary_min, world.fourth_promotion_salary_max));
-    }
-    else {
-        peter.salary = static_cast<RUB>(int_number_generator(world.fifth_promotion_salary_min, world.fifth_promotion_salary_max));
-    }
 }
 
 
@@ -109,16 +83,32 @@ void peter_find_work()
     }
 }
 
+void peter_find_second_work()
+{
+    if (!peter.retired && !peter.dismissioned && !peter.second_work.active
+        && peter.number_of_promotions >= 4
+        && int_number_generator(1, static_cast<int>(12 / peter.mental_factor)) == 1) {
+        peter.second_work.active = true;
+        peter.salary_second_work = int_number_generator(
+            peter.second_work.teamlead_salary_min, peter.second_work.teamlead_salary_max);
+        log_event("нашёл вторую работу тимлидом");
+    }
+}
+
 
 void peter_salary()
 {
     if (!peter.retired) {
+        if (peter.second_work.active) {
+            peter.second_salary_this_month = peter.salary_second_work;
+            peter_remove_mental(2, "нагрузка на второй работе");
+        }
         if (peter.dismissioned) {
             peter.salary_this_month = 0;
         }
 
         else if (!peter.retired) {
-            peter.salary_this_month = peter.salary;
+            peter.salary_this_month = peter.salary_first_work;
             peter_remove_mental(2, "рабочая нагрузка");
         }
     }
@@ -140,7 +130,7 @@ void peter_month_income()
         peter.month_pension = peter.pension;
     }
     else {
-        peter.month_salary_income = peter.salary_this_month;
+        peter.month_salary_income = peter.salary_this_month + peter.second_salary_this_month;
     }
     peter.month_income = peter.month_salary_income + peter.month_pension + peter.month_rent_income;
     peter.cash += peter.month_income;

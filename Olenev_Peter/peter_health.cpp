@@ -4,12 +4,7 @@
 #include "struct_peter.h"
 #include "struct_world.h"
 #include "struct_time.h"
-#include "struct_mortgage.h"
-#include "struct_log.h"
 
-extern Person peter;
-extern World world;
-extern Time time;
 
 void peter_add_mental(const MP amount, const std::string& source)
 {

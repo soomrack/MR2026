@@ -1,13 +1,8 @@
 #include "struct_peter.h"
 #include "struct_world.h"
 #include "struct_time.h"
-#include "struct_mortgage.h"
 
-extern Person peter;
-extern World world;
-extern Time time;
 #include <random>
-#include <algorithm>
 
 
 double double_number_generator(double min, double max)
@@ -214,7 +209,8 @@ void inflation_in_this_year()
     peter.second_work.teamlead_salary_max *= (world.inflation + 1.0);    
 
     
-    peter.salary = peter.salary * (1.0 + world.inflation);
+    peter.salary_first_work = peter.salary_first_work * (1.0 + world.inflation);
+    peter.salary_second_work = peter.salary_second_work * (1.0 + world.inflation);
     peter.pension = peter.pension * (1.0 + world.inflation);
 
 }

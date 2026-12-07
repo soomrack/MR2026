@@ -1,11 +1,6 @@
 #include "struct_peter.h"
 #include "struct_world.h"
 #include "struct_time.h"
-#include "struct_mortgage.h"
-#include "struct_flat.h"
-extern Person peter;
-extern World world;
-extern Time time;
 
 
 void world_tick()

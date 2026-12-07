@@ -1,11 +1,7 @@
 #include "struct_log.h"
-#include "struct_mortgage.h"
 #include "struct_peter.h"
 #include "struct_time.h"
 #include "struct_world.h"
-extern Person peter;
-extern World world;
-extern Time time;
 
 
 void peter_month_rent_income()

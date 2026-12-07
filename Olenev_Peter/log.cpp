@@ -1,16 +1,9 @@
-#include "log.h"
-#include "flat.h"
-#include "peter.h"
-#include "world.h"
-#include "mortgage.h"
-#include "time.h"
+#include "struct_log.h"
+#include "struct_peter.h"
+#include "struct_time.h"
 
-#include <cmath>
 #include <cstdarg>
 
-extern Person peter;
-extern World world;
-extern Time time;
 
 FILE *log_file = NULL;
 FILE *event_log_file = NULL;
@@ -58,82 +51,86 @@ void log_finance()
     fprintf(log_file, "-Финансы\n");
 
     if (peter.month_pension > 0) {
-        fprintf(log_file, "    пенсия: +%llu\n", peter.month_pension);
+        fprintf(log_file, "    пенсия: +%lld\n", peter.month_pension);
     }
     else if (peter.month_salary_income > 0) {
-        fprintf(log_file, "    зп: +%llu\n", peter.month_salary_income);
+        fprintf(log_file, "    зп: +%lld\n", peter.month_salary_income);
     }
     else {
         fprintf(log_file, "    доход от работы: 0 (безработный)\n");
     }
-    fprintf(log_file, "    аренда: +%llu\n", peter.month_rent_income);
+    fprintf(log_file, "    аренда: +%lld\n", peter.month_rent_income);
 
-    fprintf(log_file, "    НДФЛ с зарплаты: -%llu\n", peter.month_salary_tax);
+    fprintf(log_file, "    НДФЛ с зарплаты: -%lld\n", peter.month_salary_tax);
     if (peter.month_rent_tax > 0) {
-        fprintf(log_file, "    НДФЛ с аренды за прошлый год: -%llu\n", peter.month_rent_tax);
+        fprintf(log_file, "    НДФЛ с аренды за прошлый год: -%lld\n", peter.month_rent_tax);
     }
     // Изменено: имущественные налоги выводятся только в месяц фактической уплаты.
     if (peter.month_property_tax > 0) {
-        fprintf(log_file, "    налог на квартиры за прошлый год: -%llu\n", peter.month_property_tax);
+        fprintf(log_file, "    налог на квартиры за прошлый год: -%lld\n", peter.month_property_tax);
     }
     if (peter.month_transport_tax > 0) {
-        fprintf(log_file, "    транспортный налог за прошлый год: -%llu\n", peter.month_transport_tax);
+        fprintf(log_file, "    транспортный налог за прошлый год: -%lld\n", peter.month_transport_tax);
     }
     if (peter.month_flat_insurance > 0) {
-        fprintf(log_file, "    страховка квартир на год: -%llu\n", peter.month_flat_insurance);
+        fprintf(log_file, "    страховка квартир на год: -%lld\n", peter.month_flat_insurance);
     }
     if (peter.month_car_insurance > 0) {
-        fprintf(log_file, "    страховка машины на год: -%llu\n", peter.month_car_insurance);
+        fprintf(log_file, "    страховка машины на год: -%lld\n", peter.month_car_insurance);
     }
 
     if (peter.month_agama_died)
         fprintf(log_file, "    бородатая агама умерла\n");
     if (peter.month_car_purchase > 0)
-        fprintf(log_file, "    %s: -%llu\n", peter.month_car_replaced ? "заменил машину" : "купил машину", peter.month_car_purchase);
+        fprintf(log_file, "    %s: -%lld\n", peter.month_car_replaced ? "заменил машину" : "купил машину", peter.month_car_purchase);
+    if (peter.month_expenses_on_car > 0)
+        fprintf(log_file, "    содержание машины: -%lld\n", peter.month_expenses_on_car - peter.month_car_purchase - peter.month_car_insurance - peter.month_transport_tax);
+    if (peter.month_expenses_on_agama > 0)
+        fprintf(log_file, "    расходы на агаму: -%lld\n", peter.month_expenses_on_agama);
 
     if (peter.month_expenses_on_food > 0) {
-        fprintf(log_file, "    расходы на еду: -%llu\n", peter.month_expenses_on_food);
+        fprintf(log_file, "    расходы на еду: -%lld\n", peter.month_expenses_on_food);
     }
 
     if (peter.month_expenses_playing_airsoft > 0) {
-        fprintf(log_file, "    расходы на страйкбол: -%llu\n", peter.month_expenses_playing_airsoft);
+        fprintf(log_file, "    расходы на страйкбол: -%lld\n", peter.month_expenses_playing_airsoft);
     }
 
     if (peter.month_expenses_dating > 0 and peter.girlfriend) {
-        fprintf(log_file, "    расходы на свидания с девушкой: -%llu\n", peter.month_expenses_dating);
+        fprintf(log_file, "    расходы на свидания с девушкой: -%lld\n", peter.month_expenses_dating);
     }
 
     if (peter.month_expenses_dating > 0 and peter.married) {
-        fprintf(log_file, "    расходы на свидания с женой: -%llu\n", peter.month_expenses_dating);
+        fprintf(log_file, "    расходы на свидания с женой: -%lld\n", peter.month_expenses_dating);
     }
 
     if (peter.month_expenses_chids_entertainment > 0) {
-        fprintf(log_file, "    расходы на развлечения детей: -%llu\n", peter.month_expenses_chids_entertainment);
+        fprintf(log_file, "    расходы на развлечения детей: -%lld\n", peter.month_expenses_chids_entertainment);
     }
 
     if (peter.month_expenses_birthdays > 0) {
-        fprintf(log_file, "    расходы на дни рождения: -%llu\n", peter.month_expenses_birthdays);
+        fprintf(log_file, "    расходы на дни рождения: -%lld\n", peter.month_expenses_birthdays);
     }
 
     if (peter.month_mortgage_payment > 0) {
-        fprintf(log_file, "    личная ипотека: -%llu\n", peter.month_mortgage_payment);
+        fprintf(log_file, "    личная ипотека: -%lld\n", peter.month_mortgage_payment);
     }
 
-    fprintf(log_file, "    первоначальные взносы: -%llu\n", peter.month_down_payment);
-    fprintf(log_file, "    помощь родителей: +%llu\n", peter.month_parent_help);
+    fprintf(log_file, "    первоначальные взносы: -%lld\n", peter.month_down_payment);
+    fprintf(log_file, "    помощь родителей: +%lld\n", peter.month_parent_help);
 
-    fprintf(log_file, "    общий расход на месяц: -%llu\n", peter.month_expenses);
+    fprintf(log_file, "    общий расход на месяц: -%lld\n", peter.month_expenses);
     if (peter.month_income >= peter.month_expenses) {
         fprintf(
             log_file,
-            "    итог за месяц: +%llu\n",
+            "    итог за месяц: +%lld\n",
             peter.month_income - peter.month_expenses
         );
     }
     else {
         fprintf(
             log_file,
-            "    итог за месяц: -%llu\n",
+            "    итог за месяц: -%lld\n",
             peter.month_expenses - peter.month_income
         );
     }
@@ -142,13 +139,13 @@ void log_finance()
         fprintf(log_file, "    !!! ипотека полностью погашена !!!\n");
     }
 
-    fprintf(log_file, "    наличные: %llu\n", peter.cash);
+    fprintf(log_file, "    наличные: %lld\n", peter.cash);
 
     RUB debt = 0;
     for (const Mortgage &mortgage : peter.mortgages) {
         debt += mortgage.principal_amount;
     }
-    fprintf(log_file, "    остаток всех ипотек: %llu\n", debt);
+    fprintf(log_file, "    остаток всех ипотек: %lld\n", debt);
 
     fprintf(log_file, "    личных комнат в квартире: %u\n", peter.flat);
 }
@@ -161,13 +158,13 @@ void log_flats()
     fprintf(log_file, "    в собственности: %zu\n", peter.flats.size());
     for (std::size_t i = 0; i < peter.flats.size(); i++) {
         const Flat &flat = peter.flats[i];
-        fprintf(log_file, "    №%zu: %u-комн., %u м2, стоимость %llu\n",
+        fprintf(log_file, "    №%zu: %u-комн., %u м2, стоимость %lld\n",
             i + 1, flat.room_count, flat.quad_meters, flat.cost);
         if (flat.used_by_peter) {
             fprintf(log_file, "        живёт Пётр\n");
         }
         else if (flat.tenant_stay_months > 0) {
-            fprintf(log_file, "        сдана, плата %llu в месяц, срок съёмщиков: %u мес.\n",
+            fprintf(log_file, "        сдана, плата %lld в месяц, срок съёмщиков: %u мес.\n",
                 flat.rent, flat.tenant_stay_months);
         }
         else {

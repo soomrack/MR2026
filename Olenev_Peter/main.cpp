@@ -1,10 +1,7 @@
 #include "struct_peter.h"
-#include "struct_flat.h"
 #include "struct_world.h"
-#include "struct_mortgage.h"
 #include "struct_time.h"
 #include "struct_log.h"
-#include <cmath>
 
 
 Person peter;
@@ -32,8 +29,9 @@ void simulation()
         peter_dismissial_from_work();
         peter_find_work();
         peter_promotion_at_work();
-        peter_salary();
+        peter_find_second_work();
         peter_pension();
+        peter_salary();
         peter_month_rent_income();
         peter_month_income();
     
@@ -55,13 +53,11 @@ void simulation()
         peter_agama();
         peter_car();
 
-        peter_taxes();
-        peter_insurance();
+        peter_salary_tax();
         peter_month_expenses();
         peter_mortgage();
         checking_readiness();
 
-        peter_month_mental_end();
         log_month_report();
 
         world_tick();

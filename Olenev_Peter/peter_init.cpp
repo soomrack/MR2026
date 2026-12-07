@@ -1,17 +1,6 @@
-#include <stdio.h>
-#include <cmath>
-#include <random>
-#include <string>
-#include <algorithm>
 #include "struct_peter.h"
 #include "struct_world.h"
-#include "struct_time.h"
-#include "struct_mortgage.h"
-#include "struct_flat.h"
 
-extern Person peter;
-extern World world;
-extern Time time;
 
 
 void peter_init()
@@ -37,7 +26,9 @@ void peter_init()
     peter.transport_tax_due = 0;
     peter.car_insurance_months_left = 0;
     peter.cash = 0;
-    peter.salary = 40000;
+    peter.salary_first_work = 40000;
+    peter.salary_second_work = 0;
+    peter.second_work.active = false;
     peter.pension = 30000;
     peter.month_pension = 0;
     peter.month_rent_income = 0;
@@ -80,6 +71,7 @@ void peter_reset_month_stats()
     peter.month_salary_income = 0;
     peter.month_pension = 0;
     peter.salary_this_month = 0;
+    peter.second_salary_this_month = 0;
     peter.month_promotion = false;
     peter.month_dismissed = false;
 
@@ -101,6 +93,8 @@ void peter_reset_month_stats()
     // Расходы
     peter.month_expenses_on_food = 0;
     peter.month_expenses_on_entertainment = 0;
+    peter.month_expenses_on_car = 0;
+    peter.month_expenses_on_agama = 0;
     peter.month_expenses = 0;
 
     peter.month_car_purchase = 0;

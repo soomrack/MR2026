@@ -7,7 +7,7 @@
 #include "struct_flat.h"
 #include "struct_work.h"
 
-using RUB = unsigned long long int;
+using RUB = long long int;
 using PERCENT = unsigned int;
 
 using YEARS = unsigned int;
@@ -93,7 +93,10 @@ struct Person {
     RUB month_mortgage_payment;
     RUB month_expenses;
     RUB salary_this_month;
+    RUB second_salary_this_month;
     RUB month_expenses_on_food;
+    RUB month_expenses_on_car;
+    RUB month_expenses_on_agama;
     bool month_dismissed;
     bool month_mortgage_paid_off;
     std::vector<Mortgage> mortgages;
@@ -127,16 +130,13 @@ void peter_reset_month_stats();
 void peter_girlfriend();
 void peter_married();
 void peter_childrens();
-void peter_dependent_children_count();
 
 void peter_food();
 void peter_entertainment();
-void peter_birthdays();
 void peter_mentality();
 
 void peter_add_mental(MP amount, const std::string& person);
 void peter_remove_mental(MP amount, const std::string& person);
-void peter_month_mental_end();
 
 void peter_disease_cold();
 void peter_disease_angina();
@@ -145,23 +145,21 @@ void peter_disease_heart_attack();
 void peter_disease_caries();
 
 void peter_salary();
+void peter_salary_tax();
 void peter_salary_after_promotion();
-void peter_salary_indexation();
 void peter_pension();
 
 void peter_month_expenses();
-void peter_taxes();
-void peter_insurance();
 void peter_agama();
 void peter_car();
 
 void peter_promotion_at_work();
 void peter_dismissial_from_work();
 void peter_find_work();
+void peter_find_second_work();
 void peter_month_income();
 
 void peter_month_rent_income();
 void peter_vacation();
-void peter_month_vacation();
 
-void peter_health();
+void peter_damage(HP amount, const std::string& source);

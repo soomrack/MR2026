@@ -1,11 +1,7 @@
 #include "struct_log.h"
-#include "struct_mortgage.h"
 #include "struct_peter.h"
 #include "struct_time.h"
 #include "struct_world.h"
-extern Person peter;
-extern World world;
-extern Time time;
 
 #include <algorithm>
 #include <cmath>
@@ -90,7 +86,7 @@ bool can_afford_mortgage(Mortgage &candidate, double living_expenses)
         }
 
         if (simulation_age < peter.retirement_age) {
-            cash += static_cast<RUB>(peter.salary*cumulative_inflation);
+            cash += static_cast<RUB>(peter.salary_first_work*cumulative_inflation);
         }
         else {
             cash += static_cast<RUB>(peter.pension*cumulative_inflation);
