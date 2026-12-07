@@ -64,7 +64,6 @@ bool can_afford_mortgage(Mortgage &candidate, double living_expenses)
     MONTHES simulation_month = time.month;
     YEARS simulation_age = peter.age;
     std::vector<Mortgage> mortgages;
-    Mortgage mortgage{};
     RUB cash = peter.cash;
     double inflation = world.inflation;
     double cumulative_inflation = 1;

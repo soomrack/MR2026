@@ -9,8 +9,10 @@ extern World world;
 extern Time time;
 extern Pet agama;
 
-void birthday(MONTHES birthday_month, RUB expenses, MP mental_bonus,
-                    const char *person)
+void birthday(const MONTHES birthday_month, 
+              const RUB expenses, 
+              const MP mental_bonus,
+              const std::string& person)
 {
     if (time.month != birthday_month) {
         return;
@@ -80,9 +82,9 @@ void birthdays()
 
 void peter_food()
 {
-    if (peter.girlfriend == false and
-    peter.married == false and
-    peter.dependent_childs == 0) {
+    if (peter.girlfriend == false 
+        && peter.married == false
+        && peter.dependent_childs == 0) {
         peter.month_expenses_on_food = static_cast<RUB>(
         world.expenses_food_one_person * double_number_generator(0.9, 1.1)
         );
@@ -183,12 +185,11 @@ void peter_agama()
             peter_remove_mental(10, "смерть домашней агамы");
         }
         else {
-            peter.month_expenses_on_entertainment= world.agama_month_cost;
+            peter.month_expenses_on_entertainment = world.agama_month_cost;
             --peter.agama_months_left;
             peter_add_mental(1, "домашняя агама");
         }
     }
-
 }
 
 
@@ -204,11 +205,24 @@ void peter_car()
     if (peter.car) {
         if (peter.car_months >= world.car_replacement_months) {
             peter.car_months = 0;
-            peter.month_car_purchase = world.car_purchase_cost;
-            peter.month_car_replaced = true;
+            peter.month_expenses += world.car_purchase_cost;
             peter_add_mental(5, "замена машины");
         }
         ++peter.car_months;
         peter.month_expenses = world.car_month_cost;
+    }
+    if (time.month == 12) {
+        peter.month_expenses += world.car_annual_casco;
+        peter.month_expenses += world.car_annual_osago;
+        peter.month_expenses += world.car_tax;
+    }
+}
+
+void peter_flat()
+{
+    for (const Flat& flat : peter.flats) {
+        peter.month_expenses += static_cast<RUB>((flat.quad_meters-10*flat.room_count) * 
+                                                  world.tax_cost_per_quad_meter / 10000);
+        peter.month_expenses += flat.                           
     }
 }

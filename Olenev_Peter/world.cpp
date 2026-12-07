@@ -51,7 +51,6 @@ void world_init()
     world.expenses_food_with_one_child = 23000;
     world.expenses_food_with_two_childs = 28000;
 
-
     // Развлечения
     world.factor_expenses_entertainment = 1.0;
     world.expenses_playing_airsoft = 1500;
@@ -68,10 +67,9 @@ void world_init()
     world.car_purchase_cost = 1500000;
     world.car_month_cost = 15000;
     world.car_replacement_months = 120;
-    world.car_horsepower = 100;
-    world.transport_tax_per_horsepower = 24;
-    world.flat_annual_insurance = 10000;
-    world.car_annual_insurance = 12000;
+    world.car_tax = 35;
+    world.car_annual_casco = 10000;
+    world.car_annual_osago = 12000;
 
     // Рента
     world.rent_cost_per_room = 20000;
@@ -81,7 +79,6 @@ void world_init()
     world.rental_max_tenant_stay_months = 24;
     world.factor_cost_per_quad_meter = 1.0;
     world.cost_per_quad_meter = 286000;
-
 
     // Дни рождения
     world.birthday_month_girlfriend = int_number_generator(1, 12);
@@ -112,6 +109,9 @@ void world_init()
     world.fourth_promotion_salary_max = 210000;
     world.fifth_promotion_salary_min = 230000;
     world.fifth_promotion_salary_max = 300000;
+
+    // Квартиры
+    world.factor_tax_cost_indexation = 1.0;
 
     // Время
     time.year = 2027;
@@ -150,7 +150,9 @@ void inflation_in_this_year()
     world.factor_expenses_car = 1.0 + ec_grow;
     world.car_purchase_cost *= world.factor_expenses_car;
     world.car_month_cost *= world.factor_expenses_car;
-    world.car_annual_insurance *= world.factor_expenses_car;
+    world.car_annual_casco *= world.factor_expenses_car;
+    world.car_annual_osago *= world.factor_expenses_car;
+    world.car_tax *= world.factor_expenses_car;
 
     // Еда
     world.factor_expenses_food = 1.0 + ef_grow;
@@ -181,12 +183,14 @@ void inflation_in_this_year()
     world.cost_per_quad_meter *= world.factor_cost_per_quad_meter;
     world.factor_expenses_rent = 1.0 + qm_grow;
     world.rent_cost_per_room *=world.factor_expenses_rent;
-    world.flat_annual_insurance *= world.factor_expenses_rent;
     for (Flat &flat : peter.flats) {
         flat.cost = world.cost_per_quad_meter * flat.quad_meters;
         flat.rent = flat.room_count * world.rent_cost_per_room;
     }
-
+    world.factor_tax_cost_indexation = 1.0 + qm_grow;
+    world.tax_cost_per_quad_meter *= world.factor_tax_cost_indexation;
+    world.factor_annual_insurance = 1.0 + qm_grow;
+    world.insurance_cost_per_quad_meter *= world.factor_tax_cost_indexation;
 
     // Работа
     world.factor_salary_indexation = 1.0 + world.inflation;

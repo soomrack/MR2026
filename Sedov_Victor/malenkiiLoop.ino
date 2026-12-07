@@ -2,56 +2,50 @@
 #include <DHT.h>
 
 // ==================================================
-// 1. НАСТРОЙКИ ПИНОВ
+// 1. ОБОРУДОВАНИЕ: ПИНЫ, ДАТЧИКИ И АКТУАТОРЫ
 // ==================================================
 
+// --- Датчик температуры и влажности ---
 #define DHTPIN 7
 #define DHTTYPE DHT11
 DHT dht(DHTPIN, DHTTYPE);
 
-// Реле
-const int RELAY_PUMP = 2;
-const int RELAY_LED  = 3;
-const int RELAY_FAN  = 4;
+// --- Аналоговые датчики ---
+const int SOIL_PIN = A0;  // Влажность почвы
+const int LDR_PIN  = A1;  // Освещённость
 
-// Три нагревателя
-const int RELAY_HEATER_1 = 5;
-const int RELAY_HEATER_2 = 6;
-const int RELAY_HEATER_3 = 8;
+// --- Исполнительные устройства: реле ---
+const int RELAY_PUMP = 2;  // Насос
+const int RELAY_LED  = 3;  // Освещение
+const int RELAY_FAN  = 4;  // Вентилятор
 
-// Датчики
-const int SOIL_PIN = A0;
-const int LDR_PIN  = A1;
+const int RELAY_HEATER_1 = 5;  // Нагреватель 1
+const int RELAY_HEATER_2 = 6;  // Нагреватель 2
+const int RELAY_HEATER_3 = 8;  // Нагреватель 3
 
-
-// ==================================================
-// 2. ЛОГИКА РЕЛЕ
-// ==================================================
-
+// --- Логика реле ---
 #define RELAY_ON LOW
 #define RELAY_OFF HIGH
 
 
 // ==================================================
-// 3. ПОРОГИ
+// 2. НАСТРОЙКИ И ПОРОГИ
 // ==================================================
 
+// Температура и влажность воздуха
 const float TEMP_MIN = 18.0;
 const float TEMP_MAX = 30.0;
 const float HUM_MAX = 75.0;
 
+// Влажность почвы
 const int SOIL_DRY = 600;
 const int SOIL_WET = 400;
 
+// Освещённость
 const int LDR_DARK = 300;
 const int LDR_LIGHT = 500;
 
-
-// ==================================================
-// 4. ВРЕМЕННЫЕ НАСТРОЙКИ
-// ==================================================
-
-// Ночное время
+// Расписание освещения
 const int NIGHT_START_HOUR = 22;
 const int NIGHT_END_HOUR = 6;
 
@@ -60,64 +54,62 @@ const int VENT_HOUR_1 = 12;
 const int VENT_HOUR_2 = 15;
 const int VENT_DURATION_MIN = 10;
 
-// Тайминги
-const unsigned long PUMP_MAX_ON_MS = 20000;
-const unsigned long PUMP_COOLDOWN_MS = 10000;
-const unsigned long SENSOR_INTERVAL = 2000;
+// Ограничения работы насоса
+const unsigned long PUMP_MAX_ON_MS = 20000UL;
+const unsigned long PUMP_COOLDOWN_MS = 10000UL;
+
+// Интервал опроса датчиков
+const unsigned long SENSOR_INTERVAL = 2000UL;
 
 
 // ==================================================
-// 5. ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ
+// 3. ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ И СОСТОЯНИЯ
 // ==================================================
 
-// Время
+// Текущее время
 int currentHour = 12;
 int currentMinute = 0;
 unsigned long lastTimeTick = 0;
 
-// Состояния нагревателей
-bool heater1On = false;
-bool heater2On = false;
-bool heater3On = false;
-
-// Состояния устройств
+// Состояния исполнительных устройств
 bool pumpOn = false;
 bool ledOn = false;
 bool fanOn = false;
 
-// Таймеры помпы и датчиков
+bool heater1On = false;
+bool heater2On = false;
+bool heater3On = false;
+
+// Таймеры насоса
 unsigned long pumpStartTime = 0;
 unsigned long lastPumpStop = 0;
+
+// Таймер датчиков
 unsigned long lastSensorRead = 0;
 
-// Проветривание
+// Расписание проветривания
 bool scheduledVentActive = false;
 
 
 // ==================================================
-// 6. ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+// 4. РАБОТА СО ВРЕМЕНЕМ
 // ==================================================
 
-// Проверка ночного времени
 bool isNightTime(int hour) {
-  return (hour >= NIGHT_START_HOUR || hour < NIGHT_END_HOUR);
+  return (hour >= NIGHT_START_HOUR ||
+          hour < NIGHT_END_HOUR);
 }
 
 
-// ==================================================
-// 7. ФУНКЦИИ РАБОТЫ СО ВРЕМЕНЕМ
-// ==================================================
-
-// Обновление времени через millis()
 void updateClock() {
 
   if (millis() - lastTimeTick >= 60000UL) {
 
     lastTimeTick += 60000UL;
+
     currentMinute++;
 
     if (currentMinute >= 60) {
-
       currentMinute = 0;
       currentHour++;
 
@@ -129,17 +121,18 @@ void updateClock() {
 }
 
 
-// Разбор команды синхронизации времени
 void parseTimeCommand(String cmd) {
 
   cmd.trim();
 
-  if (cmd.length() == 7 && cmd.charAt(4) == ':') {
+  if (cmd.length() == 7 &&
+      cmd.charAt(4) == ':') {
 
     int h = cmd.substring(2, 4).toInt();
     int m = cmd.substring(5, 7).toInt();
 
-    if (h >= 0 && h < 24 && m >= 0 && m < 60) {
+    if (h >= 0 && h < 24 &&
+        m >= 0 && m < 60) {
 
       currentHour = h;
       currentMinute = m;
@@ -154,22 +147,18 @@ void parseTimeCommand(String cmd) {
       Serial.println(currentMinute);
 
     } else {
-
       Serial.println("Неправильный ввод! Используйте T=14:32");
     }
 
   } else {
-
     Serial.println("Неправильный ввод! Используйте T=14:32");
   }
 }
 
 
-// Чтение команд Serial Monitor
 void readSerialCommands() {
 
   if (Serial.available()) {
-
     String cmd = Serial.readStringUntil('\n');
     parseTimeCommand(cmd);
   }
@@ -177,36 +166,31 @@ void readSerialCommands() {
 
 
 // ==================================================
-// 8. ФУНКЦИЯ РАСПИСАНИЯ ПРОВЕТРИВАНИЯ
+// 5. РАСПИСАНИЕ ПРОВЕТРИВАНИЯ
 // ==================================================
 
 void updateVentSchedule() {
 
   bool night = isNightTime(currentHour);
 
-  bool ventSchedule = false;
+  scheduledVentActive = false;
 
-  if (!night) {
+  if (!night &&
+      (currentHour == VENT_HOUR_1 ||
+       currentHour == VENT_HOUR_2) &&
+      currentMinute < VENT_DURATION_MIN) {
 
-    if ((currentHour == VENT_HOUR_1 ||
-         currentHour == VENT_HOUR_2) &&
-         currentMinute < VENT_DURATION_MIN) {
-
-      ventSchedule = true;
-    }
+    scheduledVentActive = true;
   }
-
-  scheduledVentActive = ventSchedule;
 }
 
 
 // ==================================================
-// 9. ФУНКЦИЯ ВЫВОДА ПОКАЗАНИЙ
+// 6. ЧТЕНИЕ И ВЫВОД ДАННЫХ ДАТЧИКОВ
 // ==================================================
 
-void printSensorData(float temp, float hum, int soil, int light) {
-
-  bool night = isNightTime(currentHour);
+void printSensorData(float temp, float hum,
+                     int soil, int light) {
 
   Serial.print("T=");
   Serial.print(temp);
@@ -229,29 +213,28 @@ void printSensorData(float temp, float hum, int soil, int light) {
   Serial.print(currentMinute);
 
   Serial.print(" Night=");
-  Serial.println(night ? "да" : "нет");
+  Serial.println(isNightTime(currentHour) ? "да" : "нет");
 }
 
 
 // ==================================================
-// 10. УПРАВЛЕНИЕ ОСВЕЩЕНИЕМ
+// 7. УПРАВЛЕНИЕ ОСВЕЩЕНИЕМ
 // ==================================================
 
 void controlLighting(int light) {
 
   bool night = isNightTime(currentHour);
 
-  if (!night && light < LDR_DARK) {
+  if (!night && light < LDR_DARK && !ledOn) {
 
-    if (!ledOn) {
+    ledOn = true;
+    digitalWrite(RELAY_LED, RELAY_ON);
 
-      ledOn = true;
-      digitalWrite(RELAY_LED, RELAY_ON);
+    Serial.println("Лента ВКЛ");
+  }
 
-      Serial.println("Лента ВКЛ");
-    }
-
-  } else if (ledOn && (light > LDR_LIGHT || night)) {
+  else if (ledOn &&
+           (light > LDR_LIGHT || night)) {
 
     ledOn = false;
     digitalWrite(RELAY_LED, RELAY_OFF);
@@ -262,14 +245,15 @@ void controlLighting(int light) {
 
 
 // ==================================================
-// 11. УПРАВЛЕНИЕ ПОЛИВОМ
+// 8. УПРАВЛЕНИЕ НАСОСОМ
 // ==================================================
 
 void controlPump(int soil, unsigned long now) {
 
+  // Включение при сухой почве
   if (!pumpOn &&
-      soil < SOIL_DRY &&
-      (now - lastPumpStop > PUMP_COOLDOWN_MS)) {
+      soil > SOIL_DRY &&
+      (now - lastPumpStop >= PUMP_COOLDOWN_MS)) {
 
     pumpOn = true;
     pumpStartTime = now;
@@ -279,10 +263,13 @@ void controlPump(int soil, unsigned long now) {
     Serial.println("Помпа ВКЛ");
   }
 
+  // Проверка условий выключения
   if (pumpOn) {
 
-    bool soilWet = (soil > SOIL_WET);
-    bool timeout = (now - pumpStartTime > PUMP_MAX_ON_MS);
+    bool soilWet = (soil < SOIL_WET);
+
+    bool timeout =
+      (now - pumpStartTime >= PUMP_MAX_ON_MS);
 
     if (soilWet || timeout) {
 
@@ -293,7 +280,7 @@ void controlPump(int soil, unsigned long now) {
 
       Serial.println(
         soilWet ?
-        "Помпа ВЫКЛ (почва мокрая)" :
+        "Помпа ВЫКЛ (почва влажная)" :
         "Помпа ВЫКЛ (таймаут)"
       );
     }
@@ -302,18 +289,18 @@ void controlPump(int soil, unsigned long now) {
 
 
 // ==================================================
-// 12. УПРАВЛЕНИЕ ТРЕМЯ НАГРЕВАТЕЛЯМИ
+// 9. УПРАВЛЕНИЕ НАГРЕВАТЕЛЯМИ
 // ==================================================
 
 void controlHeaters(float temp) {
 
-  // Нагреватель №1 — бережный режим
+  // Нагреватель 1 — бережный режим
   if (temp < 18.0 && !heater1On) {
 
     heater1On = true;
     digitalWrite(RELAY_HEATER_1, RELAY_ON);
 
-    Serial.println("Нагреватель 1 ВКЛ (бережный)");
+    Serial.println("Нагреватель 1 ВКЛ");
 
   } else if (temp > 20.0 && heater1On) {
 
@@ -324,13 +311,13 @@ void controlHeaters(float temp) {
   }
 
 
-  // Нагреватель №2 — средний режим
+  // Нагреватель 2 — средний режим
   if (temp < 15.0 && !heater2On) {
 
     heater2On = true;
     digitalWrite(RELAY_HEATER_2, RELAY_ON);
 
-    Serial.println("Нагреватель 2 ВКЛ (средний)");
+    Serial.println("Нагреватель 2 ВКЛ");
 
   } else if (temp > 17.0 && heater2On) {
 
@@ -341,13 +328,13 @@ void controlHeaters(float temp) {
   }
 
 
-  // Нагреватель №3 — быстрый нагрев
+  // Нагреватель 3 — быстрый нагрев
   if (temp < 10.0 && !heater3On) {
 
     heater3On = true;
     digitalWrite(RELAY_HEATER_3, RELAY_ON);
 
-    Serial.println("Нагреватель 3 ВКЛ (быстрый)");
+    Serial.println("Нагреватель 3 ВКЛ");
 
   } else if (temp > 12.0 && heater3On) {
 
@@ -360,7 +347,7 @@ void controlHeaters(float temp) {
 
 
 // ==================================================
-// 13. УПРАВЛЕНИЕ ВЕНТИЛЯЦИЕЙ
+// 10. УПРАВЛЕНИЕ ВЕНТИЛЯЦИЕЙ
 // ==================================================
 
 void controlFan(float temp, float hum) {
@@ -375,18 +362,16 @@ void controlFan(float temp, float hum) {
     needVentHum ||
     scheduledVentActive;
 
-
   if (needVent && !fanOn) {
 
     fanOn = true;
-
     digitalWrite(RELAY_FAN, RELAY_ON);
 
     Serial.print("Вентилятор ВКЛ (");
 
-    if (needVentTemp) Serial.print("темп. ");
+    if (needVentTemp) Serial.print("температура ");
 
-    if (needVentHum) Serial.print("влажн. ");
+    if (needVentHum) Serial.print("влажность ");
 
     if (scheduledVentActive) Serial.print("расписание ");
 
@@ -396,7 +381,6 @@ void controlFan(float temp, float hum) {
   else if (!needVent && fanOn) {
 
     fanOn = false;
-
     digitalWrite(RELAY_FAN, RELAY_OFF);
 
     Serial.println("Вентилятор ВЫКЛ");
@@ -405,64 +389,41 @@ void controlFan(float temp, float hum) {
 
 
 // ==================================================
-// 14. АВАРИЙНОЕ ОТКЛЮЧЕНИЕ ПОМПЫ
+// 11. ОПРОС И ОБРАБОТКА ДАТЧИКОВ
 // ==================================================
-
-void checkPumpTimeout(unsigned long now) {
-
-  if (pumpOn &&
-      (now - pumpStartTime > PUMP_MAX_ON_MS)) {
-
-    pumpOn = false;
-    lastPumpStop = now;
-
-    digitalWrite(RELAY_PUMP, RELAY_OFF);
-
-    Serial.println("Помпа ВЫКЛ (аварийный таймаут)");
-  }
-}
-
-
-// 
-// 15. ОПРОС И ОБРАБОТКА ДАТЧИКОВ
-// 
 
 void readAndProcessSensors(unsigned long now) {
 
-  if (now - lastSensorRead >= SENSOR_INTERVAL) {
-
-    lastSensorRead = now;
-
-    float temp = dht.readTemperature();
-    float hum = dht.readHumidity();
-
-    int soil = analogRead(SOIL_PIN);
-    int light = analogRead(LDR_PIN);
-
-
-    // Проверка DHT11
-    if (isnan(temp) || isnan(hum)) {
-
-      Serial.println("Ошибка DHT11!");
-      return;
-    }
-
-
-    // Вывод показаний
-    printSensorData(temp, hum, soil, light);
-
-    // Управление устройствами
-    controlLighting(light);
-    controlPump(soil, now);
-    controlHeaters(temp);
-    controlFan(temp, hum);
+  if (now - lastSensorRead < SENSOR_INTERVAL) {
+    return;
   }
+
+  lastSensorRead = now;
+
+  float temp = dht.readTemperature();
+  float hum = dht.readHumidity();
+
+  int soil = analogRead(SOIL_PIN);
+  int light = analogRead(LDR_PIN);
+
+  if (isnan(temp) || isnan(hum)) {
+
+    Serial.println("Ошибка DHT11!");
+    return;
+  }
+
+  printSensorData(temp, hum, soil, light);
+
+  controlLighting(light);
+  controlPump(soil, now);
+  controlHeaters(temp);
+  controlFan(temp, hum);
 }
 
 
-// 
-// 16. SETUP
-// 
+// ==================================================
+// 12. НАСТРОЙКА ОБОРУДОВАНИЯ
+// ==================================================
 
 void setup() {
 
@@ -470,7 +431,7 @@ void setup() {
 
   dht.begin();
 
-  // Настройка реле
+  // Настройка всех реле
   pinMode(RELAY_PUMP, OUTPUT);
   pinMode(RELAY_LED, OUTPUT);
   pinMode(RELAY_FAN, OUTPUT);
@@ -479,8 +440,7 @@ void setup() {
   pinMode(RELAY_HEATER_2, OUTPUT);
   pinMode(RELAY_HEATER_3, OUTPUT);
 
-
-  // Всё выключено при запуске
+  // Начальное состояние: всё выключено
   digitalWrite(RELAY_PUMP, RELAY_OFF);
   digitalWrite(RELAY_LED, RELAY_OFF);
   digitalWrite(RELAY_FAN, RELAY_OFF);
@@ -489,16 +449,14 @@ void setup() {
   digitalWrite(RELAY_HEATER_2, RELAY_OFF);
   digitalWrite(RELAY_HEATER_3, RELAY_OFF);
 
-
   Serial.println("Теплица запущена!");
-  Serial.println("Установите время командой T=ЧЧ:ММ");
-  Serial.println("Пример: T=14:32");
+  Serial.println("Установите время командой T=14:32");
 }
 
 
-// 
-// 17. LOOP
-// 
+// ==================================================
+// 13. ОСНОВНОЙ ЦИКЛ
+// ==================================================
 
 void loop() {
 
@@ -511,6 +469,4 @@ void loop() {
   updateVentSchedule();
 
   readAndProcessSensors(now);
-
-  checkPumpTimeout(now);
 }
