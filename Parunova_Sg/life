@@ -67,9 +67,9 @@ struct money {
 struct work_alice {
     RUB salary;
     bool work = false;
-    month months_employed {};
-    years years_employed {};
-    unsigned int count_courses {};
+    month months_employed;
+    years years_employed;
+    unsigned int count_courses;
     double find_work_percent = 0.35;
     double go_courses_percent = 0.20;
     double grow_salary_courses = 1.05;
@@ -87,7 +87,7 @@ struct health_alice {
    hp health = 100.0;
    std::vector<diseases> active_diseases;
    std::vector<treatment_cost> active_treatment;
-   RUB healing_expenses {};
+   RUB healing_expenses;
 };
 
 struct food {
@@ -105,7 +105,7 @@ struct rent {
 struct mortgage {
     bool existence = false;
     double find_flat_percent = 0.10;
-    RUB flat_base_price = 4'000'000;
+    RUB flat_base_price = 6'000'000;
     double flat_growth = 0.07;
     double down_payment_percent = 0.20;
     RUB reserve_base = 200'000;
@@ -115,9 +115,9 @@ struct mortgage {
     int months_left = 0;
     RUB credit_debt = 0;
     RUB monthly_payment = 0;
-    RUB utilities_base = 6000;
-    RUB property_tax_base = 4000;
-    RUB insurance_base = 15000;
+    RUB utilities_base = 5000;
+    RUB property_tax_base = 4185;
+    RUB insurance_base = 167890;
     month property_tax_month = 12;
     month insurance_month = 1;
 };
@@ -135,11 +135,11 @@ struct car {
     int max_age_months = 120;         
     double depreciation_year = 0.12;  
 
-    RUB fuel_base = 6000;             
-    RUB osago_base = 12000;           
-    RUB tax_base = 3500;             
+    RUB fuel_base = 7400;             
+    RUB osago_base = 6000;           
+    RUB tax_base = 1800;             
     RUB service_base = 15000;        
-    RUB repair_base = 20000;         
+    RUB repair_base = 24000;         
     month osago_month = 1;            
     month service_month = 4;         
     month tax_month = 12;             
@@ -159,8 +159,8 @@ struct husband_alice {
     bool exists = false;                      
     bool is_married = false;                  
     RUB salary_base = 0;                      
-    month months_together {};                 
-    month months_married {};                  
+    month months_together;                 
+    month months_married;                  
     month months_before_wedding = 36;         
     double find_percent = 0.02;               
     double breakup_percent = 0.01;            
@@ -352,7 +352,7 @@ void sell_car(Person& alice, const std::string& reason, const log_info& log) {
     alice.car.age_months = 0;                           
 
     if (log.car) {
-        std::cout << "  Машина продана (" << reason << ")\n";        
+        std::cout << "  Машина продана :(((((( \n";        
         
     }
 
@@ -371,7 +371,7 @@ void sell_car(Person& alice, const std::string& reason, const log_info& log) {
 
 void buy_car(Person& alice, std::mt19937& rng, const log_info& log) {
 
-    if (not alice.work_person.work or alice.car.existence or alice.car.credit_debt > 0) { 
+    if (not alice.work_person.work or alice.car.existence) { 
         return;
     }
 
@@ -1264,6 +1264,7 @@ bool try_start_cat_treatment(Person& alice, cat_diseases try_disease, const log_
 
 
 void pay_cat_treatment(Person& alice, const log_info& log) {
+
     if (alice.cat.active_cat_treatment.empty()) return;
     RUB total = 0;
     std::string names;
