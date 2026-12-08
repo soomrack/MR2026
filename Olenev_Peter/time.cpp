@@ -9,6 +9,7 @@ void world_tick()
         ++time.year;
         time.month = 1;
         peter.age += 1;
+        peter.year_taxable_income = 0;
         if (peter.childs >= 1) {
             ++peter.first_child_age;
         }
@@ -22,6 +23,7 @@ void world_tick()
     else {
         ++time.month;
     }
+    peter.vacation_self = false;
 
     if (peter.health <= 0.0)
         return;

@@ -24,6 +24,7 @@ void simulation()
 {
     do
     {
+        vacation_august_2028();
         peter_reset_month_stats();
         peter_tax_refund();
         

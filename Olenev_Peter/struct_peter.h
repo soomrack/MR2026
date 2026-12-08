@@ -43,6 +43,7 @@ struct Person {
     RUB month_expenses_on_entertainment;
     MONTHES birthday_month;
     RUB birthday_expenses;
+    bool vacation_self;
 
     // Семья
     bool girlfriend;
@@ -169,3 +170,4 @@ void peter_month_rent_income();
 void peter_vacation();
 
 void peter_damage(HP amount, const std::string& source);
+void vacation_august_2028();

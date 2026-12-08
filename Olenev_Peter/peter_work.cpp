@@ -98,7 +98,7 @@ void peter_find_second_work()
 
 void peter_salary()
 {
-    if (!peter.retired) {
+    if (!peter.retired && peter.vacation_self == false) {
         if (peter.second_work.active) {
             peter.second_salary_this_month = peter.salary_second_work;
             peter_remove_mental(2, "нагрузка на второй работе");

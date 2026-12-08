@@ -49,6 +49,9 @@ void log_finance()
     if (log_file == NULL) return;
 
     fprintf(log_file, "-Финансы\n");
+    if (peter.vacation_self == true) {
+        fprintf(log_file, "Отпуск за свой счёт - ЗП 0 \n");
+    }
 
     if (peter.month_pension > 0) {
         fprintf(log_file, "    пенсия: +%lld\n", peter.month_pension);
@@ -56,7 +59,7 @@ void log_finance()
     else if (peter.month_salary_income > 0) {
         fprintf(log_file, "    зп: +%lld\n", peter.month_salary_income);
     }
-    else {
+    else if (peter.vacation_self == false) {
         fprintf(log_file, "    доход от работы: 0 (безработный)\n");
     }
     fprintf(log_file, "    аренда: +%lld\n", peter.month_rent_income);

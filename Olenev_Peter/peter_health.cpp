@@ -8,11 +8,14 @@
 
 void peter_add_mental(const MP amount, const std::string& source)
 {
-    peter.mental += amount;
+    constexpr MP max_mental = 100;
+    const MP added_amount = std::min(amount, max_mental - peter.mental);
+
+    peter.mental += added_amount;
     peter.mental_factor = static_cast<double>(peter.mental / 100.0);
-    peter.month_mental_plus += amount;
-    peter.month_mental += amount;
-    peter.month_mental_pluses.push_back(std::string(source) + ": +" + std::to_string(amount));
+    peter.month_mental_plus += added_amount;
+    peter.month_mental += added_amount;
+    peter.month_mental_pluses.push_back(std::string(source) + ": +" + std::to_string(added_amount));
 }
 
 
@@ -138,4 +141,3 @@ void peter_mentality()
         peter_damage(100.0, "депрессия");
     }
 }
-

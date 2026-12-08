@@ -19,6 +19,8 @@ void peter_init()
     peter.count_heart_attack = 0;
     peter.last_damage_source = "старость";
 
+    peter.vacation_self = false;
+
     peter.year_taxable_income = 0;
     peter.salary_tax_last_year = 0;
     peter.tax_deduction_purchase = 0;
