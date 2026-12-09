@@ -2,119 +2,201 @@
 #include <string>
 #include <iomanip>
 #include <windows.h>
+#include <random>
 using namespace std;
 
-// ---------- Данные человека ----------
+// Данные человека
+
+// Одна статья расходов
+struct Expense
+{
+    double cost = 0;                  // сумма одного платежа
+    double inflation = 1.0;           // рост цены раз в год (1.08 = +8%)
+    int pay_month = 0;                // 0 - платится каждый месяц, 1..12 - раз в год в этом месяце
+    double total_spent = 0;           // сколько всего потрачено на эту статью
+};
+
+// Одна работа
+struct Job
+{
+    string title;                     // название должности
+    double salary = 0;                // зарплата в месяц
+    double indexation = 1.0;          // индексация зарплаты раз в год (1.05 = +5%)
+    double bonus = 0;                 // премия в декабре
+};
 
 struct Person
 {
-    string name;                  // имя
-    double money;                 // текущие деньги, руб.
+    string name;                      // имя
+    double money = 0;                 // текущие деньги
 
-    double salary;                // зарплата в месяц, руб.
-    double salary_indexation;     // индексация зарплаты раз в год (1.05 = +5%)
-    double bonus;                 // премия в декабре, руб.
+    Job main_job;                     // основная работа
+    Job second_job;                   // подработка (если salary = 0, её нет)
 
-    double food_cost;             // еда в месяц, руб.
-    double food_inflation;        // инфляция еды раз в год (1.08 = +8%)
-    double utilities_cost;        // коммуналка в месяц, руб.
-    double subscriptions_cost;    // подписки в месяц, руб.
-    double gym_cost;              // спортзал в месяц, руб.
+    double income_this_year = 0;      // то что заработано с начала года
+    double bet_chance = 0;            // шанс на то, что сделает ставочку
+    double bet_win_chance = 0;        // шанс выиграть ставку (все мы понимаем, что это 0%)
+
+    Expense food;                     // еда в месяц
+    Expense utilities;                // коммуналка в месяц
+    Expense subscriptions;            // подписки в месяц
+    Expense gym;                      // спортзал в месяц
+    Expense dog;                      // на сабаку бабаку расходы
+    Expense cat;                      // на кота
+    Expense internet;                 // интернетик за ГОД
+
+    double total_income = 0;          // сколько всего заработано за симуляцию
+    double total_expenses = 0;        // сколько всего потрачено за симуляцию
 };
 
-// ---------- Календарь ----------
+// Добавим случайности немного
+mt19937 random_generator(random_device{}());
 
-// Возвращает true, если месяц - декабрь (12, 24, 36, ...)
+// Возвращает true с вероятностью chance_percent (от 0 до 100)
+bool check_chance(double chance_percent)
+{
+    uniform_real_distribution<double> distribution(0.0, 100.0);
+    return distribution(random_generator) < chance_percent;
+}
+
+// КАЛЕНДАРЬ
 bool is_december(int month)
 {
     return month % 12 == 0;
 }
 
-// Возвращает true в январе каждого года, кроме первого месяца симуляции
 bool is_new_year(int month)
 {
     return month % 12 == 1 && month > 1;
 }
 
-// Номер года симуляции (месяцы 1-12 - год 1, 13-24 - год 2, ...)
 int get_year(int month)
 {
     return (month - 1) / 12 + 1;
 }
 
-// ---------- Ежегодные изменения цен и ставок ----------
+// Месяц года: 1 - январь, ..., 12 - декабрь
+int get_month_of_year(int month)
+{
+    return (month - 1) % 12 + 1;
+}
 
-void apply_food_inflation(Person& person, int month)
+// Ежегодные изменения цен и ставок
+
+void apply_inflation(Expense& expense, int month)
 {
     if (is_new_year(month))
     {
-        person.food_cost *= person.food_inflation;
+        expense.cost *= expense.inflation;
     }
 }
 
-void apply_salary_indexation(Person& person, int month)
+void apply_salary_indexation(Job& job, int month)
 {
     if (is_new_year(month))
     {
-        person.salary *= person.salary_indexation;
+        job.salary *= job.indexation;
     }
 }
 
-// ---------- Доходы ----------
+// Доходы
 
-void receive_salary(Person& person)
+// Единая точка для всех доходов: деньги + статистика
+void add_income(Person& person, double amount)
 {
-    person.money += person.salary;
+    person.money += amount;
+    person.income_this_year += amount;
+    person.total_income += amount;
 }
 
-void receive_bonus(Person& person, int month)
+void receive_salary(Person& person, const Job& job)
+{
+    add_income(person, job.salary);
+}
+
+void receive_bonus(Person& person, const Job& job, int month)
 {
     if (is_december(month))
     {
-        person.money += person.bonus;
+        add_income(person, job.bonus);
     }
 }
 
-// ---------- Расходы ----------
-
-void pay_food(Person& person)
+void reset_year_income(Person& person, int month)       // обнуление годового дохода в январе
 {
-    person.money -= person.food_cost;
+    if (is_new_year(month))
+    {
+        person.income_this_year = 0;
+    }
 }
 
-void pay_utilities(Person& person)
+// Расходы
+
+// Единая точка для всех расходов: платит, если сейчас месяц оплаты
+void pay_expense(Person& person, Expense& expense, int month)
 {
-    person.money -= person.utilities_cost;
+    bool is_pay_month = expense.pay_month == 0
+        || expense.pay_month == get_month_of_year(month);
+    if (!is_pay_month) return;
+
+    person.money -= expense.cost;
+    expense.total_spent += expense.cost;
+    person.total_expenses += expense.cost;
 }
 
-void pay_subscriptions(Person& person)
+// Ставки на спорт
+void try_sports_bet(Person& person, int month)
 {
-    person.money -= person.subscriptions_cost;
+    if (!is_december(month)) return;
+    if (!check_chance(person.bet_chance)) return;
+
+    double stake = person.income_this_year;
+
+    if (check_chance(person.bet_win_chance))
+    {
+        person.money += stake * 2;
+        cout << person.name << " выиграл ставку: +" << stake * 2 << " руб." << endl;
+    }
+    else
+    {
+        person.money -= stake;
+        cout << person.name << " проиграл ставку: -" << stake << " руб." << endl;
+    }
 }
 
-void pay_gym(Person& person)
-{
-    person.money -= person.gym_cost;
-}
-
-// ---------- Один месяц жизни ----------
-
-// Все события одного месяца. Сначала обновляем цены, потом считаем деньги
+// События в одном месяце
 void simulate_month(Person& person, int month)
 {
-    apply_food_inflation(person, month);
-    apply_salary_indexation(person, month);
+    reset_year_income(person, month);
 
-    receive_salary(person);
-    receive_bonus(person, month);
+    apply_salary_indexation(person.main_job, month);
+    apply_salary_indexation(person.second_job, month);
 
-    pay_food(person);
-    pay_utilities(person);
-    pay_subscriptions(person);
-    pay_gym(person);
+    apply_inflation(person.food, month);
+    apply_inflation(person.utilities, month);
+    apply_inflation(person.subscriptions, month);
+    apply_inflation(person.gym, month);
+    apply_inflation(person.dog, month);
+    apply_inflation(person.cat, month);
+    apply_inflation(person.internet, month);
+
+    receive_salary(person, person.main_job);
+    receive_salary(person, person.second_job);
+    receive_bonus(person, person.main_job, month);
+    receive_bonus(person, person.second_job, month);
+
+    pay_expense(person, person.food, month);
+    pay_expense(person, person.utilities, month);
+    pay_expense(person, person.subscriptions, month);
+    pay_expense(person, person.gym, month);
+    pay_expense(person, person.dog, month);
+    pay_expense(person, person.cat, month);
+    pay_expense(person, person.internet, month);
+
+    try_sports_bet(person, month);
 }
 
-// ---------- Сценарии жизни ----------
+// МОДЕЛИРОВАНИЕ
 
 // Алиса: стабильная работа с премией, ходит в спортзал
 Person create_alice()
@@ -123,42 +205,55 @@ Person create_alice()
     alice.name = "Алиса";
     alice.money = 100000;
 
-    alice.salary = 80000;
-    alice.salary_indexation = 1.05;
-    alice.bonus = 50000;
+    alice.main_job.title = "Основная работа";
+    alice.main_job.salary = 80000;
+    alice.main_job.indexation = 1.05;
+    alice.main_job.bonus = 50000;
 
-    alice.food_cost = 20000;
-    alice.food_inflation = 1.08;
-    alice.utilities_cost = 6000;
-    alice.subscriptions_cost = 500;
-    alice.gym_cost = 3000;
+    alice.food.cost = 20000;
+    alice.food.inflation = 1.08;
+    alice.utilities.cost = 6000;
+    alice.subscriptions.cost = 500;
+    alice.gym.cost = 3000;
+    alice.internet.cost = 5000;
+    alice.internet.pay_month = 1;
     return alice;
 }
 
 // Боб: зарплата выше, но без премии и с меньшей индексацией;
-// в спортзал не ходит, зато подписок больше и ест чаще вне дома
+// в спортзал не ходит, зато подписок больше и ест чаще вне дома, имеет сабаку бабаку, любит ставочки делать
 Person create_bob()
 {
     Person bob;
     bob.name = "Боб";
     bob.money = 100000;
 
-    bob.salary = 95000;
-    bob.salary_indexation = 1.04;
-    bob.bonus = 0;
+    bob.main_job.title = "Основная работа";
+    bob.main_job.salary = 95000;
+    bob.main_job.indexation = 1.04;
+    bob.main_job.bonus = 0;
 
-    bob.food_cost = 24000;
-    bob.food_inflation = 1.08;
-    bob.utilities_cost = 6000;
-    bob.subscriptions_cost = 1500;
-    bob.gym_cost = 0;
+    bob.food.cost = 24000;
+    bob.utilities.cost = 6000;
+    bob.subscriptions.cost = 1500;
+    bob.gym.cost = 0;
+    bob.dog.cost = 5000;
+    bob.internet.cost = 8000;
+    bob.internet.pay_month = 1;
+
+    bob.food.inflation = 1.08;
+    bob.dog.inflation = 1.07;
+    bob.internet.inflation = 1.02;
+
+    bob.bet_chance = 12;
+    bob.bet_win_chance = 30;
     return bob;
 }
 
-// ---------- Вывод ----------
+// Вывод
 
-// В декабре печатает состояние обоих на конец года. Ничего не меняет, поэтому без &
-void print_year_report(Person alice, Person bob, int month)
+// В декабре печатаем состояние обоих на конец года
+void print_year_report(const Person& alice, const Person& bob, int month)
 {
     if (!is_december(month))
     {
@@ -166,12 +261,12 @@ void print_year_report(Person alice, Person bob, int month)
     }
 
     cout << "Год " << setw(2) << get_year(month) << ": "
-         << alice.name << " " << setw(12) << alice.money << " руб. | "
-         << bob.name << " " << setw(12) << bob.money << " руб." << endl;
+        << alice.name << " " << setw(12) << alice.money << " руб. | "
+        << bob.name << " " << setw(12) << bob.money << " руб." << endl;
 }
 
-// Итог: у кого больше денег и на сколько
-void print_final_comparison(Person alice, Person bob)
+// Итог
+void print_final_comparison(const Person& alice, const Person& bob)
 {
     cout << endl << "===== Итог симуляции =====" << endl;
     cout << alice.name << ": " << alice.money << " руб." << endl;
@@ -180,20 +275,28 @@ void print_final_comparison(Person alice, Person bob)
     if (alice.money > bob.money)
     {
         cout << "Вывод: " << alice.name << " богаче на "
-             << alice.money - bob.money << " руб." << endl;
+            << alice.money - bob.money << " руб." << endl;
     }
     else if (bob.money > alice.money)
     {
         cout << "Вывод: " << bob.name << " богаче на "
-             << bob.money - alice.money << " руб." << endl;
+            << bob.money - alice.money << " руб." << endl;
     }
     else
     {
         cout << "Вывод: денег поровну." << endl;
     }
+
+    // Статистика за всю симуляцию
+    cout << endl << "Всего заработано: " << alice.name << " " << alice.total_income
+        << " руб. | " << bob.name << " " << bob.total_income << " руб." << endl;
+    cout << "Всего потрачено:  " << alice.name << " " << alice.total_expenses
+        << " руб. | " << bob.name << " " << bob.total_expenses << " руб." << endl;
+    cout << "Из них на еду:    " << alice.name << " " << alice.food.total_spent
+        << " руб. | " << bob.name << " " << bob.food.total_spent << " руб." << endl;
 }
 
-// ---------- Главная функция ----------
+// Главная функция
 
 int main()
 {
