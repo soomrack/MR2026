@@ -5,9 +5,7 @@
 #include <random>
 using namespace std;
 
-// Данные человека
-
-// Одна статья расходов
+// Шаблон статьи расходов
 struct Expense
 {
     double cost = 0;                  // сумма одного платежа
@@ -16,7 +14,7 @@ struct Expense
     double total_spent = 0;           // сколько всего потрачено на эту статью
 };
 
-// Одна работа
+// Шаблон работы
 struct Job
 {
     string title;                     // название должности
@@ -25,13 +23,14 @@ struct Job
     double bonus = 0;                 // премия в декабре
 };
 
+// Человек
 struct Person
 {
     string name;                      // имя
     double money = 0;                 // текущие деньги
 
     Job main_job;                     // основная работа
-    Job second_job;                   // подработка (если salary = 0, её нет)
+    Job second_job;                   // подработка
 
     double income_this_year = 0;      // то что заработано с начала года
     double bet_chance = 0;            // шанс на то, что сделает ставочку
@@ -52,7 +51,7 @@ struct Person
 // Добавим случайности немного
 mt19937 random_generator(random_device{}());
 
-// Возвращает true с вероятностью chance_percent (от 0 до 100)
+// Проверка удачливости
 bool check_chance(double chance_percent)
 {
     uniform_real_distribution<double> distribution(0.0, 100.0);
@@ -101,7 +100,7 @@ void apply_salary_indexation(Job& job, int month)
 
 // Доходы
 
-// Единая точка для всех доходов: деньги + статистика
+// Общий отсчёт для доходов
 void add_income(Person& person, double amount)
 {
     person.money += amount;
@@ -109,12 +108,12 @@ void add_income(Person& person, double amount)
     person.total_income += amount;
 }
 
-void receive_salary(Person& person, const Job& job)
+void receive_salary(Person& person, const Job& job)  // зпшка
 {
     add_income(person, job.salary);
 }
 
-void receive_bonus(Person& person, const Job& job, int month)
+void receive_bonus(Person& person, const Job& job, int month)   // премия в декабре
 {
     if (is_december(month))
     {
@@ -132,7 +131,7 @@ void reset_year_income(Person& person, int month)       // обнуление г
 
 // Расходы
 
-// Единая точка для всех расходов: платит, если сейчас месяц оплаты
+// Общий расчёт для расходов (с условием платы в определённый месяц)
 void pay_expense(Person& person, Expense& expense, int month)
 {
     bool is_pay_month = expense.pay_month == 0
@@ -211,12 +210,14 @@ Person create_alice()
     alice.main_job.bonus = 50000;
 
     alice.food.cost = 20000;
-    alice.food.inflation = 1.08;
     alice.utilities.cost = 6000;
     alice.subscriptions.cost = 500;
     alice.gym.cost = 3000;
     alice.internet.cost = 5000;
     alice.internet.pay_month = 1;
+
+    alice.food.inflation = 1.08;
+    alice.internet.inflation = 1.01;
     return alice;
 }
 
