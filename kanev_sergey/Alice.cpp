@@ -201,17 +201,18 @@ struct pvzBrandData {
 	double fine_multiplier = 1.0;
 	RUB startup_support_per_month = 0;
 	int support_months = 0;
+	RUB fine = rubles_to_kopecks(25000);
 };
 
 
 pvzBrandData create_ozon_brand() {
 	pvzBrandData brand;
 	brand.name = "Ozon";
-	brand.startup_cost = rubles_to_kopecks(450000);
+	brand.startup_cost = rubles_to_kopecks(600000);
 	brand.commission_rate = 5.0;
 	brand.recognition_factor = 1.0;
 	brand.fine_multiplier = 1.0;
-	brand.startup_support_per_month = rubles_to_kopecks(70000);
+	brand.startup_support_per_month = rubles_to_kopecks(65000);
 	brand.support_months = 6;
 	return brand;
 }
@@ -220,8 +221,8 @@ pvzBrandData create_ozon_brand() {
 pvzBrandData create_wb_brand() {
 	pvzBrandData brand;
 	brand.name = "Wildberries";
-	brand.startup_cost = rubles_to_kopecks(550000);
-	brand.commission_rate = 4.0;
+	brand.startup_cost = rubles_to_kopecks(750000);
+	brand.commission_rate = 4.4;
 	brand.recognition_factor = 1.25; // выше трафик, но жёстче штрафы и ниже процент
 	brand.fine_multiplier = 1.5;
 	brand.startup_support_per_month = rubles_to_kopecks(50000);
@@ -233,17 +234,17 @@ pvzBrandData create_wb_brand() {
 pvzBrandData create_yandex_brand() {
 	pvzBrandData brand;
 	brand.name = "Yandex Market";
-	brand.startup_cost = rubles_to_kopecks(350000);
-	brand.commission_rate = 4.8;
-	brand.recognition_factor = 0.85; // ниже вход и мягче штрафы, но меньше поток заказов
+	brand.startup_cost = rubles_to_kopecks(450000);
+	brand.commission_rate = 5.0;
+	brand.recognition_factor = 0.95; // ниже вход и мягче штрафы, но меньше поток заказов
 	brand.fine_multiplier = 0.7;
-	brand.startup_support_per_month = rubles_to_kopecks(80000);
+	brand.startup_support_per_month = rubles_to_kopecks(75000);
 	brand.support_months = 6;
 	return brand;
 }
 
 
-std::vector<pvzBrandData> pvz_brands = {create_ozon_brand(), create_wb_brand(), create_yandex_brand()};
+std::vector<pvzBrandData> pvz_brands = { create_ozon_brand(), create_wb_brand(), create_yandex_brand() };
 
 
 struct pvzLocationData {
@@ -260,10 +261,10 @@ struct pvzLocationData {
 pvzLocationData create_sleeping_district() {
 	pvzLocationData location;
 	location.name = "Sleeping District";
-	location.monthly_rent = rubles_to_kopecks(55000);
-	location.max_monthly_turnover = rubles_to_kopecks(4500000);
-	location.base_staff_payroll = rubles_to_kopecks(80000);
-	location.base_utilities_and_supplies = rubles_to_kopecks(12000);
+	location.monthly_rent = rubles_to_kopecks(65000);
+	location.max_monthly_turnover = rubles_to_kopecks(4600000);
+	location.base_staff_payroll = rubles_to_kopecks(85000);
+	location.base_utilities_and_supplies = rubles_to_kopecks(15000);
 	location.ramp_up_months = 6;
 	location.competitor_chance = 1.2;
 	return location;
@@ -273,10 +274,10 @@ pvzLocationData create_sleeping_district() {
 pvzLocationData create_high_traffic_street() {
 	pvzLocationData location;
 	location.name = "High-Traffic Street";
-	location.monthly_rent = rubles_to_kopecks(95000);
-	location.max_monthly_turnover = rubles_to_kopecks(6500000);
-	location.base_staff_payroll = rubles_to_kopecks(95000);
-	location.base_utilities_and_supplies = rubles_to_kopecks(15000);
+	location.monthly_rent = rubles_to_kopecks(110000);
+	location.max_monthly_turnover = rubles_to_kopecks(6400000);
+	location.base_staff_payroll = rubles_to_kopecks(100000);
+	location.base_utilities_and_supplies = rubles_to_kopecks(20000);
 	location.ramp_up_months = 4;// раскручивается быстро, но высокая аренда и конкуренция
 	location.competitor_chance = 2.5;
 	return location;
@@ -286,17 +287,17 @@ pvzLocationData create_high_traffic_street() {
 pvzLocationData create_new_residential_complex() {
 	pvzLocationData location;
 	location.name = "New Residential Complex";
-	location.monthly_rent = rubles_to_kopecks(40000);
+	location.monthly_rent = rubles_to_kopecks(45000);
 	location.max_monthly_turnover = rubles_to_kopecks(4000000);
-	location.base_staff_payroll = rubles_to_kopecks(75000);
-	location.base_utilities_and_supplies = rubles_to_kopecks(10000);
+	location.base_staff_payroll = rubles_to_kopecks(80000);
+	location.base_utilities_and_supplies = rubles_to_kopecks(13000);
 	location.ramp_up_months = 9;// долго заселяется, но дешёвый старт и мало конкурентов
 	location.competitor_chance = 0.7;
 	return location;
 }
 
 
-std::vector<pvzLocationData> pvz_locations = {create_sleeping_district(), create_high_traffic_street(), create_new_residential_complex()};
+std::vector<pvzLocationData> pvz_locations = { create_sleeping_district(), create_high_traffic_street(), create_new_residential_complex() };
 
 
 RUB average_transaction_value = rubles_to_kopecks(1500);
@@ -309,6 +310,7 @@ struct pvzData {
 	double fine_multiplier = 0;
 	RUB startup_support_per_month = 0;
 	int support_months = 0;
+	RUB fine = rubles_to_kopecks(25000);
 	std::string location_name = "";
 	RUB monthly_rent = 0;
 	RUB max_monthly_turnover = 0;
@@ -317,9 +319,12 @@ struct pvzData {
 	int ramp_up_months = 0;
 	double competitor_chance = 0;
 	int month_of_pvz = 0;
-	double rate = 0;
+	double rate = 5;
 	RUB cnt_of_minuses = 0;
 	RUB total_income = 0;
+	RUB total_costs = 0;
+	RUB income_data_per_month = 0;
+	RUB costs_data_per_month = 0;
 	RUB income_now = 0;
 	double rating = 0;
 	int cnt_ratings = 0;
@@ -480,7 +485,7 @@ jobData create_tutor() {
 jobData create_freelancer() {
 	jobData job;
 	job.name = "Freelancer";
-	job.salary = rubles_to_kopecks(20000);
+	job.salary = rubles_to_kopecks(15000);
 	job.salary_index = random_range(1.02, 1.05);
 	return job;
 }
@@ -712,7 +717,7 @@ struct sick {
 };
 
 
-struct statsData{
+struct statsData {
 	RUB total_income = 0;
 	RUB total_costs = 0;
 	RUB min_savings = 0;
@@ -896,7 +901,7 @@ void inflation_of_disease(diseaseData& disease, double min, double max) {
 
 
 void apply_global_inflation() {
-	average_transaction_value = inflation(average_transaction_value, part_of_percent + random_range(1, 5));
+	average_transaction_value = inflation(average_transaction_value, part_of_percent + random_range(4, 8));
 	inflation_of_unexpected_cost(broken_phone, 1, 3);
 	inflation_of_unexpected_cost(broken_household_appliances, 2, 5);
 	inflation_of_unexpected_cost(friends_invited_to_event, 3, 6);
@@ -922,15 +927,16 @@ void apply_global_inflation() {
 	breaking.cost_of_event = inflation(breaking.cost_of_event, part_of_percent + random_range(1, 3));
 	punctured_tire.cost_of_event = inflation(punctured_tire.cost_of_event, part_of_percent + random_range(1, 5));
 	accident.cost_of_event = inflation(accident.cost_of_event, part_of_percent + random_range(1, 3));
-	for (auto i:pvz_brands) {
-		i.startup_cost = inflation(i.startup_cost, part_of_percent + random_range(1, 6));
-		i.startup_support_per_month = inflation(i.startup_support_per_month, part_of_percent + random_range(1, 4));
+	for (auto& i : pvz_brands) {
+		i.startup_cost = inflation(i.startup_cost, part_of_percent + random_range(3, 7));
+		i.startup_support_per_month = inflation(i.startup_support_per_month, part_of_percent + random_range(2, 5));
+		i.fine = inflation(i.fine, part_of_percent + random_range(2, 6));
 	}
-	for (auto i : pvz_locations) {
-		i.monthly_rent = inflation(i.monthly_rent, part_of_percent + random_range(1, 6));
-		i.max_monthly_turnover = inflation(i.max_monthly_turnover, part_of_percent + random_range(1, 4));
-		i.base_staff_payroll = inflation(i.base_staff_payroll, part_of_percent + random_range(1, 4));
-		i.base_utilities_and_supplies = inflation(i.base_utilities_and_supplies, part_of_percent + random_range(1, 4));
+	for (auto& i : pvz_locations) {
+		i.monthly_rent = inflation(i.monthly_rent, part_of_percent + random_range(4, 8));
+		i.max_monthly_turnover = inflation(i.max_monthly_turnover, part_of_percent + random_range(4, 8));
+		i.base_staff_payroll = inflation(i.base_staff_payroll, part_of_percent + random_range(4, 8));
+		i.base_utilities_and_supplies = inflation(i.base_utilities_and_supplies, part_of_percent + random_range(3, 6));
 	}
 }
 
@@ -956,10 +962,11 @@ void apply_monthly_inflation(personData& person) {
 		for (auto& branf_of_pvz : pvz_brands) {
 			if (pvz_info.brand_name == branf_of_pvz.name) {
 				pvz_info.startup_support_per_month = branf_of_pvz.startup_support_per_month;
+				pvz_info.fine = branf_of_pvz.fine;
 			}
 		}
 		for (auto& location_of_pvz : pvz_locations) {
-			if (pvz_info.brand_name == location_of_pvz.name) {
+			if (pvz_info.location_name == location_of_pvz.name) {
 				pvz_info.monthly_rent = location_of_pvz.monthly_rent;
 				pvz_info.max_monthly_turnover = location_of_pvz.max_monthly_turnover;
 				pvz_info.base_staff_payroll = location_of_pvz.base_staff_payroll;
@@ -1030,6 +1037,14 @@ void pay_costs(personData& person, RUB amount) {
 
 void process_mortage(personData& person) {
 	if (!person.stats.is_alive) return;
+	//if (person.name == "Anton") {
+	//	if (person.now_pvz == person.max_pvz_cnt) {
+	//		person.wants_mortage = true;
+	//	}
+	//	else {
+	//		person.wants_mortage = false;
+	//	}
+	//}
 	if (!person.wants_mortage) return;
 	const double yearly_rate = 10.5;
 	const double monthly_rate_percent = yearly_rate / 12.0; // ~0.875% в месяц
@@ -1070,8 +1085,9 @@ void calc_safety_net(personData& person) {
 	if (!person.stats.is_alive) return;
 	person.safety_net = 0;
 	for (auto& pvz_info : person.pvz) {
-		person.safety_net = (pvz_info.base_staff_payroll + pvz_info.base_utilities_and_supplies + pvz_info.monthly_rent +person.costs.food + person.costs.rent + person.costs.utilities + person.costs.household_expenses + person.costs.for_mortage + person.costs.transport + person.car.monthly_cost) * 3;
+		person.safety_net += (pvz_info.base_staff_payroll + pvz_info.base_utilities_and_supplies + pvz_info.monthly_rent) * 3;
 	}
+	person.safety_net += (person.costs.food + person.costs.rent + person.costs.utilities + person.costs.household_expenses + person.costs.for_mortage + person.costs.transport + person.car.monthly_cost) * 3;
 }
 
 void apply_monthly_costs(personData& person) {
@@ -1123,29 +1139,54 @@ void next_month() {
 }
 
 
+RUB calc_ndfl_for_yearly_income(RUB yearly_income) {
+	if (yearly_income <= 0) {
+		return 0;
+	}
+	const RUB b1 = rubles_to_kopecks(2400000);
+	const RUB b2 = rubles_to_kopecks(5000000);
+	const RUB b3 = rubles_to_kopecks(20000000);
+	const RUB b4 = rubles_to_kopecks(50000000);
+	RUB tax = 0;
+	if (yearly_income <= b1) {
+		tax += yearly_income * 13 / 100;
+		return tax;
+	}
+	tax += b1 * 13 / 100;
+	if (yearly_income <= b2) {
+		tax += (yearly_income - b1) * 15 / 100;
+		return tax;
+	}
+	tax += (b2 - b1) * 15 / 100;
+	if (yearly_income <= b3) {
+		tax += (yearly_income - b2) * 18 / 100;
+		return tax;
+	}
+	tax += (b3 - b2) * 18 / 100;
+
+	if (yearly_income <= b4) {
+		tax += (yearly_income - b3) * 20 / 100;
+		return tax;
+	}
+	tax += (b4 - b3) * 20 / 100;
+	tax += (yearly_income - b4) * 22 / 100;
+	return tax;
+}
+
+
 void calculate_progressive_ndfl(personData& person) {
 	if (!person.stats.is_alive) return;
-	person.sum_salary_per_year += person.first_job.salary + person.first_job.bonus + person.second_job.salary;
-	if (person.sum_salary_per_year <= rubles_to_kopecks(2400000)) {
-		person.costs.taxes = (person.first_job.salary + person.first_job.bonus + person.second_job.salary) * 13 / 100;
-		person.stats.total_taxes += person.costs.taxes;
+	RUB monthly_taxable_income = person.first_job.salary + person.first_job.bonus + person.second_job.salary;
+	if (monthly_taxable_income < 0) {
+		monthly_taxable_income = 0;
 	}
-	else if (person.sum_salary_per_year <= rubles_to_kopecks(5000000)) {
-		person.costs.taxes = (person.first_job.salary + person.first_job.bonus + person.second_job.salary) * 15 / 100;
-		person.stats.total_taxes += person.costs.taxes;
-	}
-	else if (person.sum_salary_per_year <= rubles_to_kopecks(20000000)) {
-		person.costs.taxes = (person.first_job.salary + person.first_job.bonus + person.second_job.salary) * 18 / 100;
-		person.stats.total_taxes += person.costs.taxes;
-	}
-	else if (person.sum_salary_per_year <= rubles_to_kopecks(50000000)) {
-		person.costs.taxes = (person.first_job.salary + person.first_job.bonus + person.second_job.salary) * 20 / 100;
-		person.stats.total_taxes += person.costs.taxes;
-	}
-	else if (person.sum_salary_per_year > rubles_to_kopecks(50000000)) {
-		person.costs.taxes = (person.first_job.salary + person.first_job.bonus + person.second_job.salary) * 22 / 100;
-		person.stats.total_taxes += person.costs.taxes;
-	}
+	RUB prev_sum = person.sum_salary_per_year;
+	RUB new_sum = prev_sum + monthly_taxable_income;
+	person.sum_salary_per_year = new_sum;
+	RUB tax_before = calc_ndfl_for_yearly_income(prev_sum);
+	RUB tax_after = calc_ndfl_for_yearly_income(new_sum);
+	person.costs.taxes = std::max<RUB>(0, tax_after - tax_before);
+	person.stats.total_taxes += person.costs.taxes;
 	person.costs.yearly_taxes += person.costs.taxes;
 }
 
@@ -1401,19 +1442,22 @@ void try_open_pvz(personData& person) {
 			pvz.base_utilities_and_supplies = chosen_location.base_utilities_and_supplies;
 			pvz.ramp_up_months = chosen_location.ramp_up_months;
 			pvz.competitor_chance = chosen_location.competitor_chance;
+			pvz.fine = chosen_brand.fine;
 			person.pvz.push_back(pvz);
-			person.deposit -= (chosen_brand.startup_cost + chosen_location.base_utilities_and_supplies);
+			person.deposit -= chosen_brand.startup_cost;
 			person.stats.points_of_happiness += 10;
 			std::string text2 = person.name + " opened PVZ of " + pvz.brand_name + " in " + pvz.location_name;
 			log_event(2, "[PVZ]", text2);
+			person.pvz[person.pvz.size() - 1].total_costs += chosen_brand.startup_cost;
+			person.pvz[person.pvz.size() - 1].costs_data_per_month += chosen_brand.startup_cost;
 		}
 	}
 }
 
 
 void calc_pvz_revenue(personData& person) {
-	RUB pvz_income = 0;
 	for (auto& pvz_info : person.pvz) {
+		RUB pvz_income = 0;
 		if (pvz_info.month_of_pvz > pvz_info.ramp_up_months) {
 			if (date.crisis) {
 				pvz_info.income_now = std::llround(pvz_info.max_monthly_turnover * pvz_info.recognition_factor * pvz_info.commission_rate / 100 * 0.8);
@@ -1423,9 +1467,10 @@ void calc_pvz_revenue(personData& person) {
 			}
 		}
 		else {
-			add_income(person, pvz_info.startup_support_per_month);
-			RUB first_income = std::llround(pvz_info.max_monthly_turnover / pvz_info.ramp_up_months);
-			RUB factor = pow(pvz_info.max_monthly_turnover / first_income, 1 / pvz_info.ramp_up_months);
+			pvz_info.total_income += pvz_income;
+			pvz_info.income_data_per_month += pvz_income;
+			RUB first_income = 1 + std::llround(pvz_info.max_monthly_turnover / pvz_info.ramp_up_months);
+			double factor = pow(pvz_info.max_monthly_turnover / (double)first_income, 1.0 / pvz_info.ramp_up_months);
 			if (date.crisis) {
 				pvz_info.income_now = std::llround(first_income * pow(factor, pvz_info.month_of_pvz) * pvz_info.recognition_factor * pvz_info.commission_rate / 100 * 0.8);
 			}
@@ -1440,11 +1485,13 @@ void calc_pvz_revenue(personData& person) {
 					pvz_info.income_now = std::llround(pvz_info.max_monthly_turnover * pvz_info.recognition_factor * pvz_info.commission_rate / 100);
 				}
 			}
+			pvz_info.income_now += pvz_info.startup_support_per_month;
 		}
 		pvz_income += pvz_info.income_now;
-		person.first_job.bonus += pvz_info.income_now;
+		pvz_info.total_income += pvz_income;
+		pvz_info.income_data_per_month += pvz_income;
+		add_income(person, pvz_income);
 	}
-	add_income(person, pvz_income);
 }
 
 
@@ -1453,64 +1500,150 @@ void process_pvz_expenses(personData& person) {
 		pay_costs(person, pvz_info.base_utilities_and_supplies);
 		pay_costs(person, pvz_info.base_staff_payroll);
 		pay_costs(person, pvz_info.monthly_rent);
+		pvz_info.total_costs += pvz_info.base_utilities_and_supplies + pvz_info.base_staff_payroll + pvz_info.monthly_rent;
+		pvz_info.costs_data_per_month += pvz_info.base_utilities_and_supplies + pvz_info.base_staff_payroll + pvz_info.monthly_rent;
 	}
 }
 
 
-void process_pvz_events(personData person) {
+void process_pvz_events(personData& person) {
 	for (auto& pvz_info : person.pvz) {
-		if (check_chance(5)) { //кадровые проблемы
+		if (check_chance(1)) { //кадровые проблемы
 			std::string text1 = person.name + " has staffing issues with " + pvz_info.brand_name + " in " + pvz_info.location_name;
 			log_event(3, "[PVZ]", text1);
 			pay_costs(person, std::llround(pvz_info.base_staff_payroll / 4 * pvz_info.fine_multiplier));
 			person.stats.points_of_happiness += -1;
+			pvz_info.total_costs += std::llround(pvz_info.base_staff_payroll / 4 * pvz_info.fine_multiplier);
+			pvz_info.costs_data_per_month += std::llround(pvz_info.base_staff_payroll / 4 * pvz_info.fine_multiplier);
 		}
 		if (check_chance(3)) { //проверки маркетплейса и штрафы
 			std::string text1 = person.name + " has marketplace audits and fines with " + pvz_info.brand_name + " in " + pvz_info.location_name;
 			log_event(3, "[PVZ]", text1);
-			pay_costs(person, std::llround(pvz_info.base_staff_payroll / 4 * pvz_info.fine_multiplier));
+			pay_costs(person, std::llround(pvz_info.base_staff_payroll / 2 * pvz_info.fine_multiplier));
 			person.stats.points_of_happiness += -3;
+			pvz_info.total_costs += std::llround(pvz_info.base_staff_payroll / 2 * pvz_info.fine_multiplier);
+			pvz_info.costs_data_per_month += std::llround(pvz_info.base_staff_payroll / 2 * pvz_info.fine_multiplier);
 		}
-		if (check_chance(1)) { //открытие нового пвз рядом (конкурент)
+		if (check_chance(pvz_info.competitor_chance / 5.0)) { //открытие нового пвз рядом (конкурент)
 			std::string text1 = person.name + " has problems caused by a competitor with " + pvz_info.brand_name + " in " + pvz_info.location_name;
 			log_event(3, "[PVZ]", text1);
-			pay_costs(person, std::llround(pvz_info.income_now * 2 / 3));
+			pvz_info.income_now = std::llround(pvz_info.income_now * 3 / 5);
 			person.stats.points_of_happiness += -5;
 		}
-		if (check_chance(10)) { //поломки оборудования
+		if (check_chance(10.0 / 5.0)) { //поломки оборудования
 			std::string text1 = person.name + " has equipment breakdowns with " + pvz_info.brand_name + " in " + pvz_info.location_name;
 			log_event(3, "[PVZ]", text1);
 			pay_costs(person, std::llround(pvz_info.base_utilities_and_supplies));
 			person.stats.points_of_happiness += -2;
+			pvz_info.total_costs += pvz_info.base_utilities_and_supplies;
+			pvz_info.costs_data_per_month += pvz_info.base_utilities_and_supplies;
 		}
-		if (check_chance(5)) { //необоснованные поток большого числа клиентов
+		if (check_chance(5.0 / 5.0)) { //необоснованные поток большого числа клиентов
 			std::string text1 = person.name + " has a large flow of clients with " + pvz_info.brand_name + " in " + pvz_info.location_name;
 			log_event(3, "[PVZ]", text1);
 			person.stats.points_of_happiness += 5;
-			add_income(person, std::llround(pvz_info.income_now * 1.3));
-			person.all_income_data += std::llround(pvz_info.income_now * 1.3);
+			add_income(person, std::llround(pvz_info.income_now * 0.3));
+			pvz_info.income_now += pvz_info.income_now * 0.3;
+			person.all_income_data += std::llround(pvz_info.income_now * 0.3);
+			pvz_info.total_income += std::llround(pvz_info.income_now * 0.3);
+			pvz_info.income_data_per_month += std::llround(pvz_info.income_now * 0.3);
 		}
 	}
 }
 
 
-void process_pvz_ratings(personData person) {
+void process_pvz_ratings(personData& person) {
 	for (auto& pvz_info : person.pvz) {
-		pvz_info.cnt_ratings = std::round(pvz_info.max_monthly_turnover / average_transaction_value * 0.14); // считаем примерное кол-во отзывов, и берем в учет, что средняя цена покупки была равна 1500р и что отзывы оставляют 14 процентов людей
-		for (int cnt = 1; cnt <= pvz_info.cnt_ratings; cnt++) {
-			pvz_info.rate += std::round(random_range(0.0, 5.0));
+		pvz_info.cnt_ratings = 1 + std::round(pvz_info.income_now / average_transaction_value * 0.14); // считаем примерное кол-во отзывов, и берем в учет, что средняя цена покупки была равна 1500р и что отзывы оставляют 14 процентов людей
+		double promez_rate = 0.0;
+		for (int cnt = 1; cnt <= std::round(pvz_info.cnt_ratings / 5 * 2); cnt++) {
+			promez_rate += random_range(3.5, 5.0);
 		}
-		pvz_info.rate /= pvz_info.cnt_ratings;
+		for (int cnt = 1; cnt <= std::round(pvz_info.cnt_ratings / 5 * 2); cnt++) {
+			promez_rate += random_range(2.5, 3.5);
+		}
+		for (int cnt = 1; cnt <= std::round(pvz_info.cnt_ratings / 5); cnt++) {
+			promez_rate += random_range(0.0, 2.5);
+		}
+		pvz_info.rate = promez_rate / pvz_info.cnt_ratings;
+
+		if (pvz_info.rate >= 3 && pvz_info.rate < 3.5) {
+			pay_costs(person, std::llround(pvz_info.fine * pvz_info.fine_multiplier / 2));
+			pvz_info.total_costs += std::llround(pvz_info.fine * pvz_info.fine_multiplier / 2);
+			pvz_info.costs_data_per_month += std::llround(pvz_info.fine * pvz_info.fine_multiplier / 2);
+		}
+		else if (pvz_info.rate >= 2.5 && pvz_info.rate < 3) {
+			pay_costs(person, std::llround(pvz_info.fine * pvz_info.fine_multiplier));
+			pvz_info.total_costs += std::llround(pvz_info.fine * pvz_info.fine_multiplier);
+			pvz_info.costs_data_per_month += std::llround(pvz_info.fine * pvz_info.fine_multiplier);
+		}
+		else if (pvz_info.rate < 2.5) {
+			pay_costs(person, std::llround(pvz_info.fine * pvz_info.fine_multiplier * 2));
+			pvz_info.total_costs += std::llround(pvz_info.fine * pvz_info.fine_multiplier * 2);
+			pvz_info.costs_data_per_month += std::llround(pvz_info.fine * pvz_info.fine_multiplier * 2);
+		}
 	}
 }
 
 
-void process_pvz_network(personData person) {
+void process_pvz_taxes(personData& person) {
+	for (auto& pvz_info : person.pvz) {
+		person.costs.taxes += std::llround(pvz_info.income_now * 6 / 100); // берется налог в 6 процентов со всего дохода
+		person.costs.taxes += std::llround(pvz_info.base_staff_payroll * 15 / 100); // взносы за сотрудников
+		person.stats.total_taxes += std::llround(pvz_info.income_now * 6 / 100) + std::llround(pvz_info.base_staff_payroll * 15 / 100);
+		pvz_info.total_costs += std::llround(pvz_info.income_now * 6 / 100) + std::llround(pvz_info.base_staff_payroll * 15 / 100);
+		pvz_info.costs_data_per_month += std::llround(pvz_info.income_now * 6 / 100) + std::llround(pvz_info.base_staff_payroll * 15 / 100);
+	}
+}
+
+
+void evaluate_pvz_status(personData& person) {
+	if (person.now_pvz == 0) return;
+	for (int i = person.pvz.size() - 1; i >= 0; i--) {
+		person.pvz[i].month_of_pvz++;
+		if (person.pvz[i].costs_data_per_month > person.pvz[i].income_data_per_month) {
+			person.pvz[i].cnt_of_minuses++;
+		}
+		else if(person.pvz[i].cnt_of_minuses > 0) {
+			person.pvz[i].cnt_of_minuses = 0;
+			person.stats.points_of_happiness += 10;
+			std::string text1 = person.name + "'s PVZ " + person.pvz[i].brand_name + " in " + person.pvz[i].location_name + " started generating profit";
+			log_event(2, "[PVZ]", text1);
+		}
+
+		if (person.pvz[i].month_of_pvz > person.pvz[i].support_months && person.pvz[i].cnt_of_minuses == 9) {
+			std::string text2 = person.name + " closed PVZ " + person.pvz[i].brand_name + " in " + person.pvz[i].location_name + " due to a lack of profit";
+			log_event(2, "[PVZ]", text2);
+			person.stats.points_of_happiness += -10;
+			person.pvz.erase(person.pvz.begin() + i);
+			person.now_pvz--;
+			continue;
+		}
+
+		if (person.pvz[i].rate < 2.0) {
+			std::string text2 = person.name + " closed PVZ " + person.pvz[i].brand_name + " in " + person.pvz[i].location_name + " due to a poor rating";
+			log_event(2, "[PVZ]", text2);
+			person.stats.points_of_happiness += -10;
+			person.pvz.erase(person.pvz.begin() + i);
+			person.now_pvz--;
+			continue;
+		}
+
+		person.pvz[i].costs_data_per_month = 0;
+		person.pvz[i].income_data_per_month = 0;
+	}
+}
+
+
+void process_pvz_network(personData& person) {
 	if (!person.stats.is_alive) return;
 	try_open_pvz(person);
 	calc_pvz_revenue(person);
-	process_pvz_expenses(person);
 	process_pvz_events(person);
+	process_pvz_expenses(person);
+	process_pvz_ratings(person);
+	process_pvz_taxes(person);
+	evaluate_pvz_status(person);
 }
 
 
@@ -1571,7 +1704,7 @@ personData create_anton() {
 	person.costs.clothes = rubles_to_kopecks(12000);
 	person.wants_mortage = false;
 	person.wants_to_buy_car = 40;
-	person.max_pvz_cnt = 5;
+	person.max_pvz_cnt = 100;
 	return person;
 }
 
@@ -1687,22 +1820,22 @@ void simulate_month(personData& person) {
 	check_health(person);
 	process_unexpected_costs(person);
 	process_career_changes(person, person.chance_to_raise, person.chance_to_decrease);
+	process_job_events(person);
 	process_salary(person);
 	calculate_progressive_ndfl(person);
-	apply_monthly_costs(person);
+	process_pvz_network(person);
 	process_car(person);
+	apply_monthly_costs(person);
 	persons_pet(person);
 	update_yearly_info(person);
 	apply_monthly_inflation(person);
 	apply_yearly_inflation(person);
 	process_mortage(person);
 	calc_safety_net(person);
-	process_pvz_network(person);
 	process_deposit(person);
 	update_debt_status(person);
 	index_salary(person.first_job);
 	index_salary(person.second_job);
-	process_job_events(person);
 }
 
 
@@ -1831,15 +1964,16 @@ void print_final_table(personData& person_1, personData& person_2) {
 		status2 = RED;
 	}
 	std::string str1 = " " + person_1.name + ": " + status1 + person_1.stats.status + RESET + ", age " + std::to_string(person_1.age);
-	std::string str2 = " " + person_2.name + ": "+ status2 + person_2.stats.status + RESET + ", age " + std::to_string(person_2.age);
+	std::string str2 = " " + person_2.name + ": " + status2 + person_2.stats.status + RESET + ", age " + std::to_string(person_2.age);
 	std::cout << "|" << std::left << BOLD << CYAN << std::setw(24) << " METRIC" << RESET << "|" << std::setw(33) << str1 << "|" << std::setw(33) << str2 << "|" << BOLD << CYAN << std::setw(40) << " DIFFERENCE" << RESET << "|" << std::endl;
 	print_table_divider();
 	print_table_section("ASSETS");
 	print_table_row("Net Worth", format_money(person_1.net_worth), format_money(person_2.net_worth), format_money_diff(person_1, person_2, person_1.net_worth, person_2.net_worth));
 	print_table_row("Card Balance", format_money(person_1.savings), format_money(person_2.savings), format_money_diff(person_1, person_2, person_1.savings, person_2.savings));
 	print_table_row("Deposit", format_money(person_1.deposit), format_money(person_2.deposit), format_money_diff(person_1, person_2, person_1.deposit, person_2.deposit));
-	print_table_row("Own Flat Value", format_money(person_1.own_flat_value), format_money(person_2.own_flat_value), format_money_diff(person_1, person_2, person_1.own_flat_value, person_2.own_flat_value));
+	print_table_row("Amount of PVZ", std::to_string(person_1.now_pvz), std::to_string(person_2.now_pvz), format_int_diff(person_1, person_2, person_1.now_pvz, person_2.now_pvz));
 	print_table_row("Own Car Value", format_money(person_1.car.cost), format_money(person_2.car.cost), format_money_diff(person_1, person_2, person_1.car.cost, person_2.car.cost));
+	print_table_row("Own Flat Value", format_money(person_1.own_flat_value), format_money(person_2.own_flat_value), format_money_diff(person_1, person_2, person_1.own_flat_value, person_2.own_flat_value));
 	print_table_row("Remaining Mortgage", format_money(person_1.mortgage), format_money(person_2.mortgage), format_money_diff(person_1, person_2, person_1.mortgage, person_2.mortgage));
 	print_table_row("Min Balance", format_money(person_1.stats.min_savings), format_money(person_2.stats.min_savings), format_money_diff(person_1, person_2, person_1.stats.min_savings, person_2.stats.min_savings));
 	print_table_divider();
