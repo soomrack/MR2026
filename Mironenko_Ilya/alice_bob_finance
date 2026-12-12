@@ -36,6 +36,7 @@ struct SavingsAccount
 // Кредит (ипотека, автокредит): аннуитет - платёж каждый месяц одинаковый
 struct Loan
 {
+    string title;                     // название для сообщений ("ипотека", "автокредит")
     double remaining = 0;             // сколько ещё должен банку
     double annual_rate = 0;           // ставка, % годовых
     int term_months = 0;              // срок кредита в месяцах
@@ -49,6 +50,26 @@ struct Flat
     double price = 0;                 // рыночная цена квартиры сейчас
     double price_growth = 1.0;        // рост цены раз в год (1.06 = +6%)
     bool is_owned = false;            // куплена ли квартира
+};
+
+// Машина
+struct Car
+{
+    bool is_owned = false;            // есть ли машина
+    double target_price = 0;          // сколько стоит машина, которую хочет купить
+    double price_growth = 1.0;        // рост цен на машины раз в год, пока не купил
+    double value = 0;                 // сколько стоит своя машина сейчас (для продажи)
+    double depreciation = 1.0;        // во сколько раз дешевеет своя машина за год (0.9 = -10%)
+
+    bool buys_on_credit = false;      // true - автокредит, false - покупка за свои
+    double buy_threshold = 0;         // покупка за свои: сколько должно быть денег
+    double down_payment_percent = 0;  // автокредит: первый взнос, % от цены
+    double loan_rate = 0;             // автокредит: ставка, % годовых
+    int loan_years = 0;               // автокредит: срок в годах
+
+    Expense running;                  // бензин и обслуживание, каждый месяц
+    Expense insurance;                // ОСАГО, раз в год
+    Expense tax;                      // транспортный налог, раз в год
 };
 
 // Человек
@@ -69,6 +90,12 @@ struct Person
     double mortgage_rate = 0;         // ставка ипотеки, % годовых
     int mortgage_years = 0;           // срок ипотеки в годах
     Expense rent;                     // аренда, пока нет своей квартиры
+    bool makes_early_repayment = false;   // гасит ли ипотеку досрочно
+    double early_repayment_threshold = 0; // сколько оставлять на счёте, остальное - в погашение
+
+    Car car;                          // машина
+    Loan car_loan;                    // автокредит
+    Expense transport;                // общественный транспорт, пока нет машины
 
     double income_this_year = 0;      // то что заработано с начала года
     double bet_chance = 0;            // шанс на то, что сделает ставочку
@@ -94,6 +121,13 @@ bool check_chance(double chance_percent)
 {
     uniform_real_distribution<double> distribution(0.0, 100.0);
     return distribution(random_generator) < chance_percent;
+}
+
+// Случайное число от min_value до max_value
+double random_range(double min_value, double max_value)
+{
+    uniform_real_distribution<double> distribution(min_value, max_value);
+    return distribution(random_generator);
 }
 
 // КАЛЕНДАРЬ
@@ -242,12 +276,28 @@ double get_total_money(const Person& person)
 // Жильё
 
 // Ежемесячный платёж по аннуитетной формуле:
-// P = S * r * (1 + r)^n / ((1 + r)^n - 1), где r - месячная ставка, n - число месяцев
+// P = S * r * (1 + r)^n / ((1 + r)^n - 1), где r - месячная ставка, n - число месяцев (формула банка)
 double calculate_annuity_payment(double amount, double annual_rate, int months)
 {
     double r = annual_rate / 100.0 / 12.0;
     double growth = pow(1.0 + r, months);
     return amount * r * growth / (growth - 1.0);
+}
+
+// Сколько человек уже платит по всем кредитам в месяц
+double get_loan_payments(const Person& person)
+{
+    double payments = 0;
+    if (person.mortgage.remaining > 0) payments += person.mortgage.monthly_payment;
+    if (person.car_loan.remaining > 0) payments += person.car_loan.monthly_payment;
+    return payments;
+}
+
+// Банк одобряет кредит, только если все платежи вместе не больше половины зарплаты
+bool bank_approves(const Person& person, double new_payment)
+{
+    double monthly_income = person.main_job.salary + person.second_job.salary;
+    return get_loan_payments(person) + new_payment <= monthly_income * 0.5;
 }
 
 // Цена квартиры растёт раз в год
@@ -273,13 +323,13 @@ void try_take_mortgage(Person& person)
     int months = person.mortgage_years * 12;
     double payment = calculate_annuity_payment(loan_amount, person.mortgage_rate, months);
 
-    double monthly_income = person.main_job.salary + person.second_job.salary;
-    if (payment > monthly_income * 0.5) return;
+    if (!bank_approves(person, payment)) return;
 
     person.money -= down_payment;
     person.total_expenses += down_payment;
     person.flat.is_owned = true;
 
+    person.mortgage.title = "ипотека";
     person.mortgage.remaining = loan_amount;
     person.mortgage.annual_rate = person.mortgage_rate;
     person.mortgage.term_months = months;
@@ -325,7 +375,38 @@ void pay_loan(Person& person, Loan& loan)
     if (loan.remaining < 0.01)
     {
         loan.remaining = 0;
-        cout << person.name << " полностью выплатил(а) кредит!" << endl;
+        cout << person.name << " полностью выплатил(а): " << loan.title << endl;
+    }
+}
+
+// Досрочное погашение ипотеки раз в год (в декабре) с сокращением срока:
+// всё, что на счёте сверх порога, отдаётся банку. Платёж остаётся прежним,
+// поэтому долг заканчивается раньше, и pay_loan сам урежет последний платёж
+void make_early_repayment(Person& person, int month)
+{
+    if (!is_december(month)) return;
+    if (!person.makes_early_repayment) return;      // для Боба, тк у него нет ипотеки
+    if (person.mortgage.remaining <= 0) return;     // проверка на долг
+
+    double extra = person.savings.balance - person.early_repayment_threshold;
+    if (extra <= 0) return;
+
+    if (extra > person.mortgage.remaining)
+    {
+        extra = person.mortgage.remaining;      // больше, чем должен, отдавать нельзя
+    }
+
+    person.savings.balance -= extra;            // переход денег со счёта
+    person.mortgage.remaining -= extra;         // уменьшили долг
+    person.total_expenses += extra;
+
+    cout << person.name << " досрочно погасил(а) " << extra
+        << " руб. ипотеки, осталось " << person.mortgage.remaining << " руб." << endl;
+
+    if (person.mortgage.remaining < 0.01)
+    {
+        person.mortgage.remaining = 0;
+        cout << person.name << " полностью выплатил(а): " << person.mortgage.title << endl;
     }
 }
 
@@ -336,7 +417,86 @@ void pay_rent(Person& person, int month)
     pay_expense(person, person.rent, month);
 }
 
-// Чистая стоимость: все деньги + квартира - долг банку
+// Машина
+
+// Раз в год: новые машины дорожают, а своя - дешевеет (износ)
+void apply_car_price_changes(Car& car, int month)
+{
+    if (!is_new_year(month)) return;
+
+    if (car.is_owned)
+    {
+        car.value *= car.depreciation;
+    }
+    else
+    {
+        car.target_price *= car.price_growth;
+    }
+}
+
+// Покупка машины за свои деньги, когда накоплено не меньше порога
+void try_buy_car_with_savings(Person& person)
+{
+    Car& car = person.car;
+    if (car.is_owned || car.buys_on_credit) return;
+    if (car.target_price <= 0) return;
+    if (get_total_money(person) < car.buy_threshold) return;
+
+    person.money -= car.target_price;
+    person.total_expenses += car.target_price;
+    car.is_owned = true;
+    car.value = car.target_price;
+
+    cout << person.name << " купил(а) машину за " << car.target_price << " руб." << endl;
+}
+
+// Покупка машины в автокредит: нужен первый взнос и одобрение банка
+void try_buy_car_on_credit(Person& person)
+{
+    Car& car = person.car;
+    if (car.is_owned || !car.buys_on_credit) return;
+    if (car.target_price <= 0) return;
+
+    double down_payment = car.target_price * car.down_payment_percent / 100.0;
+    if (get_total_money(person) < down_payment + person.savings.card_reserve) return;
+
+    double loan_amount = car.target_price - down_payment;
+    int months = car.loan_years * 12;
+    double payment = calculate_annuity_payment(loan_amount, car.loan_rate, months);
+    if (!bank_approves(person, payment)) return;
+
+    person.money -= down_payment;
+    person.total_expenses += down_payment;
+    car.is_owned = true;
+    car.value = car.target_price;
+
+    person.car_loan.title = "автокредит";
+    person.car_loan.remaining = loan_amount;
+    person.car_loan.annual_rate = car.loan_rate;
+    person.car_loan.term_months = months;
+    person.car_loan.monthly_payment = payment;
+
+    cout << person.name << " купил(а) машину в кредит: цена " << car.target_price
+        << " руб., первый взнос " << down_payment
+        << " руб., платёж " << payment << " руб./мес." << endl;
+}
+
+// Расходы на машину - только если она есть; иначе - общественный транспорт
+void pay_transport(Person& person, int month)
+{
+    if (person.car.is_owned)
+    {
+        pay_expense(person, person.car.running, month);
+        pay_expense(person, person.car.insurance, month);
+        pay_expense(person, person.car.tax, month);
+    }
+    else
+    {
+        pay_expense(person, person.transport, month);
+    }
+}
+
+// Чистая стоимость: все деньги + квартира + машина - долги банку
 double get_net_worth(const Person& person)
 {
     double flat_value = 0;
@@ -344,7 +504,13 @@ double get_net_worth(const Person& person)
     {
         flat_value = person.flat.price;
     }
-    return get_total_money(person) + flat_value - person.mortgage.remaining;
+    double car_value = 0;
+    if (person.car.is_owned)
+    {
+        car_value = person.car.value;
+    }
+    return get_total_money(person) + flat_value + car_value
+        - person.mortgage.remaining - person.car_loan.remaining;
 }
 
 // События в одном месяце
@@ -364,6 +530,11 @@ void simulate_month(Person& person, int month)
     apply_inflation(person.internet, month);
     apply_inflation(person.rent, month);
     apply_flat_price_growth(person.flat, month);
+    apply_car_price_changes(person.car, month);
+    apply_inflation(person.car.running, month);
+    apply_inflation(person.car.insurance, month);
+    apply_inflation(person.car.tax, month);
+    apply_inflation(person.transport, month);
 
     receive_salary(person, person.main_job);
     receive_salary(person, person.second_job);
@@ -379,14 +550,19 @@ void simulate_month(Person& person, int month)
     pay_expense(person, person.internet, month);
     pay_rent(person, month);
     pay_loan(person, person.mortgage);
+    pay_transport(person, month);
+    pay_loan(person, person.car_loan);
 
     try_sports_bet(person, month);
 
     try_take_mortgage(person);
     try_buy_flat_with_savings(person);
+    try_buy_car_with_savings(person);
+    try_buy_car_on_credit(person);
 
     accrue_interest(person);
     balance_card_and_savings(person);
+    make_early_repayment(person, month);
 }
 
 // МОДЕЛИРОВАНИЕ
@@ -422,8 +598,26 @@ Person create_alice()
     alice.down_payment_percent = 20;
     alice.mortgage_rate = 18;
     alice.mortgage_years = 20;
+    alice.makes_early_repayment = true;
+    alice.early_repayment_threshold = 500000;
     alice.rent.cost = 35000;
     alice.rent.inflation = 1.07;
+
+    alice.transport.cost = 3000;
+    alice.transport.inflation = 1.06;
+
+    alice.car.buys_on_credit = false;
+    alice.car.target_price = 2100000;
+    alice.car.price_growth = 1.05;
+    alice.car.buy_threshold = 3000000;
+    alice.car.depreciation = 0.9;
+    alice.car.running.cost = 12000;
+    alice.car.running.inflation = 1.06;
+    alice.car.insurance.cost = 9000;
+    alice.car.insurance.pay_month = 3;
+    alice.car.insurance.inflation = 1.05;
+    alice.car.tax.cost = 5000;
+    alice.car.tax.pay_month = 12;
     return alice;
 }
 
@@ -463,6 +657,24 @@ Person create_bob()
     bob.wants_mortgage = false;
     bob.rent.cost = 35000;
     bob.rent.inflation = 1.07;
+
+    bob.transport.cost = 3000;
+    bob.transport.inflation = 1.06;
+
+    bob.car.buys_on_credit = true;
+    bob.car.target_price = random_range(1500000, 3000000);   // каждый запуск - своя машина
+    bob.car.price_growth = 1.05;
+    bob.car.down_payment_percent = 20;
+    bob.car.loan_rate = 23;
+    bob.car.loan_years = 5;
+    bob.car.depreciation = 0.9;
+    bob.car.running.cost = 12000;
+    bob.car.running.inflation = 1.06;
+    bob.car.insurance.cost = 9000;
+    bob.car.insurance.pay_month = 3;
+    bob.car.insurance.inflation = 1.05;
+    bob.car.tax.cost = 5000;
+    bob.car.tax.pay_month = 12;
     return bob;
 }
 
@@ -513,6 +725,10 @@ void print_final_comparison(const Person& alice, const Person& bob)
         << " руб. | " << bob.name << " " << bob.total_expenses << " руб." << endl;
     cout << "Из них на еду:    " << alice.name << " " << alice.food.total_spent
         << " руб. | " << bob.name << " " << bob.food.total_spent << " руб." << endl;
+    cout << "Переплата по ипотеке: " << alice.name << " " << alice.mortgage.total_interest_paid
+        << " руб. | " << bob.name << " " << bob.mortgage.total_interest_paid << " руб." << endl;
+    cout << "Переплата по автокредиту: " << alice.name << " " << alice.car_loan.total_interest_paid
+        << " руб. | " << bob.name << " " << bob.car_loan.total_interest_paid << " руб." << endl;
     cout << "Проценты по вкладу: " << alice.name << " " << alice.savings.total_interest
         << " руб. | " << bob.name << " " << bob.savings.total_interest << " руб." << endl;
 }
