@@ -95,6 +95,40 @@ struct Person {
     RUB total_cat_vet;
     RUB total_pet_nds;
 
+    // Аренда.
+    bool is_renting;
+    RUB rent;
+    RUB rent_debt;
+    RUB total_rent;
+    int months_rented;
+    int late_rent_months;
+
+    // Покупка квартиры.
+    RUB flat_price;
+    RUB purchase_price;
+    int purchase_month;
+    int purchase_year;
+    int deposit_percent;
+    RUB down_payment;
+
+    // Ипотека.
+    int mortgage_term;
+    int mortgage_rate;
+    int mortgage_months;
+    int payoff_month;
+    RUB original_loan;
+    RUB mortgage_debt;
+    RUB monthly_principal;
+    RUB total_principal;
+    RUB total_interest;
+
+    // Просрочки и годовые расходы.
+    RUB overdue_interest;
+    RUB overdue_principal;
+    int late_mortgage_months;
+    RUB housing_year;
+    RUB unpaid_at_start;
+
 };
 
 
@@ -119,12 +153,12 @@ void alice_init() {
     alice.food_expense = 15000;
     alice.utility_expense = 3900;
     alice.heating_expense = 1100;
-    alice.inflation = 0.06;
+    alice.inflation = 0.12;
 
     // Учебные ставки налогов в процентах.
     alice.ndfl = 13;
     alice.food_nds = 10;
-    alice.utility_nds = 20;
+    alice.utility_nds = 22;
 
     alice.income_year = 0;
     alice.expense_year = 0;
@@ -173,6 +207,36 @@ void alice_init() {
     alice.total_dog_vet = 0;
     alice.total_cat_vet = 0;
     alice.total_pet_nds = 0;
+
+    alice.is_renting = true;
+    alice.rent = 20000;
+    alice.rent_debt = 0;
+    alice.total_rent = 0;
+    alice.months_rented = 0;
+    alice.late_rent_months = 0;
+
+    alice.flat_price = 7500000;
+    alice.purchase_price = 0;
+    alice.purchase_month = 0;
+    alice.purchase_year = 0;
+    alice.deposit_percent = 20;
+    alice.down_payment = 0;
+
+    alice.mortgage_term = 180;
+    alice.mortgage_rate = 9;
+    alice.mortgage_months = 0;
+    alice.payoff_month = 0;
+    alice.original_loan = 0;
+    alice.mortgage_debt = 0;
+    alice.monthly_principal = 0;
+    alice.total_principal = 0;
+    alice.total_interest = 0;
+
+    alice.overdue_interest = 0;
+    alice.overdue_principal = 0;
+    alice.late_mortgage_months = 0;
+    alice.housing_year = 0;
+    alice.unpaid_at_start = 0;
 }
 
 
@@ -275,8 +339,189 @@ void alice_salary() {
 }
 
 
+// Проценты за один месяц начисляются только на остаток основного долга.
+// Например, при 9 процентах годовых с 100000 рублей получится 750 рублей.
+RUB mortgage_interest(RUB debt) {
+    return (debt * alice.mortgage_rate + 600) / 1200;
+}
+
+
+// Делим долг на равные части, округляя платёж вверх до рубля.
+RUB mortgage_part(RUB debt) {
+    return (debt + alice.mortgage_term - 1) / alice.mortgage_term;
+}
+
+
+RUB mortgage_principal_due() {
+    RUB due = alice.overdue_principal + alice.monthly_principal;
+
+    // Последний платёж может быть меньше обычного.
+    if (due > alice.mortgage_debt) {
+        due = alice.mortgage_debt;
+    }
+
+    return due;
+}
+
+
+RUB housing_bill() {
+    if (alice.is_renting) {
+        return alice.rent + alice.rent_debt;
+    }
+
+    if (alice.mortgage_debt == 0) {
+        return 0;
+    }
+
+    RUB interest = mortgage_interest(alice.mortgage_debt);
+    return mortgage_principal_due() + interest + alice.overdue_interest;
+}
+
+
+// Списываем только доступную сумму. Остаток счёта переносится на следующий месяц.
+RUB alice_pay_housing(RUB amount) {
+    RUB paid = amount;
+    if (paid > alice.cash) {
+        paid = alice.cash;
+    }
+
+    alice.cash -= paid;
+    alice.expense_year += paid;
+    alice.housing_year += paid;
+    return paid;
+}
+
+
+void alice_rent() {
+    ++alice.months_rented;
+
+    RUB bill = alice.rent + alice.rent_debt;
+    RUB paid = alice_pay_housing(bill);
+
+    alice.total_rent += paid;
+    alice.rent_debt = bill - paid;
+
+    if (alice.rent_debt > 0) {
+        ++alice.late_rent_months;
+    }
+}
+
+
+void alice_mortgage() {
+    if (alice.mortgage_debt == 0) {
+        return;
+    }
+
+    ++alice.mortgage_months;
+
+    // Сначала платим проценты, включая оставшиеся с прошлого месяца.
+    RUB interest = mortgage_interest(alice.mortgage_debt);
+    interest += alice.overdue_interest;
+
+    RUB paid_interest = alice_pay_housing(interest);
+    alice.total_interest += paid_interest;
+    alice.overdue_interest = interest - paid_interest;
+
+    // Затем погашаем основной долг.
+    RUB principal = mortgage_principal_due();
+    RUB paid_principal = alice_pay_housing(principal);
+
+    alice.total_principal += paid_principal;
+    alice.mortgage_debt -= paid_principal;
+
+    // Просроченная часть уже входит в остаток долга.
+    alice.overdue_principal = principal - paid_principal;
+
+    if (alice.overdue_principal > 0 or alice.overdue_interest > 0) {
+        ++alice.late_mortgage_months;
+    }
+
+    if (alice.mortgage_debt == 0) {
+        alice.payoff_month = alice.months_lived + 1;
+    }
+}
+
+
+void alice_housing() {
+    if (alice.is_renting) {
+        alice_rent();
+    }
+    else {
+        alice_mortgage();
+    }
+}
+
+
+RUB first_payment(RUB loan) {
+    return mortgage_part(loan) + mortgage_interest(loan);
+}
+
+
+// Берём расходы зимнего месяца, чтобы в запас входило отопление.
+RUB alice_required_reserve(RUB loan) {
+    RUB monthly = living_cost(1);
+    monthly += pet_monthly_cost(alice.has_dog, alice.has_cat);
+    monthly += first_payment(loan);
+
+    RUB reserve = monthly * 3;
+
+    // Добавляем осмотры, которые попадут в ближайшие три месяца.
+    int last_month = alice.months_lived + 1 + 3;
+    if (alice.has_dog and alice.dog_next_visit <= last_month) {
+        reserve += pet_price(alice.vet_price);
+    }
+    if (alice.has_cat and alice.cat_next_visit <= last_month) {
+        reserve += pet_price(alice.vet_price);
+    }
+
+    return reserve;
+}
+
+
+bool alice_can_buy_flat(RUB deposit, RUB loan) {
+    if (!alice.is_renting or !alice.has_job) {
+        return false;
+    }
+
+    if (alice.rent_debt > 0 or alice.unpaid_bills > alice.unpaid_at_start) {
+        return false;
+    }
+
+    RUB reserve = alice_required_reserve(loan);
+    return alice.cash >= deposit + reserve;
+}
+
+
+// Покупку оформляем в конце последнего оплаченного месяца аренды.
+// Первый платёж по ипотеке будет в следующем месяце.
+void alice_buy_flat(int year, int month) {
+    if (!alice.is_renting) {
+        return;
+    }
+
+    RUB deposit = (alice.flat_price * alice.deposit_percent + 50) / 100;
+    RUB loan = alice.flat_price - deposit;
+
+    if (!alice_can_buy_flat(deposit, loan)) {
+        return;
+    }
+
+    alice.down_payment = alice_pay_housing(deposit);
+    alice.is_renting = false;
+    alice.purchase_month = month;
+    alice.purchase_year = year;
+    alice.purchase_price = alice.flat_price;
+
+    // Банк переводит заём продавцу напрямую.
+    alice.original_loan = loan;
+    alice.mortgage_debt = loan;
+    alice.monthly_principal = mortgage_part(loan);
+}
+
+
 void alice_side_job(int month) {
     RUB bills = living_cost(month);
+    bills += housing_bill();
     bills += pet_monthly_cost(alice.has_dog, alice.has_cat);
 
     if (alice.has_dog and alice.months_lived + 1 >= alice.dog_next_visit) {
@@ -305,6 +550,10 @@ void alice_side_job(int month) {
 bool alice_can_adopt(bool dog, bool cat) {
     RUB monthly = pet_monthly_cost(dog, cat);
     RUB reserve = alice.food_expense + alice.utility_expense + alice.heating_expense;
+    if (alice.rent_debt > 0 or alice.overdue_principal > 0 or alice.overdue_interest > 0) {
+        return false;
+    }
+    reserve += housing_bill();
     reserve += monthly;
 
     if (dog) {
@@ -463,6 +712,11 @@ void alice_inflation() {
     alice.litter_price = round(alice.litter_price * price_growth);
     alice.vet_price = round(alice.vet_price * price_growth);
 
+    if (alice.is_renting) {
+        alice.rent = round(alice.rent * price_growth);
+        alice.flat_price = round(alice.flat_price * price_growth);
+    }
+
     alice.starting_salary = round(alice.starting_salary * salary_growth);
     alice.side_salary = round(alice.side_salary * salary_growth);
     alice.salary = round(alice.salary * salary_growth);
@@ -472,7 +726,7 @@ void alice_inflation() {
 void alice_table_header() {
     cout << "\nAlice's life simulation\n";
     cout << "Initial cash: " << alice.start_cash << " RUB\n\n";
-    cout << "Year\tEarned\tSpent\tCash\tNDFL\tVAT\tHealth\tAlive\n";
+    cout << "Year\tEarned\tSpent\tHousing\tCash\tNDFL\tVAT\tHealth\tAlive\n";
 }
 
 
@@ -497,12 +751,14 @@ void alice_year_results(const int year_number) {
     cout << year_number << "\t";
     cout << alice.income_year << "\t";
     cout << alice.expense_year << "\t";
+    cout << alice.housing_year << "\t";
     cout << alice.cash << "\t";
     cout << alice.ndfl_year << "\t";
     cout << alice.nds_year << "\t";
     alice_print_status();
 
     // Начинаем считать доходы и расходы следующего года.
+    alice.housing_year = 0;
     alice.income_year = 0;
     alice.expense_year = 0;
     alice.ndfl_year = 0;
@@ -527,13 +783,19 @@ void simulation() {
 
         alice_check_job();
         alice_salary();
+        alice.unpaid_at_start = alice.unpaid_bills;
         alice_side_job(month);
         alice_food();
         alice_utilities(month);
+        alice_housing();
         alice_adopt_pets();
         alice_feed_pets();
         alice_vet_visits();
         alice_disease();
+
+        if (alice.is_alive) {
+            alice_buy_flat(year, month);
+        }
 
         ++alice.months_lived;
 
@@ -599,10 +861,81 @@ void alice_print_pets() {
 }
 
 
+RUB total_housing_cost() {
+    RUB total = alice.total_rent + alice.down_payment;
+    total += alice.total_principal + alice.total_interest;
+    return total;
+}
+
+
+void alice_print_rent() {
+    cout << "\n--- Rent ---\n";
+    cout << "Months rented: " << alice.months_rented << "\n";
+    cout << "Rent paid: " << alice.total_rent << " RUB\n";
+    cout << "Months with rent arrears: " << alice.late_rent_months << "\n";
+    cout << "Rent still due: " << alice.rent_debt << " RUB\n";
+}
+
+
+void alice_print_flat() {
+    cout << "\n--- Flat ---\n";
+
+    if (alice.is_renting) {
+        cout << "Alice is renting a flat.\n";
+        return;
+    }
+
+    cout << "Purchase date (month/year): ";
+    cout << alice.purchase_month << "/" << alice.purchase_year << "\n";
+    cout << "Purchase price: " << alice.purchase_price << " RUB\n";
+    cout << "Down payment: " << alice.down_payment << " RUB\n";
+    cout << "Original loan: " << alice.original_loan << " RUB\n";
+}
+
+
+void alice_print_mortgage() {
+    if (alice.is_renting) {
+        return;
+    }
+
+    cout << "\n--- Mortgage ---\n";
+    cout << "Term in months: " << alice.mortgage_term << "\n";
+    cout << "Annual rate in percent: " << alice.mortgage_rate << "\n";
+    cout << "Months since purchase: " << alice.mortgage_months << "\n";
+    cout << "Principal paid: " << alice.total_principal << " RUB\n";
+    cout << "Interest paid: " << alice.total_interest << " RUB\n";
+    cout << "Months with overdue payments: " << alice.late_mortgage_months << "\n";
+
+    if (alice.mortgage_debt == 0) {
+        cout << "Mortgage paid off in simulation month " << alice.payoff_month << "\n";
+        return;
+    }
+
+    cout << "Remaining principal: " << alice.mortgage_debt << " RUB\n";
+    cout << "Overdue part of principal: " << alice.overdue_principal << " RUB\n";
+    cout << "Unpaid interest: " << alice.overdue_interest << " RUB\n";
+
+    RUB debt = alice.mortgage_debt + alice.overdue_interest;
+    cout << "Total mortgage debt: " << debt << " RUB\n";
+    cout << "Next payment including arrears: " << housing_bill() << " RUB\n";
+}
+
+
+void alice_print_housing() {
+    alice_print_rent();
+    alice_print_flat();
+    alice_print_mortgage();
+
+    cout << "\nHousing payments including rent: ";
+    cout << total_housing_cost() << " RUB\n";
+}
+
+
 void alice_print_results() {
     cout << "Total" << "\t";
     cout << alice.total_income << "\t";
     cout << alice.total_expense << "\t";
+    cout << total_housing_cost() << "\t";
     cout << alice.cash << "\t";
     cout << alice.total_ndfl << "\t";
     cout << alice.total_nds << "\t";
@@ -618,7 +951,7 @@ void alice_print_results() {
     cout << "Utilities: " << alice.total_utilities << " RUB\n";
     cout << "Income tax (NDFL): " << alice.total_ndfl << " RUB\n";
     cout << "VAT included in prices: " << alice.total_nds << " RUB\n";
-    cout << "Unpaid bills: " << alice.unpaid_bills << " RUB\n";
+    cout << "Unpaid bills excluding housing: " << alice.unpaid_bills << " RUB\n";
 
     cout << "\n--- Money ---\n";
     cout << "Total earned: " << alice.total_income << " RUB\n";
@@ -641,7 +974,5 @@ int main()
     alice_print_results();
     alice_print_work();
     alice_print_pets();
-}
-
-    alice_print_results();
+    alice_print_housing();
 }
