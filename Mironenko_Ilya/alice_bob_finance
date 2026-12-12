@@ -3,6 +3,7 @@
 #include <iomanip>
 #include <windows.h>
 #include <random>
+#include <cmath>
 using namespace std;
 
 // Шаблон статьи расходов
@@ -32,6 +33,24 @@ struct SavingsAccount
     double total_interest = 0;        // сколько всего получено процентов
 };
 
+// Кредит (ипотека, автокредит): аннуитет - платёж каждый месяц одинаковый
+struct Loan
+{
+    double remaining = 0;             // сколько ещё должен банку
+    double annual_rate = 0;           // ставка, % годовых
+    int term_months = 0;              // срок кредита в месяцах
+    double monthly_payment = 0;       // ежемесячный платёж
+    double total_interest_paid = 0;   // сколько всего переплачено процентами
+};
+
+// Квартира
+struct Flat
+{
+    double price = 0;                 // рыночная цена квартиры сейчас
+    double price_growth = 1.0;        // рост цены раз в год (1.06 = +6%)
+    bool is_owned = false;            // куплена ли квартира
+};
+
 // Человек
 struct Person
 {
@@ -42,6 +61,14 @@ struct Person
     Job second_job;                   // подработка
 
     SavingsAccount savings;           // накопления (для накопительного счёта)
+
+    Flat flat;                        // квартира, которую хочет купить / уже купил
+    Loan mortgage;                    // ипотека
+    bool wants_mortgage = false;      // true - берёт ипотеку, false - копит на квартиру
+    double down_payment_percent = 0;  // первый взнос по ипотеке, % от цены
+    double mortgage_rate = 0;         // ставка ипотеки, % годовых
+    int mortgage_years = 0;           // срок ипотеки в годах
+    Expense rent;                     // аренда, пока нет своей квартиры
 
     double income_this_year = 0;      // то что заработано с начала года
     double bet_chance = 0;            // шанс на то, что сделает ставочку
@@ -212,6 +239,114 @@ double get_total_money(const Person& person)
     return person.money + person.savings.balance;
 }
 
+// Жильё
+
+// Ежемесячный платёж по аннуитетной формуле:
+// P = S * r * (1 + r)^n / ((1 + r)^n - 1), где r - месячная ставка, n - число месяцев
+double calculate_annuity_payment(double amount, double annual_rate, int months)
+{
+    double r = annual_rate / 100.0 / 12.0;
+    double growth = pow(1.0 + r, months);
+    return amount * r * growth / (growth - 1.0);
+}
+
+// Цена квартиры растёт раз в год
+void apply_flat_price_growth(Flat& flat, int month)
+{
+    if (is_new_year(month))
+    {
+        flat.price *= flat.price_growth;
+    }
+}
+
+// Пытается взять ипотеку: нужен первый взнос (с запасом на резерв карты),
+// и банк одобрит, только если платёж не больше половины зарплаты
+void try_take_mortgage(Person& person)
+{
+    if (!person.wants_mortgage) return;
+    if (person.flat.is_owned) return;
+
+    double down_payment = person.flat.price * person.down_payment_percent / 100.0;
+    if (get_total_money(person) < down_payment + person.savings.card_reserve) return;
+
+    double loan_amount = person.flat.price - down_payment;
+    int months = person.mortgage_years * 12;
+    double payment = calculate_annuity_payment(loan_amount, person.mortgage_rate, months);
+
+    double monthly_income = person.main_job.salary + person.second_job.salary;
+    if (payment > monthly_income * 0.5) return;
+
+    person.money -= down_payment;
+    person.total_expenses += down_payment;
+    person.flat.is_owned = true;
+
+    person.mortgage.remaining = loan_amount;
+    person.mortgage.annual_rate = person.mortgage_rate;
+    person.mortgage.term_months = months;
+    person.mortgage.monthly_payment = payment;
+
+    cout << person.name << " взяла ипотеку: квартира " << person.flat.price
+        << " руб., первый взнос " << down_payment
+        << " руб., платёж " << payment << " руб./мес." << endl;
+}
+
+// Покупка квартиры целиком на накопленные деньги
+void try_buy_flat_with_savings(Person& person)
+{
+    if (person.wants_mortgage) return;
+    if (person.flat.is_owned) return;
+    if (get_total_money(person) < person.flat.price + person.savings.card_reserve) return;
+
+    person.money -= person.flat.price;
+    person.total_expenses += person.flat.price;
+    person.flat.is_owned = true;
+
+    cout << person.name << " купил квартиру без ипотеки за "
+        << person.flat.price << " руб." << endl;
+}
+
+// Платёж по кредиту: сначала гасятся проценты за месяц, остаток - основной долг
+void pay_loan(Person& person, Loan& loan)
+{
+    if (loan.remaining <= 0) return;
+
+    double interest = loan.remaining * loan.annual_rate / 100.0 / 12.0;
+    double payment = loan.monthly_payment;
+    if (payment > loan.remaining + interest)
+    {
+        payment = loan.remaining + interest;    // последний платёж меньше обычного
+    }
+
+    person.money -= payment;
+    person.total_expenses += payment;
+    loan.remaining -= payment - interest;
+    loan.total_interest_paid += interest;
+
+    if (loan.remaining < 0.01)
+    {
+        loan.remaining = 0;
+        cout << person.name << " полностью выплатил(а) кредит!" << endl;
+    }
+}
+
+// Аренда платится, только пока нет своей квартиры
+void pay_rent(Person& person, int month)
+{
+    if (person.flat.is_owned) return;
+    pay_expense(person, person.rent, month);
+}
+
+// Чистая стоимость: все деньги + квартира - долг банку
+double get_net_worth(const Person& person)
+{
+    double flat_value = 0;
+    if (person.flat.is_owned)
+    {
+        flat_value = person.flat.price;
+    }
+    return get_total_money(person) + flat_value - person.mortgage.remaining;
+}
+
 // События в одном месяце
 void simulate_month(Person& person, int month)
 {
@@ -227,6 +362,8 @@ void simulate_month(Person& person, int month)
     apply_inflation(person.dog, month);
     apply_inflation(person.cat, month);
     apply_inflation(person.internet, month);
+    apply_inflation(person.rent, month);
+    apply_flat_price_growth(person.flat, month);
 
     receive_salary(person, person.main_job);
     receive_salary(person, person.second_job);
@@ -240,8 +377,13 @@ void simulate_month(Person& person, int month)
     pay_expense(person, person.dog, month);
     pay_expense(person, person.cat, month);
     pay_expense(person, person.internet, month);
+    pay_rent(person, month);
+    pay_loan(person, person.mortgage);
 
     try_sports_bet(person, month);
+
+    try_take_mortgage(person);
+    try_buy_flat_with_savings(person);
 
     accrue_interest(person);
     balance_card_and_savings(person);
@@ -257,7 +399,7 @@ Person create_alice()
     alice.money = 100000;
 
     alice.main_job.title = "Основная работа";
-    alice.main_job.salary = 80000;
+    alice.main_job.salary = 150000;
     alice.main_job.indexation = 1.05;
     alice.main_job.bonus = 50000;
 
@@ -273,6 +415,15 @@ Person create_alice()
 
     alice.food.inflation = 1.08;
     alice.internet.inflation = 1.01;
+
+    alice.flat.price = 6000000;
+    alice.flat.price_growth = 1.06;
+    alice.wants_mortgage = true;
+    alice.down_payment_percent = 20;
+    alice.mortgage_rate = 18;
+    alice.mortgage_years = 20;
+    alice.rent.cost = 35000;
+    alice.rent.inflation = 1.07;
     return alice;
 }
 
@@ -306,6 +457,12 @@ Person create_bob()
 
     bob.bet_chance = 12;
     bob.bet_win_chance = 30;
+
+    bob.flat.price = 6000000;
+    bob.flat.price_growth = 1.06;
+    bob.wants_mortgage = false;
+    bob.rent.cost = 35000;
+    bob.rent.inflation = 1.07;
     return bob;
 }
 
@@ -320,16 +477,16 @@ void print_year_report(const Person& alice, const Person& bob, int month)
     }
 
     cout << "Год " << setw(2) << get_year(month) << ": "
-        << alice.name << " " << setw(12) << get_total_money(alice) << " руб. | "
-        << bob.name << " " << setw(12) << get_total_money(bob) << " руб." << endl;
+        << alice.name << " " << setw(12) << get_net_worth(alice) << " руб. | "
+        << bob.name << " " << setw(12) << get_net_worth(bob) << " руб." << endl;
 }
 
 // Итог
 void print_final_comparison(const Person& alice, const Person& bob)
 {
     cout << endl << "===== Итог симуляции =====" << endl;
-    double alice_total = get_total_money(alice);
-    double bob_total = get_total_money(bob);
+    double alice_total = get_net_worth(alice);
+    double bob_total = get_net_worth(bob);
 
     cout << alice.name << ": " << alice_total << " руб." << endl;
     cout << bob.name << ": " << bob_total << " руб." << endl;
@@ -360,6 +517,15 @@ void print_final_comparison(const Person& alice, const Person& bob)
         << " руб. | " << bob.name << " " << bob.savings.total_interest << " руб." << endl;
 }
 
+// Конец симуляции: Алиса выплатила ипотеку и прошло не меньше 10 лет.
+// Ограничение в 30 лет - на случай, если ипотеку так и не взяли
+bool is_simulation_over(const Person& alice, int month)
+{
+    if (month >= 30 * 12) return true;
+    if (month < 10 * 12) return false;
+    return alice.flat.is_owned && alice.mortgage.remaining <= 0;
+}
+
 // Главная функция
 
 int main()
@@ -371,15 +537,17 @@ int main()
     Person alice = create_alice();
     Person bob = create_bob();
 
-    int simulation_months = 240;    // 20 лет
-
-    for (int month = 1; month <= simulation_months; month++)
+    int month = 0;
+    while (!is_simulation_over(alice, month))
     {
+        month++;
         simulate_month(alice, month);
         simulate_month(bob, month);
 
         print_year_report(alice, bob, month);
     }
+
+    cout << endl << "Длительность симуляции, лет: " << month / 12 << endl;
 
     print_final_comparison(alice, bob);
 
