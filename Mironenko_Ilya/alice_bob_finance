@@ -23,6 +23,15 @@ struct Job
     double bonus = 0;                 // премия в декабре
 };
 
+// Накопительный счёт в Тбанке (наверное)
+struct SavingsAccount
+{
+    double balance = 0;               // сколько лежит на счёте
+    double annual_rate = 0;           // ставка, % годовых
+    double card_reserve = 0;          // сколько оставлять на карте, остальное - на счёт
+    double total_interest = 0;        // сколько всего получено процентов
+};
+
 // Человек
 struct Person
 {
@@ -31,6 +40,8 @@ struct Person
 
     Job main_job;                     // основная работа
     Job second_job;                   // подработка
+
+    SavingsAccount savings;           // накопления (для накопительного счёта)
 
     double income_this_year = 0;      // то что заработано с начала года
     double bet_chance = 0;            // шанс на то, что сделает ставочку
@@ -143,6 +154,15 @@ void pay_expense(Person& person, Expense& expense, int month)
     person.total_expenses += expense.cost;
 }
 
+// Начисляет проценты за месяц (капитализация: проценты остаются на счёте)
+void accrue_interest(Person& person)
+{
+    double interest = person.savings.balance * person.savings.annual_rate / 100.0 / 12.0;
+    person.savings.balance += interest;
+    person.savings.total_interest += interest;
+    person.total_income += interest;
+}
+
 // Ставки на спорт
 void try_sports_bet(Person& person, int month)
 {
@@ -161,6 +181,35 @@ void try_sports_bet(Person& person, int month)
         person.money -= stake;
         cout << person.name << " проиграл ставку: -" << stake << " руб." << endl;
     }
+}
+
+// Манипуляции с денюшками (долги и тп)
+// Если на карте меньше резерва - добирает со счёта, сколько есть
+void balance_card_and_savings(Person& person)
+{
+    double extra = person.money - person.savings.card_reserve;
+
+    if (extra > 0)
+    {
+        person.money -= extra;
+        person.savings.balance += extra;
+    }
+    else
+    {
+        double take = -extra;                      // сколько не хватает до резерва
+        if (take > person.savings.balance)
+        {
+            take = person.savings.balance;         // больше, чем есть на счёте, не снять
+        }
+        person.savings.balance -= take;
+        person.money += take;
+    }
+}
+
+// Все деньги человека: карта + накопительный счёт
+double get_total_money(const Person& person)
+{
+    return person.money + person.savings.balance;
 }
 
 // События в одном месяце
@@ -193,6 +242,9 @@ void simulate_month(Person& person, int month)
     pay_expense(person, person.internet, month);
 
     try_sports_bet(person, month);
+
+    accrue_interest(person);
+    balance_card_and_savings(person);
 }
 
 // МОДЕЛИРОВАНИЕ
@@ -208,6 +260,9 @@ Person create_alice()
     alice.main_job.salary = 80000;
     alice.main_job.indexation = 1.05;
     alice.main_job.bonus = 50000;
+
+    alice.savings.card_reserve = 50000;
+    alice.savings.annual_rate = 10;
 
     alice.food.cost = 20000;
     alice.utilities.cost = 6000;
@@ -230,9 +285,12 @@ Person create_bob()
     bob.money = 100000;
 
     bob.main_job.title = "Основная работа";
-    bob.main_job.salary = 95000;
+    bob.main_job.salary = 110000;
     bob.main_job.indexation = 1.04;
     bob.main_job.bonus = 0;
+
+    bob.savings.card_reserve = 100000;
+    bob.savings.annual_rate = 10;
 
     bob.food.cost = 24000;
     bob.utilities.cost = 6000;
@@ -262,26 +320,29 @@ void print_year_report(const Person& alice, const Person& bob, int month)
     }
 
     cout << "Год " << setw(2) << get_year(month) << ": "
-        << alice.name << " " << setw(12) << alice.money << " руб. | "
-        << bob.name << " " << setw(12) << bob.money << " руб." << endl;
+        << alice.name << " " << setw(12) << get_total_money(alice) << " руб. | "
+        << bob.name << " " << setw(12) << get_total_money(bob) << " руб." << endl;
 }
 
 // Итог
 void print_final_comparison(const Person& alice, const Person& bob)
 {
     cout << endl << "===== Итог симуляции =====" << endl;
-    cout << alice.name << ": " << alice.money << " руб." << endl;
-    cout << bob.name << ": " << bob.money << " руб." << endl;
+    double alice_total = get_total_money(alice);
+    double bob_total = get_total_money(bob);
 
-    if (alice.money > bob.money)
+    cout << alice.name << ": " << alice_total << " руб." << endl;
+    cout << bob.name << ": " << bob_total << " руб." << endl;
+
+    if (alice_total > bob_total)
     {
         cout << "Вывод: " << alice.name << " богаче на "
-            << alice.money - bob.money << " руб." << endl;
+            << alice_total - bob_total << " руб." << endl;
     }
-    else if (bob.money > alice.money)
+    else if (bob_total > alice_total)
     {
         cout << "Вывод: " << bob.name << " богаче на "
-            << bob.money - alice.money << " руб." << endl;
+            << bob_total - alice_total << " руб." << endl;
     }
     else
     {
@@ -295,6 +356,8 @@ void print_final_comparison(const Person& alice, const Person& bob)
         << " руб. | " << bob.name << " " << bob.total_expenses << " руб." << endl;
     cout << "Из них на еду:    " << alice.name << " " << alice.food.total_spent
         << " руб. | " << bob.name << " " << bob.food.total_spent << " руб." << endl;
+    cout << "Проценты по вкладу: " << alice.name << " " << alice.savings.total_interest
+        << " руб. | " << bob.name << " " << bob.savings.total_interest << " руб." << endl;
 }
 
 // Главная функция
