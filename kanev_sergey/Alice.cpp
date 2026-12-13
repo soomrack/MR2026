@@ -61,18 +61,28 @@ std::string get_tag_color(const std::string& tag) {
 }
 
 
+int numbers_of_simulations = 0;
+
+
 void choose_log_mod() {
 	int prom_log_mode;
 	std::cout << "Choose log mod:" << std::endl;
 	std::cout << "1 - Summary table only" << std::endl;
 	std::cout << "2 - Key milestones + table" << std::endl;
 	std::cout << "3 - Full chronicle + table" << std::endl;
+	std::cout << "4 - A/B test of n-years simulation + summary table" << std::endl;
 	std::cin >> prom_log_mode;
 	if (prom_log_mode == 1) {
 		log_mode = 1;
 	}
 	else if (prom_log_mode == 3) {
 		log_mode = 3;
+	}
+	else if (prom_log_mode == 4) {
+		log_mode = -1;
+		std::cout << "Numbers of simulations: ";
+		std::cin >> numbers_of_simulations;
+		std::cout << std::endl;
 	}
 	else {
 		log_mode = 2;
@@ -458,7 +468,7 @@ jobData create_manager() {
 	job.name = "Manager";
 	job.salary = rubles_to_kopecks(65000);
 	job.bonus_rate = 0.35;
-	job.salary_index = random_range(1.05, 1.08);
+	job.salary_index = random_range(1.12, 1.15);
 	return job;
 }
 
@@ -468,7 +478,7 @@ jobData create_reporter() {
 	job.name = "Reporter";
 	job.salary = rubles_to_kopecks(85000);
 	job.bonus_rate = 0.30;
-	job.salary_index = random_range(1.05, 1.08);
+	job.salary_index = random_range(1.12, 1.15);
 	return job;
 }
 
@@ -477,7 +487,7 @@ jobData create_tutor() {
 	jobData job;
 	job.name = "Tutor";
 	job.salary = rubles_to_kopecks(25000);
-	job.salary_index = random_range(1.04, 1.07);
+	job.salary_index = random_range(1.11, 1.14);
 	return job;
 }
 
@@ -486,7 +496,7 @@ jobData create_freelancer() {
 	jobData job;
 	job.name = "Freelancer";
 	job.salary = rubles_to_kopecks(15000);
-	job.salary_index = random_range(1.02, 1.05);
+	job.salary_index = random_range(1.11, 1.14);
 	return job;
 }
 
@@ -651,8 +661,8 @@ diseaseData create_cold() {
 
 diseaseData create_respiratory_tract_infection() {
 	diseaseData disease;
-	disease.fall_sick = 1.0;
-	disease.chance_to_death = random_range(0.0, 0.5);
+	disease.fall_sick = 0.1;
+	disease.chance_to_death = random_range(0.0, 0.05);
 	disease.chance_to_heal = random_range(75, 85);
 	disease.costs_to_heal_per_month = random_range(rubles_to_kopecks(3000), rubles_to_kopecks(8000));
 	disease.points_of_happiness = -15;
@@ -675,7 +685,7 @@ diseaseData create_headache() {
 
 diseaseData create_stroke() {
 	diseaseData disease;
-	disease.fall_sick = 0.2;
+	disease.fall_sick = 0.01;
 	disease.chance_to_death = random_range(20, 35);
 	disease.chance_to_heal = random_range(70, 85);
 	disease.costs_to_heal_per_month = random_range(rubles_to_kopecks(15000), rubles_to_kopecks(35000));
@@ -723,17 +733,18 @@ struct statsData {
 	RUB min_savings = 0;
 	bool has_been_in_debt = false;
 	RUB total_on_clothes = 0;
-	int cnt_raises = 0;
-	int cnt_decrease = 0;
+	double cnt_raises = 0;
+	double cnt_decrease = 0;
 	bool is_alive = true;
 	std::string status = "Alive";
 	int points_of_happiness = 0;
-	int cnt_disease = 0;
+	double cnt_disease = 0;
 	RUB total_taxes = 0;
 	RUB total_on_car = 0;
 	RUB total_on_pet = 0;
-	int cnt_of_losing_first_job = 0;
-	int cnt_of_losing_second_job = 0;
+	double cnt_of_losing_first_job = 0;
+	double cnt_of_losing_second_job = 0;
+	double month_in_debt = 0;
 };
 
 
@@ -743,7 +754,6 @@ struct personData {
 	RUB savings = 0;
 	RUB deposit = 0;
 	costsData costs;
-	int month_in_debt = 0;
 	jobData first_job;
 	jobData second_job;
 	RUB sum_salary_per_year = 0;
@@ -767,7 +777,22 @@ struct personData {
 	int now_pvz = 0;
 	std::vector <pvzData> pvz;
 	RUB all_income_data = 0;
+	int cnt_of_flats = 0;
 };
+
+
+personData create_average_vera() {
+	personData average_vera;
+	average_vera.name = "Vera";
+	return average_vera;
+}
+
+
+personData create_average_anton() {
+	personData average_anton;
+	average_anton.name = "Anton";
+	return average_anton;
+}
 
 
 void process_unexpected_costs(personData& person) {
@@ -1445,6 +1470,7 @@ void try_open_pvz(personData& person) {
 			pvz.fine = chosen_brand.fine;
 			person.pvz.push_back(pvz);
 			person.deposit -= chosen_brand.startup_cost;
+			person.stats.total_costs += chosen_brand.startup_cost;
 			person.stats.points_of_happiness += 10;
 			std::string text2 = person.name + " opened PVZ of " + pvz.brand_name + " in " + pvz.location_name;
 			log_event(2, "[PVZ]", text2);
@@ -1704,7 +1730,7 @@ personData create_anton() {
 	person.costs.clothes = rubles_to_kopecks(12000);
 	person.wants_mortage = false;
 	person.wants_to_buy_car = 40;
-	person.max_pvz_cnt = 100;
+	person.max_pvz_cnt = 5;
 	return person;
 }
 
@@ -1713,7 +1739,7 @@ void update_debt_status(personData& person) {
 	if (!person.stats.is_alive) return;
 	if (person.savings < 0) {
 		pay_costs(person, calc_percent(-person.savings, 20.0 / 12.0));
-		person.month_in_debt++;
+		person.stats.month_in_debt++;
 		person.stats.points_of_happiness -= 15;
 		person.stats.has_been_in_debt = true;
 	}
@@ -1862,11 +1888,14 @@ void end_of_the_year(personData& person) {
 
 
 void print_yearly_checkpoint(personData& person_1, personData& person_2) {
-	if (log_mode >= 2) {
-		std::cout << std::left << GRAY << std::setw(9) << "Year End" << RESET;
-		end_of_the_year(person_1);
-		std::cout << std::left << std::setw(9) << " ";
-		end_of_the_year(person_2);
+	if (date.month == 12) {
+		if (log_mode >= 2) {
+			std::cout << std::left << GRAY << std::setw(9) << "Year End" << RESET;
+			end_of_the_year(person_1);
+			std::cout << std::left << std::setw(9) << " ";
+			end_of_the_year(person_2);
+			std::cout << std::endl;
+		}
 	}
 }
 
@@ -1955,17 +1984,22 @@ std::string format_one_fraction_two(const personData& person, int v1, int v2) {
 
 void print_final_table(personData& person_1, personData& person_2) {
 	print_table_divider();
-	std::string status1 = GREEN;
-	std::string status2 = GREEN;
-	if (!person_1.stats.is_alive) {
-		status1 = RED;
+	if(log_mode == -1) {
+		std::cout << "|" << std::left << BOLD << CYAN << std::setw(24) << " METRIC" << RESET << "| " << std::setw(23) << person_1.name << "| " << std::setw(23) << person_2.name << "|" << BOLD << CYAN << std::setw(40) << " DIFFERENCE" << RESET << "|" << std::endl;
 	}
-	if (!person_2.stats.is_alive) {
-		status2 = RED;
+	else{
+		std::string status1 = GREEN;
+		std::string status2 = GREEN;
+		if (!person_1.stats.is_alive) {
+			status1 = RED;
+		}
+		if (!person_2.stats.is_alive) {
+			status2 = RED;
+		}
+		std::string str1 = " " + person_1.name + ": " + status1 + person_1.stats.status + RESET + ", age " + std::to_string(person_1.age);
+		std::string str2 = " " + person_2.name + ": " + status2 + person_2.stats.status + RESET + ", age " + std::to_string(person_2.age);
+		std::cout << "|" << std::left << BOLD << CYAN << std::setw(24) << " METRIC" << RESET << "|" << std::setw(33) << str1 << "|" << std::setw(33) << str2 << "|" << BOLD << CYAN << std::setw(40) << " DIFFERENCE" << RESET << "|" << std::endl;
 	}
-	std::string str1 = " " + person_1.name + ": " + status1 + person_1.stats.status + RESET + ", age " + std::to_string(person_1.age);
-	std::string str2 = " " + person_2.name + ": " + status2 + person_2.stats.status + RESET + ", age " + std::to_string(person_2.age);
-	std::cout << "|" << std::left << BOLD << CYAN << std::setw(24) << " METRIC" << RESET << "|" << std::setw(33) << str1 << "|" << std::setw(33) << str2 << "|" << BOLD << CYAN << std::setw(40) << " DIFFERENCE" << RESET << "|" << std::endl;
 	print_table_divider();
 	print_table_section("ASSETS");
 	print_table_row("Net Worth", format_money(person_1.net_worth), format_money(person_2.net_worth), format_money_diff(person_1, person_2, person_1.net_worth, person_2.net_worth));
@@ -1989,38 +2023,155 @@ void print_final_table(personData& person_1, personData& person_2) {
 	print_table_row("Happiness", std::to_string(person_1.stats.points_of_happiness), std::to_string(person_2.stats.points_of_happiness), format_int_diff(person_1, person_2, person_1.stats.points_of_happiness, person_2.stats.points_of_happiness));
 	print_table_row("Raises / Demotions", format_one_fraction_two(person_1, person_1.stats.cnt_raises, person_1.stats.cnt_decrease), format_one_fraction_two(person_2, person_2.stats.cnt_raises, person_2.stats.cnt_decrease), GRAY + "-" + RESET);
 	print_table_row("Job Losses (1st / 2nd)", format_one_fraction_two(person_1, person_1.stats.cnt_of_losing_first_job, person_1.stats.cnt_of_losing_second_job), format_one_fraction_two(person_2, person_2.stats.cnt_of_losing_first_job, person_2.stats.cnt_of_losing_second_job), GRAY + "-" + RESET);
-	print_table_row("Illnesses", std::to_string(person_1.stats.cnt_disease), std::to_string(person_2.stats.cnt_disease), format_int_diff(person_1, person_2, person_1.stats.cnt_disease, person_2.stats.cnt_disease));
-	print_table_row("Months in Debt", std::to_string(person_1.month_in_debt), std::to_string(person_2.month_in_debt), format_int_diff(person_1, person_2, person_1.month_in_debt, person_2.month_in_debt));
+	print_table_row("Illnesses", std::to_string(std::round(person_1.stats.cnt_disease)), std::to_string(std::round(person_2.stats.cnt_disease)), format_int_diff(person_1, person_2, person_1.stats.cnt_disease, person_2.stats.cnt_disease));
+	print_table_row("Months in Debt", std::to_string(person_1.stats.month_in_debt), std::to_string(person_2.stats.month_in_debt), format_int_diff(person_1, person_2, person_1.stats.month_in_debt, person_2.stats.month_in_debt));
 	print_table_divider();
+}
+
+
+void steal_data(personData& person, personData& average) {
+	average.net_worth += person.net_worth;
+	average.savings += person.savings;
+	average.deposit += person.deposit;
+	average.now_pvz += person.now_pvz;
+	average.car.cost += person.car.cost;
+	if (person.own_flat_value != 0) {
+		average.cnt_of_flats++;
+	}
+	if (average.cnt_of_flats != 0) {
+		average.own_flat_value += person.own_flat_value;
+	}
+	average.mortgage += person.mortgage;
+	average.stats.min_savings += person.stats.min_savings;
+	average.stats.total_income += person.stats.total_income;
+	average.stats.total_costs += person.stats.total_costs;
+	average.stats.total_taxes += person.stats.total_taxes;
+	average.stats.total_on_car += person.stats.total_on_car;
+	average.stats.total_on_clothes += person.stats.total_on_clothes;
+	average.stats.total_on_pet += person.stats.total_on_pet;
+	average.stats.points_of_happiness += person.stats.points_of_happiness;
+	average.stats.cnt_raises += person.stats.cnt_raises;
+	average.stats.cnt_decrease += person.stats.cnt_decrease;
+	average.stats.cnt_of_losing_first_job += person.stats.cnt_of_losing_first_job;
+	average.stats.cnt_of_losing_second_job += person.stats.cnt_of_losing_second_job;
+	average.stats.cnt_disease += person.stats.cnt_disease;
+	average.stats.month_in_debt += person.stats.month_in_debt;
+}
+
+
+void normalize(personData& average, int number) {
+	average.net_worth /= number;
+	average.savings /= number;
+	average.deposit /= number;
+	average.now_pvz /= number;
+	average.car.cost /= number;
+	if (average.cnt_of_flats != 0) {
+		average.own_flat_value /= average.cnt_of_flats;
+	}	
+	average.mortgage /= number;
+	average.stats.min_savings /= number;
+	average.stats.total_income /= number;
+	average.stats.total_costs /= number;
+	average.stats.total_taxes /= number;
+	average.stats.total_on_car /= number;
+	average.stats.total_on_clothes /= number;
+	average.stats.total_on_pet /= number;
+	average.stats.points_of_happiness /= number;
+	average.stats.cnt_raises /= number;
+	average.stats.cnt_decrease /= number;
+	average.stats.cnt_of_losing_first_job /= number;
+	average.stats.cnt_of_losing_second_job /= number;
+	average.stats.cnt_disease /= number;
+	average.stats.month_in_debt /= number;
+}
+
+
+void reset_globals() {
+	date = simDate{};
+	base_transport_cost = rubles_to_kopecks(3500);
+	pvz_brands = { create_ozon_brand(), create_wb_brand(), create_yandex_brand() };
+	pvz_locations = { create_sleeping_district(), create_high_traffic_street(), create_new_residential_complex() };
+	average_transaction_value = rubles_to_kopecks(1500);
+	price_of_own_flat = rubles_to_kopecks(5500000);
+	hatchback = create_hatchback();
+	crossover = create_crossover();
+	coupe = create_coupe();
+	sedan = create_sedan();
+	manager = create_manager();
+	reporter = create_reporter();
+	tutor = create_tutor();
+	freelancer = create_freelancer();
+	breaking = create_breaking();
+	punctured_tire = create_punctured_tire();
+	accident = create_accident();
+	broken_phone = create_broken_phone();
+	broken_household_appliances = create_broken_household_appliances();
+	friends_invited_to_event = create_friends_invited_to_event();
+	caries = create_caries();
+	cold = create_cold();
+	stroke = create_stroke();
+	respiratory_tract_infection = create_respiratory_tract_infection();
+	headache = create_headache();
+	part_of_percent = 4;
+}
+
+
+void A_B_test() {
+	personData average_vera = create_average_vera();
+	personData average_anton = create_average_anton();
+	for (int numbers = 0; numbers < numbers_of_simulations; numbers++) {
+		reset_globals();
+		personData vera = create_vera();
+		personData anton = create_anton();
+		int total_months = 25 * 12;
+		for (int step = 0; step < total_months; step++) {
+			simulate_month(vera);
+			simulate_month(anton);
+			apply_global_inflation();
+			index_salary(manager);
+			index_salary(reporter);
+			index_salary(tutor);
+			index_salary(freelancer);
+			next_month();
+		}
+		calc_net_worth(vera);
+		calc_net_worth(anton);
+		steal_data(vera, average_vera);
+		steal_data(anton, average_anton);
+	}
+	normalize(average_vera, numbers_of_simulations);
+	normalize(average_anton, numbers_of_simulations);
+	print_final_table(average_vera, average_anton);
 }
 
 
 int main()
 {
 	choose_log_mod();
-	personData vera = create_vera();
-	personData anton = create_anton();
+	if (log_mode == -1) {
+		A_B_test();
+	}
+	else{
+		personData vera = create_vera();
+		personData anton = create_anton();
+		int total_months = 25 * 12;
+		for (int step = 0; step < total_months; step++) {
+			print_year_header();
+			check_crisis();
+			simulate_month(vera);
+			simulate_month(anton);
+			apply_global_inflation();
 
-	int total_months = 25 * 12;
-	for (int step = 0; step < total_months; step++) {
-		print_year_header();
-		check_crisis();
-		simulate_month(vera);
-		simulate_month(anton);
-		apply_global_inflation();
-
-		if (date.month == 12) {
 			index_salary(manager);
 			index_salary(reporter);
 			index_salary(tutor);
 			index_salary(freelancer);
 			print_yearly_checkpoint(vera, anton);
-			std::cout << std::endl;
+			next_month();
 		}
-		next_month();
+		calc_net_worth(vera);
+		calc_net_worth(anton);
+		print_final_table(vera, anton);
 	}
-	calc_net_worth(vera);
-	calc_net_worth(anton);
-	print_final_table(vera, anton);
 	return 0;
 }
