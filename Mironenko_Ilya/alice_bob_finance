@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <random>
 #include <cmath>
+#include <vector>
 using namespace std;
 
 // Шаблон статьи расходов
@@ -70,6 +71,34 @@ struct Car
     Expense running;                  // бензин и обслуживание, каждый месяц
     Expense insurance;                // ОСАГО, раз в год
     Expense tax;                      // транспортный налог, раз в год
+
+    bool has_kasko = false;           // есть ли КАСКО (покрывает аварии своей машины)
+    double kasko_percent = 0;         // цена КАСКО в год, % от стоимости машины
+    Expense kasko;                    // КАСКО, раз в год (сумма пересчитывается от стоимости)
+
+    int age_months = 0;               // возраст своей машины
+    int keep_years = 0;               // через сколько лет продавать (0 - не продавать)
+    double breakdown_chance = 0;      // шанс поломки в месяц у новой машины, %
+    double accident_chance = 0;       // шанс аварии в месяц летом, %
+    double winter_risk = 1.0;         // во сколько раз зимой шансы выше
+
+    // Статистика по машине
+    int cars_bought = 0;              // сколько машин куплено
+    int breakdowns = 0;               // сколько было поломок
+    int accidents = 0;                // сколько было аварий
+    int total_losses = 0;             // сколько машин разбито полностью
+    double total_purchases = 0;       // полная цена всех купленных машин (и за свои, и в кредит)
+    double total_repairs = 0;         // потрачено на ремонт из своего кармана
+    double insurance_payouts = 0;     // сколько заплатила страховая
+};
+
+// Разовое событие в заданный месяц: кто-то дал денег (подарок, помощь родственников)
+struct MoneyGift
+{
+    string from;                      // от кого ("Мама")
+    int month = 0;                    // номер месяца симуляции, когда это случится
+    double amount = 0;                // сколько денег
+    bool for_mortgage = false;        // true - деньги сразу идут на погашение ипотеки
 };
 
 // Человек
@@ -92,6 +121,8 @@ struct Person
     Expense rent;                     // аренда, пока нет своей квартиры
     bool makes_early_repayment = false;   // гасит ли ипотеку досрочно
     double early_repayment_threshold = 0; // сколько оставлять на счёте, остальное - в погашение
+
+    vector<MoneyGift> gifts;          // разовые денежные события (подарки от родных)
 
     Car car;                          // машина
     Loan car_loan;                    // автокредит
@@ -146,10 +177,23 @@ int get_year(int month)
     return (month - 1) / 12 + 1;
 }
 
+// Номер месяца симуляции по году и месяцу: (год 5, март) -> 51
+int to_simulation_month(int year, int month_of_year)
+{
+    return (year - 1) * 12 + month_of_year;
+}
+
 // Месяц года: 1 - январь, ..., 12 - декабрь
 int get_month_of_year(int month)
 {
     return (month - 1) % 12 + 1;
+}
+
+// Зима: декабрь, январь, февраль
+bool is_winter(int month)
+{
+    int month_of_year = get_month_of_year(month);
+    return month_of_year == 12 || month_of_year <= 2;
 }
 
 // Ежегодные изменения цен и ставок
@@ -276,7 +320,7 @@ double get_total_money(const Person& person)
 // Жильё
 
 // Ежемесячный платёж по аннуитетной формуле:
-// P = S * r * (1 + r)^n / ((1 + r)^n - 1), где r - месячная ставка, n - число месяцев (формула банка)
+// P = S * r * (1 + r)^n / ((1 + r)^n - 1), где r - месячная ставка, n - число месяцев
 double calculate_annuity_payment(double amount, double annual_rate, int months)
 {
     double r = annual_rate / 100.0 / 12.0;
@@ -379,34 +423,62 @@ void pay_loan(Person& person, Loan& loan)
     }
 }
 
-// Досрочное погашение ипотеки раз в год (в декабре) с сокращением срока:
-// всё, что на счёте сверх порога, отдаётся банку. Платёж остаётся прежним,
-// поэтому долг заканчивается раньше, и pay_loan сам урежет последний платёж
-void make_early_repayment(Person& person, int month)
+// Досрочно гасит ипотеку на сумму не больше amount (и не больше остатка долга).
+// Возвращает, сколько реально ушло банку. Откуда взять деньги - решает вызывающая функция
+double repay_mortgage_early(Person& person, double amount)
 {
-    if (!is_december(month)) return;
-    if (!person.makes_early_repayment) return;      // для Боба, тк у него нет ипотеки
-    if (person.mortgage.remaining <= 0) return;     // проверка на долг
+    if (person.mortgage.remaining <= 0) return 0;
+    if (amount <= 0) return 0;
 
-    double extra = person.savings.balance - person.early_repayment_threshold;
-    if (extra <= 0) return;
-
-    if (extra > person.mortgage.remaining)
+    if (amount > person.mortgage.remaining)
     {
-        extra = person.mortgage.remaining;      // больше, чем должен, отдавать нельзя
+        amount = person.mortgage.remaining;     // больше, чем должен, отдавать нельзя
     }
 
-    person.savings.balance -= extra;            // переход денег со счёта
-    person.mortgage.remaining -= extra;         // уменьшили долг
-    person.total_expenses += extra;
+    person.mortgage.remaining -= amount;
+    person.total_expenses += amount;
 
-    cout << person.name << " досрочно погасил(а) " << extra
+    cout << person.name << " досрочно погасил(а) " << amount
         << " руб. ипотеки, осталось " << person.mortgage.remaining << " руб." << endl;
 
     if (person.mortgage.remaining < 0.01)
     {
         person.mortgage.remaining = 0;
         cout << person.name << " полностью выплатил(а): " << person.mortgage.title << endl;
+    }
+    return amount;
+}
+
+// Досрочное погашение ипотеки раз в год (в декабре) с сокращением срока:
+// всё, что на счёте сверх порога, отдаётся банку. Платёж остаётся прежним,
+// поэтому долг заканчивается раньше, и pay_loan сам урежет последний платёж
+void make_early_repayment(Person& person, int month)
+{
+    if (!is_december(month)) return;
+    if (!person.makes_early_repayment) return;
+
+    double extra = person.savings.balance - person.early_repayment_threshold;
+    double repaid = repay_mortgage_early(person, extra);
+    person.savings.balance -= repaid;
+}
+
+// Разовые подарки: в нужный месяц деньги приходят на карту.
+// Если подарок на ипотеку - сразу уходят банку; что не понадобилось, остаётся у человека
+void receive_gifts(Person& person, int month)
+{
+    for (const MoneyGift& gift : person.gifts)
+    {
+        if (gift.month != month) continue;
+
+        add_income(person, gift.amount);
+        cout << person.name << " получил(а) " << gift.amount
+            << " руб. (от кого: " << gift.from << ")" << endl;
+
+        if (gift.for_mortgage)
+        {
+            double repaid = repay_mortgage_early(person, gift.amount);
+            person.money -= repaid;
+        }
     }
 }
 
@@ -419,19 +491,30 @@ void pay_rent(Person& person, int month)
 
 // Машина
 
-// Раз в год: новые машины дорожают, а своя - дешевеет (износ)
+// Раз в год: новые машины дорожают, а своя - дешевеет (износ).
+// КАСКО считается от текущей стоимости своей машины, поэтому со временем дешевеет
 void apply_car_price_changes(Car& car, int month)
 {
     if (!is_new_year(month)) return;
 
+    car.target_price *= car.price_growth;
+
     if (car.is_owned)
     {
         car.value *= car.depreciation;
+        car.kasko.cost = car.value * car.kasko_percent / 100.0;
     }
-    else
-    {
-        car.target_price *= car.price_growth;
-    }
+}
+
+// Общие действия при покупке любой машины (за свои или в кредит)
+void register_car_purchase(Car& car)
+{
+    car.is_owned = true;
+    car.value = car.target_price;
+    car.age_months = 0;
+    car.kasko.cost = car.value * car.kasko_percent / 100.0;
+    car.cars_bought++;
+    car.total_purchases += car.target_price;
 }
 
 // Покупка машины за свои деньги, когда накоплено не меньше порога
@@ -444,8 +527,7 @@ void try_buy_car_with_savings(Person& person)
 
     person.money -= car.target_price;
     person.total_expenses += car.target_price;
-    car.is_owned = true;
-    car.value = car.target_price;
+    register_car_purchase(car);
 
     cout << person.name << " купил(а) машину за " << car.target_price << " руб." << endl;
 }
@@ -456,6 +538,7 @@ void try_buy_car_on_credit(Person& person)
     Car& car = person.car;
     if (car.is_owned || !car.buys_on_credit) return;
     if (car.target_price <= 0) return;
+    if (person.car_loan.remaining > 0) return;   // пока старый кредит не выплачен, новый не дадут
 
     double down_payment = car.target_price * car.down_payment_percent / 100.0;
     if (get_total_money(person) < down_payment + person.savings.card_reserve) return;
@@ -467,9 +550,7 @@ void try_buy_car_on_credit(Person& person)
 
     person.money -= down_payment;
     person.total_expenses += down_payment;
-    car.is_owned = true;
-    car.value = car.target_price;
-
+    register_car_purchase(car);
     person.car_loan.title = "автокредит";
     person.car_loan.remaining = loan_amount;
     person.car_loan.annual_rate = car.loan_rate;
@@ -489,11 +570,127 @@ void pay_transport(Person& person, int month)
         pay_expense(person, person.car.running, month);
         pay_expense(person, person.car.insurance, month);
         pay_expense(person, person.car.tax, month);
+        if (person.car.has_kasko)
+        {
+            pay_expense(person, person.car.kasko, month);
+        }
     }
     else
     {
         pay_expense(person, person.transport, month);
     }
+}
+
+// Ремонт за свой счёт
+void pay_car_repair(Person& person, double cost)
+{
+    person.money -= cost;
+    person.total_expenses += cost;
+    person.car.total_repairs += cost;
+}
+
+// Машина каждый месяц стареет; когда пора - продаётся по текущей стоимости.
+// Пока по ней не выплачен кредит, не продаём (иначе пришлось бы сначала гасить долг)
+void update_car_age(Person& person)
+{
+    Car& car = person.car;
+    if (!car.is_owned) return;
+
+    car.age_months++;
+
+    if (car.keep_years == 0) return;
+    if (car.age_months < car.keep_years * 12) return;
+    if (person.car_loan.remaining > 0) return;
+
+    person.money += car.value;
+    person.total_income += car.value;
+    car.is_owned = false;
+
+    cout << person.name << " продал(а) старую машину за " << car.value << " руб." << endl;
+}
+
+// Поломка: шанс растёт с возрастом (+50% за каждый год) и зимой.
+// Страховка поломки не покрывает - ремонт всегда за свой счёт
+void check_car_breakdown(Person& person, int month)
+{
+    Car& car = person.car;
+    if (!car.is_owned) return;
+
+    double age_years = car.age_months / 12.0;
+    double chance = car.breakdown_chance * (1.0 + 0.5 * age_years);
+    if (is_winter(month)) chance *= car.winter_risk;
+
+    if (!check_chance(chance)) return;
+
+    double repair_cost = car.target_price * random_range(1, 5) / 100.0;   // 1-5% цены новой машины
+    pay_car_repair(person, repair_cost);
+    car.breakdowns++;
+
+    cout << person.name << ": поломка машины, ремонт " << repair_cost << " руб." << endl;
+}
+
+// Авария: зимой чаще. Бывает лёгкая (70%), серьёзная (25%) и тотал (5%).
+// С КАСКО ремонт и тотал оплачивает страховая, без КАСКО - всё за свой счёт
+void check_car_accident(Person& person, int month)
+{
+    Car& car = person.car;
+    if (!car.is_owned) return;
+
+    double chance = car.accident_chance;
+    if (is_winter(month)) chance *= car.winter_risk;
+
+    if (!check_chance(chance)) return;
+
+    car.accidents++;
+    double roll = random_range(0, 100);
+
+    if (roll < 95)
+    {
+        string kind = "лёгкая";
+        double repair_cost = car.target_price * random_range(3, 10) / 100.0;
+        if (roll >= 70)
+        {
+            kind = "серьёзная";
+            repair_cost = car.target_price * random_range(15, 40) / 100.0;
+        }
+
+        if (car.has_kasko)
+        {
+            car.insurance_payouts += repair_cost;
+            cout << person.name << ": " << kind << " авария, ремонт " << repair_cost
+                << " руб. оплатило КАСКО" << endl;
+        }
+        else
+        {
+            pay_car_repair(person, repair_cost);
+            cout << person.name << ": " << kind << " авария, ремонт " << repair_cost
+                << " руб. за свой счёт" << endl;
+        }
+        return;
+    }
+
+    // Тотал: машины больше нет
+    car.total_losses++;
+    car.is_owned = false;
+
+    if (car.has_kasko)
+    {
+        person.money += car.value;
+        person.total_income += car.value;
+        car.insurance_payouts += car.value;
+        cout << person.name << ": машина разбита полностью, КАСКО выплатило "
+            << car.value << " руб." << endl;
+    }
+    else
+    {
+        cout << person.name << ": машина разбита полностью, без КАСКО ничего не возместят" << endl;
+    }
+
+    if (person.car_loan.remaining > 0)
+    {
+        cout << "   Долг по автокредиту остаётся: " << person.car_loan.remaining << " руб." << endl;
+    }
+    car.value = 0;
 }
 
 // Чистая стоимость: все деньги + квартира + машина - долги банку
@@ -540,6 +737,7 @@ void simulate_month(Person& person, int month)
     receive_salary(person, person.second_job);
     receive_bonus(person, person.main_job, month);
     receive_bonus(person, person.second_job, month);
+    receive_gifts(person, month);
 
     pay_expense(person, person.food, month);
     pay_expense(person, person.utilities, month);
@@ -552,6 +750,9 @@ void simulate_month(Person& person, int month)
     pay_loan(person, person.mortgage);
     pay_transport(person, month);
     pay_loan(person, person.car_loan);
+    check_car_breakdown(person, month);
+    check_car_accident(person, month);
+    update_car_age(person);
 
     try_sports_bet(person, month);
 
@@ -600,6 +801,14 @@ Person create_alice()
     alice.mortgage_years = 20;
     alice.makes_early_repayment = true;
     alice.early_repayment_threshold = 500000;
+
+    // Мама на 5-й год в марте даёт 1 млн на закрытие ипотеки
+    MoneyGift mom_gift;
+    mom_gift.from = "Мама";
+    mom_gift.month = to_simulation_month(5, 3);
+    mom_gift.amount = 1000000;
+    mom_gift.for_mortgage = true;
+    alice.gifts.push_back(mom_gift);
     alice.rent.cost = 35000;
     alice.rent.inflation = 1.07;
 
@@ -618,6 +827,14 @@ Person create_alice()
     alice.car.insurance.inflation = 1.05;
     alice.car.tax.cost = 5000;
     alice.car.tax.pay_month = 12;
+
+    alice.car.has_kasko = true;           // флаг КАСКО
+    alice.car.kasko_percent = 5;
+    alice.car.kasko.pay_month = 3;
+    alice.car.keep_years = 8;
+    alice.car.breakdown_chance = 1;
+    alice.car.accident_chance = 0.5;
+    alice.car.winter_risk = 2;
     return alice;
 }
 
@@ -675,6 +892,14 @@ Person create_bob()
     bob.car.insurance.inflation = 1.05;
     bob.car.tax.cost = 5000;
     bob.car.tax.pay_month = 12;
+
+    bob.car.has_kasko = false;            // флаг КАСКО
+    bob.car.kasko_percent = 5;
+    bob.car.kasko.pay_month = 3;
+    bob.car.keep_years = 8;
+    bob.car.breakdown_chance = 1;
+    bob.car.accident_chance = 0.5;
+    bob.car.winter_risk = 2;
     return bob;
 }
 
@@ -691,6 +916,50 @@ void print_year_report(const Person& alice, const Person& bob, int month)
     cout << "Год " << setw(2) << get_year(month) << ": "
         << alice.name << " " << setw(12) << get_net_worth(alice) << " руб. | "
         << bob.name << " " << setw(12) << get_net_worth(bob) << " руб." << endl;
+}
+
+// Одна строка сравнения: подпись, значение у Алисы, значение у Боба
+void print_compare_line(const string& label, double alice_value, double bob_value)
+{
+    cout << left << setw(32) << label << right
+        << setw(16) << alice_value << " | " << setw(16) << bob_value << endl;
+}
+
+// Отдельный раздел итогов про машину
+void print_car_summary(const Person& alice, const Person& bob)
+{
+    const Car& a = alice.car;
+    const Car& b = bob.car;
+
+    cout << endl << "===== Машина =====" << endl;
+    cout << left << setw(32) << " " << right
+        << setw(16) << alice.name << " | " << setw(16) << bob.name << endl;
+    cout << left << setw(32) << "КАСКО" << right
+        << setw(16) << (a.has_kasko ? "есть" : "нет") << " | "
+        << setw(16) << (b.has_kasko ? "есть" : "нет") << endl;
+
+    cout << setprecision(0);
+    print_compare_line("Куплено машин", a.cars_bought, b.cars_bought);
+    print_compare_line("Поломок", a.breakdowns, b.breakdowns);
+    print_compare_line("Аварий", a.accidents, b.accidents);
+    print_compare_line("Из них тотал", a.total_losses, b.total_losses);
+    cout << setprecision(2);
+
+    print_compare_line("Цена купленных машин, руб.", a.total_purchases, b.total_purchases);
+    print_compare_line("Бензин и обслуживание, руб.", a.running.total_spent, b.running.total_spent);
+    print_compare_line("ОСАГО, руб.", a.insurance.total_spent, b.insurance.total_spent);
+    print_compare_line("КАСКО, руб.", a.kasko.total_spent, b.kasko.total_spent);
+    print_compare_line("Транспортный налог, руб.", a.tax.total_spent, b.tax.total_spent);
+    print_compare_line("Ремонт за свой счёт, руб.", a.total_repairs, b.total_repairs);
+    print_compare_line("Переплата по автокредиту, руб.",
+        alice.car_loan.total_interest_paid, bob.car_loan.total_interest_paid);
+    print_compare_line("Выплаты страховой, руб.", a.insurance_payouts, b.insurance_payouts);
+
+    double alice_car_total = a.total_purchases + a.running.total_spent + a.insurance.total_spent
+        + a.kasko.total_spent + a.tax.total_spent + a.total_repairs + alice.car_loan.total_interest_paid;
+    double bob_car_total = b.total_purchases + b.running.total_spent + b.insurance.total_spent
+        + b.kasko.total_spent + b.tax.total_spent + b.total_repairs + bob.car_loan.total_interest_paid;
+    print_compare_line("ИТОГО машина обошлась, руб.", alice_car_total, bob_car_total);
 }
 
 // Итог
@@ -727,8 +996,6 @@ void print_final_comparison(const Person& alice, const Person& bob)
         << " руб. | " << bob.name << " " << bob.food.total_spent << " руб." << endl;
     cout << "Переплата по ипотеке: " << alice.name << " " << alice.mortgage.total_interest_paid
         << " руб. | " << bob.name << " " << bob.mortgage.total_interest_paid << " руб." << endl;
-    cout << "Переплата по автокредиту: " << alice.name << " " << alice.car_loan.total_interest_paid
-        << " руб. | " << bob.name << " " << bob.car_loan.total_interest_paid << " руб." << endl;
     cout << "Проценты по вкладу: " << alice.name << " " << alice.savings.total_interest
         << " руб. | " << bob.name << " " << bob.savings.total_interest << " руб." << endl;
 }
@@ -766,6 +1033,7 @@ int main()
     cout << endl << "Длительность симуляции, лет: " << month / 12 << endl;
 
     print_final_comparison(alice, bob);
+    print_car_summary(alice, bob);
 
     return 0;
 }
