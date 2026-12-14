@@ -14,6 +14,7 @@ struct Expense
     double inflation = 1.0;           // рост цены раз в год (1.08 = +8%)
     int pay_month = 0;                // 0 - платится каждый месяц, 1..12 - раз в год в этом месяце
     double total_spent = 0;           // сколько всего потрачено на эту статью
+    bool is_social_deductible = false;// входит ли в социальный вычет (спорт, лечение, обучение)
 };
 
 // Шаблон работы
@@ -92,6 +93,34 @@ struct Car
     double insurance_payouts = 0;     // сколько заплатила страховая
 };
 
+// Налоговый учёт человека.
+// "this_year" копится в течение года, в январе переезжает в "last_year",
+// а в мае по данным прошлого года подаётся декларация на вычеты
+struct TaxRecord
+{
+    double salary_this_year = 0;          // зарплата и премии за год (база НДФЛ)
+    double ndfl_this_year = 0;            // сколько НДФЛ удержал работодатель за год
+    double social_this_year = 0;          // расходы на спорт, лечение, обучение за год
+    double deposit_interest_this_year = 0;// проценты по вкладу за год
+
+    double salary_last_year = 0;          // то же самое за прошлый год - для декларации
+    double ndfl_last_year = 0;
+    double social_last_year = 0;
+
+    bool property_deduction_received = false; // вычет за покупку жилья даётся один раз в жизни
+    double property_left = 0;             // остаток вычета за покупку (до 2 млн)
+    double mortgage_interest_left = 0;    // накопленные проценты по ипотеке, ещё не заявленные
+    double mortgage_interest_limit = 0;   // сколько ещё процентов можно заявить (до 3 млн за жизнь)
+
+    double deposit_tax_due = 0;           // налог с процентов по вкладу к уплате в декабре
+
+    // Статистика
+    double total_ndfl = 0;                // всего НДФЛ с зарплаты
+    double total_deposit_tax = 0;         // всего налога с процентов по вкладу
+    double total_social_refund = 0;       // всего вернули за спорт и т.п.
+    double total_property_refund = 0;     // всего вернули за покупку жилья и проценты по ипотеке
+};
+
 // Разовое событие в заданный месяц: кто-то дал денег (подарок, помощь родственников)
 struct MoneyGift
 {
@@ -140,6 +169,8 @@ struct Person
     Expense cat;                      // на кота
     Expense internet;                 // интернетик за ГОД
 
+    TaxRecord taxes;                  // налоги и вычеты
+
     double total_income = 0;          // сколько всего заработано за симуляцию
     double total_expenses = 0;        // сколько всего потрачено за симуляцию
 };
@@ -161,6 +192,22 @@ double random_range(double min_value, double max_value)
     return distribution(random_generator);
 }
 
+// НАЛОГОВЫЕ ПРАВИЛА
+
+// Прогрессивная шкала НДФЛ: 13% до 2.4 млн в год, 15% - до 5 млн, 18% - до 20 млн,
+// 20% - до 50 млн, 22% - свыше. Каждая ставка применяется только к своей части дохода
+const int NDFL_STEPS = 5;
+const double NDFL_UPPER_LIMITS[NDFL_STEPS] = { 2400000, 5000000, 20000000, 50000000, 1e18 };
+const double NDFL_RATES[NDFL_STEPS] = { 13, 15, 18, 20, 22 };
+
+const double SOCIAL_DEDUCTION_LIMIT = 150000;          // соц. вычет: до 150 тыс. расходов в год
+const double PROPERTY_DEDUCTION_LIMIT = 2000000;       // вычет за покупку жилья: до 2 млн
+const double MORTGAGE_INTEREST_DEDUCTION_LIMIT = 3000000; // вычет за проценты по ипотеке: до 3 млн
+const double DEPOSIT_TAX_FREE_BASE = 1000000;          // не облагается: 1 млн x ключевая ставка
+const double KEY_RATE = 16;                            // максимальная ключевая ставка ЦБ за год, %
+const double DEPOSIT_TAX_RATE = 13;                    // налог с процентов сверх лимита, %
+const int DECLARATION_MONTH = 5;                       // в мае приходит возврат по декларации
+
 // КАЛЕНДАРЬ
 bool is_december(int month)
 {
@@ -177,7 +224,7 @@ int get_year(int month)
     return (month - 1) / 12 + 1;
 }
 
-// Номер месяца симуляции по году и месяцу: (год 5, март) -> 51
+// Номер месяца симуляции по году и месяцу:
 int to_simulation_month(int year, int month_of_year)
 {
     return (year - 1) * 12 + month_of_year;
@@ -214,6 +261,149 @@ void apply_salary_indexation(Job& job, int month)
     }
 }
 
+// Налоги
+
+// НДФЛ за год с дохода yearly_income по прогрессивной шкале
+double calculate_ndfl(double yearly_income)
+{
+    double tax = 0;
+    double lower_limit = 0;
+
+    for (int step = 0; step < NDFL_STEPS; step++)
+    {
+        if (yearly_income <= lower_limit) break;
+
+        double upper_limit = NDFL_UPPER_LIMITS[step];
+        double part = yearly_income;                 // часть дохода, попавшая в эту ступень
+        if (part > upper_limit) part = upper_limit;
+        part -= lower_limit;
+
+        tax += part * NDFL_RATES[step] / 100.0;
+        lower_limit = upper_limit;
+    }
+    return tax;
+}
+
+// Списывает налог: деньги + статистика
+void pay_tax(Person& person, double amount)
+{
+    person.money -= amount;
+    person.total_expenses += amount;
+}
+
+// Получает возврат налога: деньги + статистика
+void receive_tax_refund(Person& person, double amount)
+{
+    person.money += amount;
+    person.total_income += amount;
+}
+
+// Новый год: данные прошлого года откладываются для декларации,
+// считается налог с процентов по вкладу (платится в декабре)
+void close_tax_year(Person& person, int month)
+{
+    if (!is_new_year(month)) return;
+    TaxRecord& t = person.taxes;
+
+    t.salary_last_year = t.salary_this_year;
+    t.ndfl_last_year = t.ndfl_this_year;
+    t.social_last_year = t.social_this_year;
+
+    double tax_free = DEPOSIT_TAX_FREE_BASE * KEY_RATE / 100.0;
+    double taxable_interest = t.deposit_interest_this_year - tax_free;
+    if (taxable_interest > 0)
+    {
+        t.deposit_tax_due = taxable_interest * DEPOSIT_TAX_RATE / 100.0;
+    }
+
+    t.salary_this_year = 0;
+    t.ndfl_this_year = 0;
+    t.social_this_year = 0;
+    t.deposit_interest_this_year = 0;
+}
+
+// Налог с процентов по вкладу за прошлый год - платится в декабре
+void pay_deposit_tax(Person& person, int month)
+{
+    if (!is_december(month)) return;
+    if (person.taxes.deposit_tax_due <= 0) return;
+
+    double tax = person.taxes.deposit_tax_due;
+    pay_tax(person, tax);
+    person.taxes.total_deposit_tax += tax;
+    person.taxes.deposit_tax_due = 0;
+
+    cout << person.name << " заплатил(а) налог с процентов по вкладу: " << tax << " руб." << endl;
+}
+
+// При покупке жилья появляется право на вычет (один раз в жизни)
+void register_flat_purchase_for_tax(Person& person, double price)
+{
+    TaxRecord& t = person.taxes;
+    if (t.property_deduction_received) return;
+
+    t.property_deduction_received = true;
+    t.property_left = price;
+    if (t.property_left > PROPERTY_DEDUCTION_LIMIT) t.property_left = PROPERTY_DEDUCTION_LIMIT;
+    t.mortgage_interest_limit = MORTGAGE_INTEREST_DEDUCTION_LIMIT;
+}
+
+// Уплаченные проценты по ипотеке копятся для вычета (не больше 3 млн за жизнь)
+void register_mortgage_interest_for_tax(Person& person, double interest)
+{
+    TaxRecord& t = person.taxes;
+    if (interest > t.mortgage_interest_limit) interest = t.mortgage_interest_limit;
+
+    t.mortgage_interest_left += interest;
+    t.mortgage_interest_limit -= interest;
+}
+
+// Сколько из доступной суммы вычета можно использовать, если "места" в доходе осталось room
+double take_deduction(double& available, double& room)
+{
+    double used = available;
+    if (used > room) used = room;
+    available -= used;
+    room -= used;
+    return used;
+}
+
+// Декларация в мае: вычеты уменьшают налоговую базу прошлого года,
+// и разница в НДФЛ возвращается. Порядок: соц. вычет (не переносится на следующий год),
+// потом вычет за покупку жилья, потом за проценты по ипотеке (их остатки переносятся)
+void file_tax_declaration(Person& person, int month)
+{
+    if (get_month_of_year(month) != DECLARATION_MONTH) return;
+    if (month < 12) return;                          // в первый год декларировать нечего
+
+    TaxRecord& t = person.taxes;
+    if (t.salary_last_year <= 0) return;
+
+    double room = t.salary_last_year;                // вычет не может быть больше дохода
+
+    double social = t.social_last_year;
+    if (social > SOCIAL_DEDUCTION_LIMIT) social = SOCIAL_DEDUCTION_LIMIT;
+    double social_used = take_deduction(social, room);
+    double property_used = take_deduction(t.property_left, room);
+    double interest_used = take_deduction(t.mortgage_interest_left, room);
+
+    double total_used = social_used + property_used + interest_used;
+    if (total_used <= 0) return;
+
+    double refund = t.ndfl_last_year - calculate_ndfl(t.salary_last_year - total_used);
+    if (refund > t.ndfl_last_year) refund = t.ndfl_last_year;    // больше, чем заплатил, не вернут
+    if (refund <= 0) return;
+
+    receive_tax_refund(person, refund);
+
+    // делим возврат между видами вычетов пропорционально - для статистики
+    double social_share = refund * social_used / total_used;
+    t.total_social_refund += social_share;
+    t.total_property_refund += refund - social_share;
+
+    cout << person.name << " получил(а) налоговый вычет за прошлый год: " << refund << " руб." << endl;
+}
+
 // Доходы
 
 // Общий отсчёт для доходов
@@ -224,16 +414,33 @@ void add_income(Person& person, double amount)
     person.total_income += amount;
 }
 
+// Доход, с которого работодатель удерживает НДФЛ (зарплата, премия).
+// Налог за месяц = налог с дохода с начала года после выплаты - налог до неё.
+// Так при переходе через 2.4 млн ставка сама меняется с 13% на 15%
+void receive_taxable_income(Person& person, double gross)
+{
+    if (gross <= 0) return;
+    TaxRecord& t = person.taxes;
+
+    double tax = calculate_ndfl(t.salary_this_year + gross) - calculate_ndfl(t.salary_this_year);
+    t.salary_this_year += gross;
+    t.ndfl_this_year += tax;
+    t.total_ndfl += tax;
+
+    add_income(person, gross);
+    pay_tax(person, tax);
+}
+
 void receive_salary(Person& person, const Job& job)  // зпшка
 {
-    add_income(person, job.salary);
+    receive_taxable_income(person, job.salary);
 }
 
 void receive_bonus(Person& person, const Job& job, int month)   // премия в декабре
 {
     if (is_december(month))
     {
-        add_income(person, job.bonus);
+        receive_taxable_income(person, job.bonus);
     }
 }
 
@@ -257,6 +464,11 @@ void pay_expense(Person& person, Expense& expense, int month)
     person.money -= expense.cost;
     expense.total_spent += expense.cost;
     person.total_expenses += expense.cost;
+
+    if (expense.is_social_deductible)
+    {
+        person.taxes.social_this_year += expense.cost;
+    }
 }
 
 // Начисляет проценты за месяц (капитализация: проценты остаются на счёте)
@@ -266,6 +478,7 @@ void accrue_interest(Person& person)
     person.savings.balance += interest;
     person.savings.total_interest += interest;
     person.total_income += interest;
+    person.taxes.deposit_interest_this_year += interest;
 }
 
 // Ставки на спорт
@@ -372,6 +585,7 @@ void try_take_mortgage(Person& person)
     person.money -= down_payment;
     person.total_expenses += down_payment;
     person.flat.is_owned = true;
+    register_flat_purchase_for_tax(person, person.flat.price);
 
     person.mortgage.title = "ипотека";
     person.mortgage.remaining = loan_amount;
@@ -394,15 +608,17 @@ void try_buy_flat_with_savings(Person& person)
     person.money -= person.flat.price;
     person.total_expenses += person.flat.price;
     person.flat.is_owned = true;
+    register_flat_purchase_for_tax(person, person.flat.price);
 
     cout << person.name << " купил квартиру без ипотеки за "
         << person.flat.price << " руб." << endl;
 }
 
 // Платёж по кредиту: сначала гасятся проценты за месяц, остаток - основной долг
-void pay_loan(Person& person, Loan& loan)
+// Возвращает, сколько из платежа ушло на проценты (нужно для налогового вычета)
+double pay_loan(Person& person, Loan& loan)
 {
-    if (loan.remaining <= 0) return;
+    if (loan.remaining <= 0) return 0;
 
     double interest = loan.remaining * loan.annual_rate / 100.0 / 12.0;
     double payment = loan.monthly_payment;
@@ -421,6 +637,7 @@ void pay_loan(Person& person, Loan& loan)
         loan.remaining = 0;
         cout << person.name << " полностью выплатил(а): " << loan.title << endl;
     }
+    return interest;
 }
 
 // Досрочно гасит ипотеку на сумму не больше amount (и не больше остатка долга).
@@ -714,6 +931,7 @@ double get_net_worth(const Person& person)
 void simulate_month(Person& person, int month)
 {
     reset_year_income(person, month);
+    close_tax_year(person, month);
 
     apply_salary_indexation(person.main_job, month);
     apply_salary_indexation(person.second_job, month);
@@ -738,6 +956,7 @@ void simulate_month(Person& person, int month)
     receive_bonus(person, person.main_job, month);
     receive_bonus(person, person.second_job, month);
     receive_gifts(person, month);
+    file_tax_declaration(person, month);
 
     pay_expense(person, person.food, month);
     pay_expense(person, person.utilities, month);
@@ -747,7 +966,8 @@ void simulate_month(Person& person, int month)
     pay_expense(person, person.cat, month);
     pay_expense(person, person.internet, month);
     pay_rent(person, month);
-    pay_loan(person, person.mortgage);
+    double mortgage_interest = pay_loan(person, person.mortgage);
+    register_mortgage_interest_for_tax(person, mortgage_interest);
     pay_transport(person, month);
     pay_loan(person, person.car_loan);
     check_car_breakdown(person, month);
@@ -755,6 +975,7 @@ void simulate_month(Person& person, int month)
     update_car_age(person);
 
     try_sports_bet(person, month);
+    pay_deposit_tax(person, month);
 
     try_take_mortgage(person);
     try_buy_flat_with_savings(person);
@@ -787,6 +1008,7 @@ Person create_alice()
     alice.utilities.cost = 6000;
     alice.subscriptions.cost = 500;
     alice.gym.cost = 3000;
+    alice.gym.is_social_deductible = true;      // спортзал из перечня Минспорта - есть вычет
     alice.internet.cost = 5000;
     alice.internet.pay_month = 1;
 
@@ -847,7 +1069,7 @@ Person create_bob()
     bob.money = 100000;
 
     bob.main_job.title = "Основная работа";
-    bob.main_job.salary = 110000;
+    bob.main_job.salary = 154000;          // годовой доход как у Алисы (150 000 x 12 + премия)
     bob.main_job.indexation = 1.04;
     bob.main_job.bonus = 0;
 
@@ -962,6 +1184,28 @@ void print_car_summary(const Person& alice, const Person& bob)
     print_compare_line("ИТОГО машина обошлась, руб.", alice_car_total, bob_car_total);
 }
 
+// Отдельный раздел итогов про налоги
+void print_tax_summary(const Person& alice, const Person& bob)
+{
+    const TaxRecord& a = alice.taxes;
+    const TaxRecord& b = bob.taxes;
+
+    cout << endl << "===== Налоги =====" << endl;
+    cout << left << setw(32) << " " << right
+        << setw(16) << alice.name << " | " << setw(16) << bob.name << endl;
+    print_compare_line("НДФЛ с зарплаты, руб.", a.total_ndfl, b.total_ndfl);
+    print_compare_line("Налог с процентов по вкладу", a.total_deposit_tax, b.total_deposit_tax);
+    print_compare_line("Вычет за спорт, руб.", a.total_social_refund, b.total_social_refund);
+    print_compare_line("Вычет за жильё и ипотеку, руб.", a.total_property_refund, b.total_property_refund);
+    print_compare_line("Транспортный налог, руб.", alice.car.tax.total_spent, bob.car.tax.total_spent);
+
+    double alice_net = a.total_ndfl + a.total_deposit_tax + alice.car.tax.total_spent
+        - a.total_social_refund - a.total_property_refund;
+    double bob_net = b.total_ndfl + b.total_deposit_tax + bob.car.tax.total_spent
+        - b.total_social_refund - b.total_property_refund;
+    print_compare_line("ИТОГО налогов за вычетом возвратов", alice_net, bob_net);
+}
+
 // Итог
 void print_final_comparison(const Person& alice, const Person& bob)
 {
@@ -1034,6 +1278,7 @@ int main()
 
     print_final_comparison(alice, bob);
     print_car_summary(alice, bob);
+    print_tax_summary(alice, bob);
 
     return 0;
 }
