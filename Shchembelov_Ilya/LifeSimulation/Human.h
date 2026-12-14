@@ -2,9 +2,7 @@
 
 #include <string>                                                 // Library for working with text lines
 #include <iostream>                                               // Library for console input and output
-#include <cstdint>                                                // Library for fixed width integer types
-
-using RUB = std::int64_t;                                         // Type for money amounts in rubles
+#include "Money.h"                                                // Money type and financial calculations
 
 struct Human {                                                    // Creating struct for human state
   std::string name;                                               // Human name
