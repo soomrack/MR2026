@@ -1,18 +1,18 @@
 #include <iostream>                                               // Library for console input and output
-#include "Human.h"                                                // Class for human
+#include "Human.h"                                                // Struct and functions for human
 
 
 int main() {
-  Human alice("Alice");                                           //Creating human object Alice
+  Human alice;                                                    //Creating human object Alice
+  human_init(alice, "Alice");                                     //Initialization of human with starting values
 
-  const uint16_t SIMULATION_MONTHS = 120;                         // Duration of the simulation in months equals 10 years mortgage term
+  const int SIMULATION_MONTHS = 360;                              // Duration of the simulation in months equals 30 years
 
-  for (uint16_t month = 0; month < SIMULATION_MONTHS; month++) {
-    alice.live_month();                                           //Simulation of one month of life
+  for (int month = 0; month < SIMULATION_MONTHS; month++) {
+    human_live_month(alice);                                      //Simulation of one month of life
   }
 
-  std::cout << "Money after simulation: ";                        //Output of the simulation result
-  std::cout << alice.get_money() << std::endl;
+  human_print(alice);                                             //Output of the simulation result
 
   return 0;
 }
