@@ -180,7 +180,7 @@ void vikas_load(float& time) {
 
 void vika_orders_correction() {
 
-    for (int i = 0; i < vika_orders.size(); i++) {
+    for (int i = 0; i < vika_orders.size(); i++) { //idx писать индекс тип не инт
         int chance = correction_chance[vika_orders[i].art_type][vika_orders[i].art_size] + customer_correction_bonus[vika_orders[i].customer_type];
 
         if (vika_orders[i].corrections >= 2) continue;
@@ -745,3 +745,5 @@ void vika_markets (const int year, const int month) {
 	vika.market_active = false;
 	vika.Moskow = false;
 }
+
+
