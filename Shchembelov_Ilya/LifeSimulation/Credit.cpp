@@ -209,6 +209,10 @@ void credit_set_verbose(bool verbose) {
   credit_verbose = verbose;
 }
 
+bool credit_is_verbose() {
+  return credit_verbose;
+}
+
 double credit_consumer_rate(int score) {
   if (score >= 750) return 22.0;                                  // Excellent score gets the lowest rate
   if (score >= 650) return 26.0;
@@ -625,7 +629,7 @@ void credit_sell_apartment(Human& h, int year, int month) {
   h.mortgage_debt = 0;
   h.mortgage_payment = 0;
   h.mortgage_months_left = 0;
-  if (h.rent <= 0) h.rent = 20000;
+  if (h.rent <= 0) h.rent = RF_MIN_RENT;
 }
 
 
@@ -676,9 +680,9 @@ void credit_process_bankruptcy(Human& h, int year, int month) {
   h.credit_ban_months_left = BANKRUPTCY_CREDIT_BAN_MONTHS;
   h.credit_score = CREDIT_SCORE_MIN;
 
-  h.food = money_min(h.food, 15000);                              // Austerity mode after losing property and savings
-  h.utilities = money_min(h.utilities, 5000);
-  if (h.rent < 20000) h.rent = 20000;
+  h.food = money_min(h.food, RF_AUSTERITY_FOOD);                  // Austerity mode after losing property and savings
+  h.utilities = money_min(h.utilities, RF_AUSTERITY_UTILITIES);
+  h.rent = RF_MIN_RENT;                                           // Human moves to a modest rental after losing property
 
   credit_log(h, year, month, "банкротство завершено: долги списаны, мораторий на кредиты 60 месяцев");
 }

@@ -1,5 +1,8 @@
 #include "Human.h"                                                // Struct and functions for human
 #include "Credit.h"                                               // Credit scenarios: loans, mortgage, overdue, bankruptcy
+#include "Income.h"                                               // Sources of human income and work rating
+#include "Tax.h"                                                  // NDFL base rate for income estimation
+#include "Economy.h"                                              // RF 2026 inflation and social parameters
 
 #include <cstdio>                                                 // Library for formatted console output
 
@@ -24,14 +27,18 @@ RUB sum_slot_payments(const Human& h, Bank* bank, const int* accs) {
   return sum;
 }
 
-// Basic monthly needs paid from cash
+// Basic monthly needs paid from cash with individual category inflation
 
 void pay_basic_needs(Human& h) {
   const RUB needs = h.food + h.utilities + h.rent;
-  if (needs <= 0) return;
+  if (needs > 0) {
+    h.cash -= needs;
+    h.total_expense += needs;
+  }
 
-  h.cash -= needs;
-  h.total_expense += needs;
+  if (h.food > 0) h.food = money_inflate(h.food, h.infl_food, 1);
+  if (h.utilities > 0) h.utilities = money_inflate(h.utilities, h.infl_utilities, 1);
+  if (h.rent > 0) h.rent = money_inflate(h.rent, h.infl_rent, 1);
 }
 
 } // namespace
@@ -46,11 +53,17 @@ void human_init(Human& h, const std::string& name, Bank& bank) {
 
   h.cash = 200000;
   h.salary = 100000;
-  h.salary2 = 0;
+  h.salary_indexation = DEFAULT_SALARY_INDEXATION;
+  h.side_job_income = DEFAULT_SIDE_JOB_INCOME;
+  h.work_rating = WORK_RATING_START;
+  h.work_experience_months = 24;
 
   h.food = 25000;
   h.utilities = 8000;
   h.rent = 0;
+  h.infl_food = INFL_FOOD_YEAR;
+  h.infl_utilities = INFL_UTILITIES_YEAR;
+  h.infl_rent = INFL_RENT_YEAR;
 
   h.credit_score = 700;
   h.happiness = 80;
@@ -68,9 +81,9 @@ void human_attach_mfo(Human& h, Bank& mfo) {
 
 
 // Monthly life cycle scenario:
-// salary -> basic needs -> mortgage -> consumer/MFO payments
-// -> court bankruptcy or deficit borrowing -> collection
-// -> refinancing -> early repayment -> moving surplus to deposit
+// deposit interest stats -> work income -> basic needs with inflation -> mortgage
+// -> loan payments -> tax refund -> side job -> bankruptcy or deficit borrowing
+// -> collection -> refinancing -> early repayment -> work events -> cashback -> deposit
 
 void human_live_month(Human& h, int year, int month) {
   if (!h.alive) return;
@@ -78,18 +91,16 @@ void human_live_month(Human& h, int year, int month) {
   h.current_year = year;
   h.current_month = month;
 
-  RUB income = human_total_income(h);
-  if (h.bankruptcy_in_progress) {                                 // Court seizes half of income during bankruptcy procedure
-    income = money_round(static_cast<double>(income) * (1.0 - BANKRUPTCY_WAGE_GARNISHMENT));
-  }
-  h.cash += income;
-  h.total_income += income;
-
+  income_track_deposit_interest(h);
+  income_apply_salary(h);
   pay_basic_needs(h);
 
   credit_pay_mortgage(h);
   credit_pay_loans(h);
   credit_tick_timers(h);
+  income_apply_tax_refund(h, year, month);
+
+  income_update_side_job(h);
   credit_process_bankruptcy(h, year, month);
 
   if (h.cash < 0 && !h.bankruptcy_in_progress) {
@@ -99,6 +110,13 @@ void human_live_month(Human& h, int year, int month) {
   credit_process_collection(h, year, month);
   credit_try_refinance(h, year, month);
   credit_try_early_repay(h);
+
+  income_try_promotion(h, year, month);
+  income_try_bonus(h, year, month);
+  income_try_dismissal(h, year, month);
+  income_try_new_job(h, year, month);
+
+  income_apply_cashback(h);
 
   if (h.cash > CASH_KEEP && h.overdue_months == 0 && !h.bankruptcy_in_progress) {
     human_move_to_deposit(h, h.cash - CASH_KEEP);
@@ -140,7 +158,14 @@ void human_change_happiness(Human& h, int delta) {
 // Financial queries
 
 RUB human_total_income(const Human& h) {
-  return h.salary + h.salary2;
+  if (!h.alive || h.unemployed_months > 0 || h.sick_months > 0) return 0;
+
+  RUB gross = h.salary;                                           // Contractual salary is never cut due to depression
+  if (h.has_second_job) gross += h.salary2;
+  if (h.has_side_job) gross += h.side_job_income;
+
+  const RUB ndfl = money_round(static_cast<double>(gross) * NDFL_RATE_1);
+  return gross - ndfl;
 }
 
 RUB human_total_loan_debt(const Human& h) {
@@ -183,8 +208,12 @@ void human_print(const Human& h) {
   std::printf("\n=== %s ===\n", h.name.c_str());
   std::printf("Наличные:               %12s руб\n", money_format(h.cash).c_str());
   std::printf("Вклад:                  %12s руб\n", money_format(deposit).c_str());
-  std::printf("Зарплата (осн + доп):   %12s руб\n", money_format(human_total_income(h)).c_str());
-  std::printf("Обычные траты в месяц:  %12s руб\n", money_format(human_monthly_expenses(h)).c_str());
+  std::printf("Доход в месяц (на руки):%12s руб\n", money_format(human_total_income(h)).c_str());
+  std::printf("Рейтинг на работе:      %12d / 100 (стаж %d мес, увольнений: %d)\n",
+              h.work_rating, h.work_experience_months, h.jobs_lost);
+  std::printf("Траты в месяц:          %12s руб (инфляция еда %.1f%%, ЖКХ %.1f%%, аренда %.1f%%)\n",
+              money_format(human_monthly_expenses(h)).c_str(),
+              h.infl_food, h.infl_utilities, h.infl_rent);
   std::printf("Кредитный рейтинг:      %12d\n", h.credit_score);
   std::printf("Долг по кредитам/МФО:   %12s руб (кредитов: %d, микрозаймов: %d)\n",
               money_format(human_total_loan_debt(h)).c_str(),
@@ -206,7 +235,15 @@ void human_print(const Human& h) {
   } else if (h.credit_ban_months_left > 0) {
     std::printf(" (мораторий на кредиты: %d мес)", h.credit_ban_months_left);
   }
-  std::printf("\nСчастье: %d, всего доходов: %s, всего расходов: %s\n",
+
+  std::printf("\n--- Доходы за всё время ---\n");
+  std::printf("Зарплата и подработки:  %12s руб\n", money_format(h.total_salary_income).c_str());
+  std::printf("Премии (после НДФЛ):    %12s руб\n", money_format(h.total_bonus_income).c_str());
+  std::printf("Проценты по вкладам:    %12s руб\n", money_format(h.total_deposit_interest).c_str());
+  std::printf("Налоговые вычеты:       %12s руб\n", money_format(h.total_tax_refund).c_str());
+  std::printf("Пособия/кэшбэк/прочее:  %12s руб\n", money_format(h.total_other_income).c_str());
+  std::printf("Уплачено НДФЛ:          %12s руб\n", money_format(h.ndfl_paid_total).c_str());
+  std::printf("Счастье: %d, всего доходов: %s, всего расходов: %s\n",
               h.happiness,
               money_format(h.total_income).c_str(),
               money_format(h.total_expense).c_str());

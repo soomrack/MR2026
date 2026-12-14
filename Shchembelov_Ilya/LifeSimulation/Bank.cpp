@@ -66,6 +66,7 @@ void accrue_deposit(Account& a, Bank& b, double r_month) {
   if (interest <= 0) return;
 
   a.balance += interest;
+  a.accrued_this_month = interest;
   b.total_interest_paid += interest;
 }
 

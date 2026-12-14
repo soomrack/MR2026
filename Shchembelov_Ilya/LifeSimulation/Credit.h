@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Human.h"                                                // Struct and functions for human
+#include "Economy.h"                                              // RF 2026 social and austerity parameters
 
 constexpr int CREDIT_SCORE_MIN = 300;                             // Lower bound of credit score
 constexpr int CREDIT_SCORE_MAX = 850;                             // Upper bound of credit score
@@ -33,6 +34,7 @@ constexpr int BANKRUPTCY_CREDIT_BAN_MONTHS = 60;                  // Months of c
 constexpr double BANKRUPTCY_WAGE_GARNISHMENT = 0.50;              // Share of income withheld during bankruptcy
 
 void credit_set_verbose(bool verbose);                            // Function enables or disables credit event logging
+bool credit_is_verbose();                                         // Function returns whether event logging is enabled
 double credit_consumer_rate(int score);                           // Function returns annual consumer loan rate by credit score
 RUB credit_consumer_limit(int score);                             // Function returns maximum consumer loan limit by credit score
 void credit_change_score(Human& h, int delta);                    // Function changes credit score clamped into 300..850
