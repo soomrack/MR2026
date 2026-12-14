@@ -23,6 +23,7 @@ struct Account {                                                  // Creating st
   RUB monthly_payment = 0;                                        // Attribute for fixed annuity payment on Loan
   int term_months_left = 0;                                       // Attribute for remaining loan term in months
   double rate_year = 0.0;                                         // Attribute for annual interest rate in percent
+  RUB accrued_this_month = 0;                                     // Attribute for loan interest accrued in current month
   bool active = true;                                             // Attribute for account being open
   int opened_year = 0;                                            // Attribute for year of account opening
   int opened_month = 0;                                           // Attribute for month of account opening
@@ -47,6 +48,7 @@ bool bank_deposit(Bank& b, int acc, RUB amount);                  // Function to
 bool bank_withdraw(Bank& b, int acc, RUB amount);                 // Function to take money from account or borrow within credit limit
 bool bank_transfer(Bank& b, int from, int to, RUB amount);        // Function to transfer money between two accounts
 void bank_close_account(Bank& b, int acc);                        // Function to close account and zero all its fields
+bool bank_add_penalty(Bank& b, int acc, RUB amount);              // Function to capitalize penalty into loan debt within MFO cap
 void bank_accrue_monthly(Bank& b);                                // Function to accrue monthly interest on all active deposits and loans
 RUB bank_balance(const Bank& b, int acc);                         // Function returns account balance or zero for invalid index
 RUB bank_debt(const Bank& b, int acc);                            // Function returns current loan debt or zero for other accounts

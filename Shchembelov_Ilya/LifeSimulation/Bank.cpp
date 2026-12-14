@@ -88,6 +88,7 @@ void accrue_loan(Account& a, Bank& b, double r_month) {
   }
 
   a.balance += interest;
+  a.accrued_this_month = interest;
   b.total_interest_earned += interest;
 
   if (a.term_months_left > 0) {
@@ -213,12 +214,35 @@ void bank_close_account(Bank& b, int acc) {
   #endif
 }
 
+// Penalty capitalization:
+// missed payment fine increases loan debt
+// MFO debt still cannot grow above principal * MFO_CAP_FACTOR
+
+bool bank_add_penalty(Bank& b, int acc, RUB amount) {
+  Account* a = bank_get(b, acc);
+  if (a == nullptr || !a->active || a->kind != AccountKind::Loan) return false;
+  if (amount <= 0) return false;
+
+  RUB penalty = amount;
+  if (b.is_mfo && a->principal > 0) {
+    const RUB cap = money_round(static_cast<double>(a->principal) * MFO_CAP_FACTOR);
+    const RUB headroom = cap - a->balance;
+    if (headroom <= 0) return false;
+    penalty = money_min(penalty, headroom);
+  }
+
+  a->balance += penalty;
+  b.total_interest_earned += penalty;
+  return true;
+}
+
 // Monthly accrual runs before clients make their monthly loan payments
 
 void bank_accrue_monthly(Bank& b) {
   const int total = static_cast<int>(b.accounts.size());
   for (int i = 0; i < total; ++i) {
     Account& a = b.accounts[static_cast<size_t>(i)];
+    a.accrued_this_month = 0;
     if (!a.active || a.balance == 0) continue;
 
     const double r_month = money_monthly_rate(a.rate_year);
