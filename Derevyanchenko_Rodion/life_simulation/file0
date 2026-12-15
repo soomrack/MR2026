@@ -3,11 +3,53 @@
 #include <random>
 #include <string>
 #include <cmath>
+#include <cstdarg>
 
 // !! Пользовательские типы для удобства и читаемости кода
 using RUB = unsigned long long int;   // деньги в рублях
 using Points = unsigned char;         // очки здоровья/счастья и т.д., 0..100
 using Percent = double;               // проценты, 0..100
+
+
+// !! Константы
+
+// Когда симулируем
+const int START_YEAR  = 2026;
+const int START_MONTH = 9;
+const int END_YEAR    = 2050;
+
+// Налоговые вычеты - лимит суммы, из которой делается вычет
+const RUB MEDICAL_DEDUCTION_LIMIT  = 150'000;     // лечение, возвращаем ежегодно
+const RUB PURCHASE_DEDUCTION_LIMIT = 2'000'000;   // покупка жилья, один раз в жизни
+const RUB INTEREST_DEDUCTION_LIMIT = 3'000'000;   // проценты по ипотеке, один раз в жизни
+const int REFUND_MONTH             = 4;           // апрель
+
+// Налоги (правила 2026-2027 годов; пороги в модели не индексируются)
+const RUB NDFL_BASE_PERCENT        = 13;           // первая ступень НДФЛ, %
+const RUB DEPOSIT_TAX_FREE         = 160'000;      // проценты по вкладам без налога, в год
+const int BANK_TAX_START_YEAR      = 2027;         // с этого года банки сами удерживают налог
+const int TAX_PAY_MONTH            = 11;           // уведомление ФНС нужно оплатить до 1 декабря
+const Percent PROPERTY_TAX         = 0.1;          // налог на квартиру, % от стоимости
+const int FLAT_AREA                = 40;           // площадь квартиры, м2
+const int PROPERTY_FREE_AREA       = 20;           // столько м2 налогом не облагается
+const RUB TRANSPORT_TAX_PER_HP     = 25;           // руб. за лошадиную силу (зависит от региона)
+const Percent IP_EXTRA_PERCENT     = 1.0;          // взносы ИП с выручки свыше порога, %
+const RUB IP_EXTRA_FREE_MONTH      = 25'000;       // порог 300 000 в год, в пересчёте на месяц
+
+// Здоровье и счастье
+const int SICKNESS_LEVEL    = 40;
+const int DEPRESSION_LEVEL  = 30;
+const int QUIT_JOB_LEVEL    = 35;   
+const int VACATION_MONTH    = 7;    // июлб
+
+// ПВЗ
+const RUB BUSINESS_OPEN_CASH    = 5'000'000;   // сколько наличных нужно, чтобы решиться
+const int BUSINESS_RAMP_MONTHS  = 9;           // столько месяцев пункт набирает клиентов
+const int BUSINESS_LOSS_LIMIT   = 6;           // убыточных месяцев подряд до закрытия
+const Percent BUSINESS_TAX      = 6.0;         // УСН "доходы", % от выручки
+
+// Сколько раз прогонять каждый сценарий
+const int RUNS = 500;
 
 
 // !! Структуры
@@ -24,6 +66,7 @@ struct Bank {
     Percent interest_rate;      // процентная ставка по вкладу, % годовых
     std::string name;           // "vtb", "sber" и т.п.
     const RUB InsuranseLimit = 1'400'000;
+    RUB year_interest;          // проценты этого банка с начала года
 };
 
 // Налоговая служба - доходы расходы прочее
@@ -44,9 +87,37 @@ struct TaxService {
     RUB transport_spent;
     RUB gasoline_spent;
     RUB repair_spent;
+    // ипотека
+    RUB mortgage_spent;             // все платежи по ипотеке
+    RUB mortgage_interest_spent;    // из них проценты банку
+    // налоговые вычеты
+    RUB year_salary;                // зарплата за текущий календарный год
+    RUB year_medical;               // лечение за текущий год
+    RUB year_interest;              // проценты по ипотеке за текущий год
+    RUB last_year_salary;           // то же за прошлый год (по нему считается возврат)
+    RUB last_year_medical;
+    RUB year_purchase;              // покупка жилья в текущем году
+    RUB purchase_deduction_left;    // сколько вычета за квартиру ещё не использовано
+    RUB interest_deduction_left;    // накопленные, но не использованные проценты
+    RUB interest_limit_left;        // остаток лимита 3 млн
+    bool purchase_deduction_used;   // вычет за квартиру даётся один раз
+    RUB tax_refunded;               // всего возвращено налога
+    // налоги
+    RUB year_ndfl_withheld;         // за год уже удержали работодатели и банки
+    RUB tax_to_pay;                 // начислено ФНС, но ещё не оплачено
+    RUB salary_ndfl_paid;           // всего удержано с зарплат
+    RUB deposit_tax_paid;           // всего удержано банками
+    RUB ndfl_surcharge;             // всего доначислено НДФЛ по итогам года
+    RUB property_tax_charged;       // всего начислено на квартиру
+    RUB transport_tax_charged;      // всего начислено на машину
+    RUB business_tax_paid;          // налог и взносы ПВЗ
+    // радости жизни
+    RUB vacation_spent;
+    RUB fun_spent;
     // всякое
     RUB food_spent;
     RUB home_bills_spent;
+    RUB rent_spent;
     // здоровье
     RUB hospital_spent;
     // питомцы
@@ -66,12 +137,35 @@ struct Car {
     RUB repair_cost_max;
 
     const double start_break_chance = 0.0025;
+    RUB horsepower;             // для транспортного налога
 };
 
+
+struct Mortgage {
+    RUB monthly_payment;
+    RUB balance;
+    Percent interest_rate;
+    int months_left;
+    Percent down_payment_percent; 
+};
+
+
+struct Rent {
+    RUB debts;
+    RUB monthly_payment;
+};
+
+
+enum class HousingStatus { renting, mortgage, owned };
 
 struct Estate {  // Дом/квартира персонажа
     RUB bills_cost;
     RUB bills_debts; // Долг по коммуналке
+    RUB price; // цена недвижимости
+
+    HousingStatus status; // owned, rented, mortgaged
+    Mortgage mortgage;
+    Rent rent;
 
     double winter_coefficient;
 };
@@ -79,21 +173,67 @@ struct Estate {  // Дом/квартира персонажа
 
 // Темпы инфляции по категориям
 struct InflationRates {
-    Percent food = 7.0;
-    Percent home_bills = 8.0;
-    Percent gasoline = 6.0;
-    Percent car_repair = 6.0;
-    Percent healthcare = 7.0;
-    Percent public_transport = 6.0;
-    Percent pet_food = 6.0;
+    Percent food_min,               food_max;
+    Percent home_bills_min,         home_bills_max;
+    Percent gasoline_min,           gasoline_max;
+    Percent car_repair_min,         car_repair_max;
+    Percent healthcare_min,         healthcare_max;
+    Percent public_transport_min,   public_transport_max;
+    Percent pet_food_min,           pet_food_max;
+    Percent rent_min,               rent_max;
+    Percent real_estate_min,        real_estate_max;
 };
+
+
+// поведение - меняем параметры для разных сценариев (можно А и В, а можно гораздо больше и интереснее)
+struct Behavior {
+    bool    buy_with_mortgage;
+    int     cushion_months;
+    Percent fun_percent;
+    bool    take_second_job; 
+    bool    open_business;       
+    bool    take_vacations;
+};
+
+
+// Работа
+struct Job {
+    std::string name;
+    RUB salary;             // до вычета НДФЛ
+    bool active;
+    RUB year_income;        // сколько этот работодатель выплатил с начала года
+};
+
+
+// Пункт выдачи заказов
+struct Business {
+    bool is_open;
+    bool was_opened;            // два раза в реку не войти
+
+    RUB startup_cost;           // ремонт, стеллажи, залог за помещение
+    RUB rent;                   // аренда помещения в месяц
+    RUB staff_salary;           // зарплата сотрудников в месяц
+    RUB other_costs;            // интернет, расходники, охрана
+    RUB fee_per_parcel;         // сколько маркетплейс платит за посылку
+    RUB fixed_contributions;    // взносы ИП "за себя", в год
+
+    double parcels_per_day;     // поток на "разогнавшемся" пункте, зависит от места
+    int months_working;
+    int loss_months;            // убыточных месяцев подряд
+
+    long long total_profit;     // со знаком: бизнес может быть в минусе
+};
+
 
 // Персонаж
 struct Person {
+    Behavior behavior;
     Account wallet;             //  кошелёк с наличными
-    RUB salary;
+    std::vector<Job> jobs;
+    Percent salary_growth_min;  // ежегодная индексация зарплаты, %
+    Percent salary_growth_max;
     RUB cash_target;            // целевое значение накоплений наличных
-    int cushion_months;          // сколько месяцев Алиса хочет иметь финансовую подушку
+    RUB vacation_cost;
     size_t current_bank_index = 0;      // индекс банка, в который Алиса будет откладывать деньги на депозите (меняется, как заполняется первыйфдш)
     
     RUB good_food_cost;
@@ -114,6 +254,8 @@ struct Person {
     std::vector<Bank> Banks;
     std::vector<Car> Cars;
     std::vector<Estate> houses;
+
+    Business pvz;
 
     TaxService fns;
 };
@@ -139,6 +281,21 @@ Dog bublik;
 // Генератор случайных чисел
 static std::random_device seed;
 static std::mt19937 generator(seed());
+
+
+// Печатать ли события по месяцам (при массовых прогонах сценариев выключаем)
+bool print_events = true;
+
+// То же самое, что printf, но молчит, когда print_events == false.
+// "..." и va_list - стандартный способ передать дальше любое число аргументов
+void log_event(const char* format, ...) {
+    if (!print_events) return;
+
+    va_list args;
+    va_start(args, format);
+    vprintf(format, args);
+    va_end(args);
+}
 
 
 // Обрезает значение до диапазона 0..100
@@ -181,65 +338,377 @@ RUB tax_avg_monthly_expenses() {
 // Увеличить цену на месячную долю годовой инфляции.
 // Используется сложный процент: годовой темп распределяется на 12 месяцев.
 void apply_inflation(RUB& price, const Percent annual_rate) {
-    if (price == 0 || annual_rate <= 0) return;
+    if (price == 0 or annual_rate <= 0) return;
 
     const double monthly_coefficient = std::pow(1.0 + annual_rate / 100.0, 1.0 / 12.0);
-    price = static_cast<RUB>(std::ceil(price * monthly_coefficient));
+    price = static_cast<RUB>(std::round(price * monthly_coefficient));
+}
+
+
+// Увеличить цену сразу на годовой процент
+void apply_yearly_growth(RUB& price, const Percent rate) {
+    price = static_cast<RUB>(std::round(price * (1.0 + rate / 100.0)));
+}
+
+
+// Рандомайзер инфляции в пределах заданного диапазона
+Percent roll_inflation(const Percent min_rate, const Percent max_rate) {
+    std::uniform_real_distribution<Percent> distribution(min_rate, max_rate);
+    return distribution(generator);
 }
 
 // Применить инфляцию ко всем ценам
 void alice_apply_monthly_inflation() {
-    apply_inflation(alice.good_food_cost, alice.inflation.food);
-    apply_inflation(alice.normal_food_cost, alice.inflation.food);
-    apply_inflation(alice.poor_food_cost, alice.inflation.food);
+    // Еда
+    const Percent food_rate = roll_inflation(alice.inflation.food_min, alice.inflation.food_max);
+    apply_inflation(alice.good_food_cost,   food_rate);
+    apply_inflation(alice.normal_food_cost, food_rate);
+    apply_inflation(alice.poor_food_cost,   food_rate);
 
-    apply_inflation(alice.public_transport_cost, alice.inflation.public_transport);
-    apply_inflation(alice.hospital_cost_min, alice.inflation.healthcare);
-    apply_inflation(alice.hospital_cost_max, alice.inflation.healthcare);
+    apply_inflation(alice.vacation_cost, food_rate);
 
+    // Расходы и доходы ПВЗ растут, даже пока он не открыт
+    const Percent business_rate = roll_inflation(4.0, 8.0);
+    apply_inflation(alice.pvz.startup_cost, business_rate);
+    apply_inflation(alice.pvz.rent,         business_rate);
+    apply_inflation(alice.pvz.staff_salary, business_rate);
+    apply_inflation(alice.pvz.other_costs,  business_rate);
+    apply_inflation(alice.pvz.fixed_contributions, business_rate);
+    // тариф за посылку маленький, поэтому растим его раз в год в alice_business_tariff()
+
+    // Общественный транспорт
+    const Percent transport_rate = roll_inflation(alice.inflation.public_transport_min, alice.inflation.public_transport_max);
+    apply_inflation(alice.public_transport_cost, transport_rate);
+
+    // Медицина
+    const Percent health_rate = roll_inflation(alice.inflation.healthcare_min, alice.inflation.healthcare_max);
+    apply_inflation(alice.hospital_cost_min, health_rate);
+    apply_inflation(alice.hospital_cost_max, health_rate);
+
+    // Машины
+    const Percent gas_rate = roll_inflation(alice.inflation.gasoline_min, alice.inflation.gasoline_max);
+    const Percent repair_rate = roll_inflation(alice.inflation.car_repair_min, alice.inflation.car_repair_max);
     for (auto& car : alice.Cars) {
-        apply_inflation(car.gas_cost_min, alice.inflation.gasoline);
-        apply_inflation(car.gas_cost_max, alice.inflation.gasoline);
-        apply_inflation(car.repair_cost_min, alice.inflation.car_repair);
-        apply_inflation(car.repair_cost_max, alice.inflation.car_repair);
+        apply_inflation(car.gas_cost_min, gas_rate);
+        apply_inflation(car.gas_cost_max, gas_rate);
+        apply_inflation(car.repair_cost_min, repair_rate);
+        apply_inflation(car.repair_cost_max, repair_rate);
     }
 
+    // Коммуналка
+    const Percent bills_rate = roll_inflation(alice.inflation.home_bills_min, alice.inflation.home_bills_max);
     for (auto& house : alice.houses) {
-        apply_inflation(house.bills_cost, alice.inflation.home_bills);
+        apply_inflation(house.bills_cost, bills_rate);
     }
 
-    apply_inflation(bublik.food_cost, alice.inflation.pet_food);
+    // Недвижимость
+    const Percent real_estate_rate = roll_inflation(alice.inflation.real_estate_min, alice.inflation.real_estate_max);
+    for (auto& house : alice.houses) {
+        apply_inflation(house.price, real_estate_rate);
+    }
+
+    // Аренда
+    const Percent rent_rate = roll_inflation(alice.inflation.rent_min, alice.inflation.rent_max);
+    for (auto& house : alice.houses) {
+        apply_inflation(house.rent.monthly_payment, rent_rate);
+    }
+
+    // Корм Бублика
+    const Percent pet_rate = roll_inflation(alice.inflation.pet_food_min, alice.inflation.pet_food_max);
+    apply_inflation(bublik.food_cost, pet_rate);
 }
 
 
 RUB alice_cushion_target() {
-    return static_cast<RUB>(alice.cushion_months) * tax_avg_monthly_expenses();
+    return static_cast<RUB>(alice.behavior.cushion_months) * tax_avg_monthly_expenses();
+}
+
+
+// !! Налоги
+
+void alice_take_from_deposits(RUB amount);  // сама функция ниже, в разделе про деньги
+
+// НДФЛ по прогрессивной шкале: повышенная ставка берётся только с превышения порога
+RUB tax_progressive_ndfl(const RUB income) {
+    const int STEPS = 5;
+    const RUB from[STEPS]    = {0, 2'400'000, 5'000'000, 20'000'000, 50'000'000};
+    const RUB percent[STEPS] = {NDFL_BASE_PERCENT, 15, 18, 20, 22};
+
+    RUB tax = 0;
+    for (int i = 0; i < STEPS; ++i) {
+        if (income <= from[i]) break;
+
+        RUB top = income;                                   // верх текущей ступени
+        if (i + 1 < STEPS && income > from[i + 1]) top = from[i + 1];
+
+        tax += (top - from[i]) * percent[i] / 100;
+    }
+    return tax;
+}
+
+// Сколько зарплаты остаётся после базовой ставки (для прикидок: кредит, развлечения)
+RUB tax_net_salary(const RUB gross) {
+    return gross * (100 - NDFL_BASE_PERCENT) / 100;
+}
+
+// Работодатель удерживает НДФЛ только по СВОИМ выплатам и про вторую работу не знает
+RUB tax_withhold_salary(Job& job) {
+    const RUB tax = tax_progressive_ndfl(job.year_income + job.salary)
+                  - tax_progressive_ndfl(job.year_income);
+    job.year_income += job.salary;
+    return tax;
+}
+
+// Итог года: ФНС складывает все зарплаты и проценты и доначисляет разницу.
+// Именно поэтому при двух работах приходится доплачивать
+void tax_recalculate_ndfl() {
+    RUB salary = 0;
+    for (auto& job : alice.jobs) {
+        salary += job.year_income;
+        job.year_income = 0;
+    }
+
+    RUB interest = 0;
+    for (auto& bank : alice.Banks) {
+        interest += bank.year_interest;
+        bank.year_interest = 0;
+    }
+    // лимит без налога один на человека, а не на каждый банк
+    interest = (interest > DEPOSIT_TAX_FREE) ? interest - DEPOSIT_TAX_FREE : 0;
+
+    const RUB total = tax_progressive_ndfl(salary + interest);
+
+    if (total > alice.fns.year_ndfl_withheld) {
+        const RUB surcharge = total - alice.fns.year_ndfl_withheld;
+        alice.fns.tax_to_pay += surcharge;
+        alice.fns.ndfl_surcharge += surcharge;
+        log_event("Tax office: extra NDFL for last year = %llu\n", surcharge);
+    }
+    alice.fns.year_ndfl_withheld = 0;
+}
+
+// Имущественный и транспортный налоги за прошедший год
+void tax_charge_property() {
+    for (const auto& house : alice.houses) {
+        if (house.status == HousingStatus::renting) continue;   // за чужую квартиру не платит
+
+        const RUB taxable = house.price * (FLAT_AREA - PROPERTY_FREE_AREA) / FLAT_AREA;
+        const RUB tax = static_cast<RUB>(taxable * PROPERTY_TAX / 100.0);
+        alice.fns.tax_to_pay += tax;
+        alice.fns.property_tax_charged += tax;
+    }
+
+    for (const auto& car : alice.Cars) {
+        const RUB tax = car.horsepower * TRANSPORT_TAX_PER_HP;
+        alice.fns.tax_to_pay += tax;
+        alice.fns.transport_tax_charged += tax;
+    }
+}
+
+// Оплата налогового уведомления раз в год
+void alice_pay_taxes(const int month) {
+    if (month != TAX_PAY_MONTH || alice.fns.tax_to_pay == 0) return;
+
+    RUB payment = alice.fns.tax_to_pay;
+    if (alice.wallet.balance < payment) {
+        alice_take_from_deposits(payment - alice.wallet.balance);
+    }
+    if (alice.wallet.balance < payment) {
+        payment = alice.wallet.balance;                       // остальное останется долгом
+        alice.happiness = points_check(alice.happiness - 10);
+        log_event("Alice cannot pay all taxes, the debt remains\n");
+    }
+
+    alice.wallet.balance -= payment;
+    alice.fns.tax_to_pay -= payment;
+    tax_record_expense(payment);
+    log_event("Alice paid taxes: %llu\n", payment);
 }
 
 
 // !!все доходы Алисы за месяц
 
-// Зарплата раз в месяц, в январе 2027 — повышение
+// Раз в год (в сентябре) все зарплаты индексируются
+void alice_salary_indexation(const int year, const int month) {
+    if (month != 9 || year == START_YEAR) return;
+
+    std::uniform_real_distribution<Percent> growth(alice.salary_growth_min, alice.salary_growth_max);
+    const Percent rate = growth(generator);
+
+    for (auto& job : alice.jobs) {
+        job.salary = static_cast<RUB>(job.salary * (1.0 + rate / 100.0));
+    }
+    log_event("Salary indexed by %.1f%% in %d\n", rate, year);
+}
+
+RUB alice_total_savings();                  // сами функции ниже, в разделе про деньги
+void alice_take_from_deposits(RUB amount);
+
+// Есть ли сейчас подработка
+bool alice_has_second_job() {
+    return alice.jobs[1].active;
+}
+
+// Когда брать и бросать подработку
+void alice_manage_jobs() {
+    Job& side_job = alice.jobs[1];
+
+    // Совсем нет сил - увольняется с наименее выгодной из активных работ
+    if (alice_has_second_job() && alice.happiness < QUIT_JOB_LEVEL) {
+        size_t worst = 0;
+        for (size_t i = 1; i < alice.jobs.size(); ++i) {
+            if (alice.jobs[i].active && alice.jobs[i].salary < alice.jobs[worst].salary) worst = i;
+        }
+        alice.jobs[worst].active = false;
+        log_event("Alice is exhausted and quits: %s\n", alice.jobs[worst].name.c_str());
+        return;
+    }
+
+    // С бизнесом на две работы времени нет
+    if (alice.pvz.is_open) {
+        side_job.active = false;
+        return;
+    }
+
+    const RUB target = alice_cushion_target();
+    const RUB savings = alice_total_savings();
+
+    // денег не хватает: пустая подушка или ещё не накоплено на квартиру
+    bool need_money = savings < target;
+    const Estate& home = alice.houses[0];
+    if (home.status == HousingStatus::renting) {
+        RUB goal = home.price;
+        if (alice.behavior.buy_with_mortgage) {
+            goal = static_cast<RUB>(home.price * home.mortgage.down_payment_percent / 100.0);
+        }
+        if (savings < goal + target) need_money = true;
+    }
+
+    if (!side_job.active && alice.behavior.take_second_job && alice.fns.months_recorded >= 6
+        && need_money && alice.happiness >= 60) {
+        side_job.active = true;
+        log_event("Alice takes a second job\n");
+    }
+    else if (side_job.active && !need_money && savings > 2 * target) {
+        side_job.active = false;
+        log_event("Alice has enough money and leaves the second job\n");
+    }
+}
+
+// ЗП раз в месяц со всех активных работ, в январе 2027 — повышение на основной
 void alice_salary(const int year, const int month){
     if (year == 2027 && month == 1) {
-        alice.salary = 100'000;     // повышение
+        alice.jobs[0].salary = 207'000;     //зарплата (комментарий для дебага)
         alice.happiness = points_check(alice.happiness + 10);
     }
 
-    alice.wallet.balance += alice.salary;
-    alice.fns.salary_income += alice.salary;
-    alice.fns.total_income  += alice.salary;
+    for (auto& job : alice.jobs) {
+        if (!job.active) continue;
+
+        const RUB ndfl = tax_withhold_salary(job);
+        const RUB net = job.salary - ndfl;
+
+        alice.wallet.balance  += net;
+        alice.fns.salary_income += net;
+        alice.fns.total_income  += net;
+        alice.fns.year_salary   += job.salary;      // для вычетов нужен доход до налога
+        alice.fns.year_ndfl_withheld += ndfl;
+        alice.fns.salary_ndfl_paid   += ndfl;
+    }
+
+    // Подработка отнимает силы
+    if (alice_has_second_job()) {
+        alice.health    = points_check(alice.health - 2);
+        alice.happiness = points_check(alice.happiness - 3);
+    }
 }
 
+
+// !! Возврат налогов
+
+// В январе закрываем прошлый год: по нему весной будет возврат
+void tax_close_year(const int month) {
+    if (month != 1) return;
+
+    tax_recalculate_ndfl();
+    tax_charge_property();
+
+    alice.fns.last_year_salary  = alice.fns.year_salary;
+    alice.fns.last_year_medical = alice.fns.year_medical;
+
+    // проценты копятся, пока не выбран общий лимит
+    RUB interest = alice.fns.year_interest;
+    if (interest > alice.fns.interest_limit_left) interest = alice.fns.interest_limit_left;
+    alice.fns.interest_limit_left -= interest;
+    alice.fns.interest_deduction_left += interest;
+
+    alice.fns.purchase_deduction_left += alice.fns.year_purchase;
+    alice.fns.year_purchase = 0;
+
+    alice.fns.year_salary = 0;
+    alice.fns.year_medical = 0;
+    alice.fns.year_interest = 0;
+}
+
+// Использовать часть вычета: не больше, чем осталось дохода, облагаемого налогом
+RUB tax_use_deduction(RUB& deduction, RUB& taxable_income) {
+    const RUB used = (deduction < taxable_income) ? deduction : taxable_income;
+    deduction -= used;
+    taxable_income -= used;
+    return used;
+}
+
+// Раз в год возвращают НДФЛ. Вернуть больше, чем уплачено за год, нельзя
+void alice_tax_refund(const int year, const int month) {
+    if (month != REFUND_MONTH) return;
+
+    RUB taxable_income = alice.fns.last_year_salary;
+
+    // вычет на лечение не переносится на следующий год, поэтому он первый
+    RUB medical = alice.fns.last_year_medical;
+    if (medical > MEDICAL_DEDUCTION_LIMIT) medical = MEDICAL_DEDUCTION_LIMIT;
+
+    RUB deduction = tax_use_deduction(medical, taxable_income);
+    // остатки вычетов за жильё переносятся на следующие годы
+    deduction += tax_use_deduction(alice.fns.purchase_deduction_left, taxable_income);
+    deduction += tax_use_deduction(alice.fns.interest_deduction_left, taxable_income);
+
+    // разница между налогом без вычета и с вычетом (учитывает повышенные ставки)
+    const RUB refund = tax_progressive_ndfl(alice.fns.last_year_salary)
+                     - tax_progressive_ndfl(alice.fns.last_year_salary - deduction);
+
+    alice.fns.last_year_salary = 0;
+    alice.fns.last_year_medical = 0;
+
+    if (refund == 0) return;
+
+    alice.wallet.balance += refund;
+    alice.fns.total_income += refund;
+    alice.fns.tax_refunded += refund;
+    log_event("Tax refund in %d: %llu\n", year, refund);
+}
+
+
 // Проценты по вкладу в одном банке (раз в месяц)
-void alice_interest_income(Bank& bank_info){
+void alice_interest_income(Bank& bank_info, const int year){
     if (bank_info.deposit.balance == 0) return;
 
     const RUB interest = bank_info.deposit.balance * bank_info.interest_rate / (12 * 100);
-    bank_info.deposit.balance += interest;
-    alice.fns.total_income += interest;
+    // банк удерживает 13% с того, что превысило лимит именно в этом банке
+    RUB tax = 0;
+    if (year >= BANK_TAX_START_YEAR && bank_info.year_interest + interest > DEPOSIT_TAX_FREE) {
+        RUB taxable = bank_info.year_interest + interest - DEPOSIT_TAX_FREE;
+        if (taxable > interest) taxable = interest;     // прошлые месяцы уже обложены
+        tax = taxable * NDFL_BASE_PERCENT / 100;
+    }
+    bank_info.year_interest += interest;
 
-    //printf("%s: Alice earned %llu from her deposit\n", bank_info.name.c_str(), interest);
+    bank_info.deposit.balance += interest - tax;
+    alice.fns.total_income += interest - tax;
+    alice.fns.year_ndfl_withheld += tax;
+    alice.fns.deposit_tax_paid += tax;
+
+    //log_event("%s: Alice earned %llu from her deposit\n", bank_info.name.c_str(), interest);
 }
 
 
@@ -247,26 +716,27 @@ void alice_interest_income(Bank& bank_info){
 
 // Если здоровье низкое — идёт в больницу
 void alice_sickness() {
-    if (alice.health >= 20) return;
+    if (alice.health >= SICKNESS_LEVEL) return;
 
     std::uniform_int_distribution<RUB> hospital_cost(alice.hospital_cost_min, alice.hospital_cost_max);
 
-    printf("Alice is very sick, she needs to go to the hospital\n");
+    log_event("Alice is very sick, she needs to go to the hospital\n");
 
     const RUB spent = hospital_cost(generator);
 
     if (alice.wallet.balance >= spent) {
         alice.wallet.balance -= spent;
         alice.fns.hospital_spent += spent;
+        alice.fns.year_medical += spent;
         tax_record_expense(spent);
 
-        alice.health = points_check(alice.health + 10);
+        alice.health = points_check(alice.health + 25);
         alice.happiness = points_check(alice.happiness - 5);
 
-        printf("Hospital spent = %llu, health = %u\n", spent, static_cast<unsigned int>(alice.health));
+        log_event("Hospital spent = %llu, health = %u\n", spent, static_cast<unsigned int>(alice.health));
     }
     else {
-        printf("Alice cannot afford the hospital, health is getting worse\n");
+        log_event("Alice cannot afford the hospital, health is getting worse\n");
 
         alice.health    = points_check(alice.health - 5);
         alice.happiness = points_check(alice.happiness - 10);
@@ -275,37 +745,84 @@ void alice_sickness() {
 
 // Если счастья мало — идёт к психиатру
 void alice_depression() {
-    if (alice.happiness >= 20) return;
+    if (alice.happiness >= DEPRESSION_LEVEL) return;
 
     std::uniform_int_distribution<RUB> hospital_cost(alice.hospital_cost_min, alice.hospital_cost_max);
 
-    printf("Alice is depressed, she needs to see the psychiatrist\n");
+    log_event("Alice is depressed, she needs to see the psychiatrist\n");
 
     const RUB spent = hospital_cost(generator);
 
     if (alice.wallet.balance >= spent) {
         alice.wallet.balance -= spent;
         alice.fns.hospital_spent += spent;
+        alice.fns.year_medical += spent;
         tax_record_expense(spent);
 
-        alice.happiness = points_check(alice.happiness + 10);
+        alice.happiness = points_check(alice.happiness + 25);
         alice.health = points_check(alice.health - 5);
 
-        printf("Hospital spent = %llu, happiness = %u\n", spent, static_cast<unsigned int>(alice.happiness));
+        log_event("Hospital spent = %llu, happiness = %u\n", spent, static_cast<unsigned int>(alice.happiness));
     }
     else {
-        printf("Alice cannot afford the hospital, happiness is getting worse\n");
+        log_event("Alice cannot afford the hospital, happiness is getting worse\n");
 
         alice.happiness = points_check(alice.happiness - 5);
         alice.health = points_check(alice.health - 10);
     }
 }
 
+// Сколько денег есть сверх финансовой подушки
+RUB alice_total_savings_above_cushion() {
+    const RUB savings = alice_total_savings();
+    const RUB cushion = alice_cushion_target();
+    return (savings > cushion) ? savings - cushion : 0;
+}
+
+// Износ организма: с возрастом здоровье уходит быстрее, иногда Алиса болеет
+void alice_health_wear(const int year) {
+    int wear = 1;
+    if (year >= START_YEAR + 12) wear = 2;     // после ~35 лет
+
+    alice.health = points_check(alice.health - wear);
+
+    std::uniform_real_distribution<double> chance_roll(0.0, 1.0);
+    if (chance_roll(generator) < 0.08) {       // простуда примерно раз в год
+        alice.health    = points_check(alice.health - 12);
+        alice.happiness = points_check(alice.happiness - 3);
+    }
+}
+
+// Привыкание: сильная радость проходит, и плохое настроение тоже понемногу
+void alice_mood_adaptation() {
+    if (alice.happiness > 70)      alice.happiness = points_check(alice.happiness - 3);
+    else if (alice.happiness < 45) alice.happiness = points_check(alice.happiness + 2);
+}
+
+// Отпуск раз в год, если на него хватает денег сверх подушки
+void alice_vacation(const int month) {
+    if (month != VACATION_MONTH || !alice.behavior.take_vacations) return;
+
+    if (alice_total_savings_above_cushion() < alice.vacation_cost) {
+        alice.happiness = points_check(alice.happiness - 5);
+        return;
+    }
+    if (alice.wallet.balance < alice.vacation_cost) {
+        alice_take_from_deposits(alice.vacation_cost - alice.wallet.balance);
+    }
+
+    alice.wallet.balance -= alice.vacation_cost;
+    alice.fns.vacation_spent += alice.vacation_cost;
+
+    alice.happiness = points_check(alice.happiness + 15);
+    alice.health = points_check(alice.health + 10);
+}
+
 // Если здоровье упало до нуля, Алиса двухсотится
-void alice_die_from_sickness(){
+void alice_die_from_sickness(int year, int month) {
     if (alice.health == 0) {
         alice.alive = false;
-        printf("Alice is dead. Simulation over.\n");
+        log_event("Alice died in %d-%d. Simulation over.\n", month, year);
     }
 }
 
@@ -323,7 +840,7 @@ void alice_car_gas(){
 
         if (alice.wallet.balance < spent) {
             alice.happiness = points_check(alice.happiness - 3);
-            printf("Alice has no money for gasoline\n");
+            log_event("Alice has no money for gasoline\n");
             return;
         }
 
@@ -353,7 +870,7 @@ void alice_public_transport(){
         tax_record_expense(transport_cost);
     }
     else {
-        printf("Alice cannot afford public transport\n");
+        log_event("Alice cannot afford public transport\n");
 
         alice.happiness = points_check(alice.happiness - 3);
     }
@@ -378,7 +895,7 @@ void alice_car_break(){
 
             car.break_chance = 0.0;
             car.current_repair_cost = repair_cost(generator);
-            printf("Alice's car broke down!\n");
+            log_event("Alice's car broke down!\n");
             alice.happiness = points_check(alice.happiness - 7);
         }
 
@@ -392,10 +909,10 @@ void alice_car_break(){
                 car.is_broken = false;
                 car.break_chance = car.start_break_chance;
 
-                printf("Car repair spent = %llu\n", car.current_repair_cost);
+                log_event("Car repair spent = %llu\n", car.current_repair_cost);
             }
             else {
-                printf("Alice cannot afford Car repair, she is forced to use public transport\n");
+                log_event("Alice cannot afford Car repair, she is forced to use public transport\n");
                 alice.happiness = points_check(alice.happiness - 5);
             }
         }
@@ -414,7 +931,7 @@ void alice_cars(){
 // Перевод между счетами 
 void transfer(Account& from, Account& to, RUB amount){
     if (from.balance < amount) {
-        //printf("Transfer failed: cannot send %llu from %s to %s (only %llu available)\n",
+        //log_event("Transfer failed: cannot send %llu from %s to %s (only %llu available)\n",
                //amount, from.name.c_str(), to.name.c_str(), from.balance);
         return;
     }
@@ -422,7 +939,7 @@ void transfer(Account& from, Account& to, RUB amount){
     from.balance -= amount;
     to.balance   += amount;
 
-    //printf("Transferred %llu from %s to %s\n",
+    //log_event("Transferred %llu from %s to %s\n",
            //amount, from.name.c_str(), to.name.c_str());
 }
 
@@ -437,17 +954,19 @@ int alice_find_bank_with_room() {
 }
 
 
-// Восполнить подушку из вкладов, если налички стало меньше цели
-void alice_replenish_cushion() {
-    if (alice.Banks.empty()) return;
+// Тотальные накопления 
+RUB alice_total_savings() {
+    RUB total = alice.wallet.balance;
+    for (const auto& bank : alice.Banks) {
+        total += bank.deposit.balance;
+    }
+    return total;
+}
 
-    alice.cash_target = alice_cushion_target();
-    if (alice.wallet.balance >= alice.cash_target) return;
 
-    RUB deficit = alice.cash_target - alice.wallet.balance;
-
-    while (deficit > 0) {
-        // Ищем банк, с которого есть что снять
+// Алиса снимает деньги с вкладов, чтобы пополнить кошелёк
+void alice_take_from_deposits(RUB amount) {
+    while (amount > 0) {
         int index = -1;
         for (size_t i = 0; i < alice.Banks.size(); ++i) {
             if (alice.Banks[i].deposit.balance > 0) {
@@ -455,20 +974,221 @@ void alice_replenish_cushion() {
                 break;
             }
         }
-        if (index == -1) return;   // все вклады пусты — снимать нечего
+        if (index == -1) return;   // все вклады пусты
 
-        // Сколько снимаем: не больше дефицита и не больше, чем есть на вкладе
-        RUB amount = deficit;
-        if (alice.Banks[index].deposit.balance < amount) {
-            amount = alice.Banks[index].deposit.balance;
+        RUB take = amount;
+        if (alice.Banks[index].deposit.balance < take) {
+            take = alice.Banks[index].deposit.balance;
         }
 
-        // Переводим с вклада в кошелёк
-        transfer(alice.Banks[index].deposit, alice.wallet, amount);
-
-        deficit -= amount;
+        transfer(alice.Banks[index].deposit, alice.wallet, take);
+        amount -= take;
     }
 }
+
+
+// Восполнить подушку из вкладов, если налички стало меньше цели
+void alice_replenish_cushion() {
+    if (alice.Banks.empty()) return;
+
+    alice.cash_target = alice_cushion_target();
+    if (alice.wallet.balance >= alice.cash_target) return;
+
+    const RUB deficit = alice.cash_target - alice.wallet.balance;
+    alice_take_from_deposits(deficit);
+}
+
+
+// Аннуитетный платёж - баланс, годовая ставка (%), срок в месяцах
+RUB calculate_annuity_payment(const RUB balance, const Percent annual_rate, const int months) {
+    if (months <= 0) return balance;
+    if (annual_rate <= 0) return balance / months;   // иначе было бы деление на ноль
+
+    const double monthly_rate = annual_rate / 12 / 100;
+    return static_cast<RUB>(balance * monthly_rate / (1 - std::pow(1 + monthly_rate, -months)));
+}
+
+
+// Ежемесячный платёж: сначала проценты, остальное гасит основной долг
+void alice_mortgage_payment(Mortgage& m) {
+    const RUB interest = static_cast<RUB>(m.balance * m.interest_rate / (12 * 100));
+
+    RUB payment = m.monthly_payment;
+    if (payment > m.balance + interest) payment = m.balance + interest;
+
+    if (alice.wallet.balance < payment) {
+        alice_take_from_deposits(payment - alice.wallet.balance);
+    }
+
+    --m.months_left;
+
+    if (alice.wallet.balance < payment) {
+        // Просрочка: проценты прибавляются к долгу
+        m.balance += interest;
+        alice.happiness = points_check(alice.happiness - 10);
+        log_event("Alice cannot afford mortgage payment (%llu)\n", payment);
+        return;
+    }
+
+    alice.wallet.balance -= payment;
+    m.balance = m.balance + interest - payment;
+
+    alice.fns.mortgage_spent += payment;
+    alice.fns.mortgage_interest_spent += interest;
+    alice.fns.year_interest += interest;
+    tax_record_expense(payment);
+}
+
+
+void alice_mortgage(const int year, const int month) {
+    for (auto& house : alice.houses) {
+        Mortgage& m = house.mortgage;
+
+        if (house.status != HousingStatus::mortgage) continue;
+
+        if (m.balance > 0 && m.months_left > 0) {
+            alice_mortgage_payment(m);
+        }
+
+        if (m.balance == 0 || m.months_left <= 0) {
+            if (m.balance > 0 && alice.wallet.balance < m.balance) {
+                // Остаток закрыть нечем: банк забирает квартиру, Алиса снова снимает жильё
+                log_event("Alice cannot make final mortgage payment, bank took the flat\n");
+                alice.happiness = points_check(alice.happiness - 30);
+                m.balance = 0;
+                house.status = HousingStatus::renting;
+            }
+            else {
+                // Закрываем остаток (если он есть) и ипотека выплачена
+                if (m.balance > 0) {
+                    alice.wallet.balance -= m.balance;
+                    alice.fns.mortgage_spent += m.balance;
+                    tax_record_expense(m.balance);
+                    log_event("Alice closed mortgage with final payment %llu\n", m.balance);
+                    m.balance = 0;
+                }
+                log_event("Mortgage paid off at %d/%d!\n", month, year);
+                alice.happiness = points_check(alice.happiness + 15);
+                house.status = HousingStatus::owned;
+            }
+        }
+    }
+}
+
+
+void alice_rent() {
+    for (auto& house : alice.houses) {
+        Rent& r = house.rent;
+
+        if (house.status != HousingStatus::renting) continue;
+
+        RUB payment = r.monthly_payment;
+
+        if (alice.wallet.balance < payment) {
+            // Не тянет — долг растёт, настроение падает
+            log_event("Alice cannot afford rent (%llu)\n", payment);
+
+            house.rent.debts += payment;
+            alice.happiness = points_check(alice.happiness - 10);
+        }
+        else {
+            // Платим текущий месяц
+            alice.wallet.balance -= payment;
+            alice.fns.rent_spent += payment;
+            tax_record_expense(payment);
+
+            // Если остались деньги — гасим прошлые долги по аренде
+            if (house.rent.debts > 0) {
+                RUB to_pay = house.rent.debts;
+                if (alice.wallet.balance < to_pay) {
+                    to_pay = alice.wallet.balance;
+                }
+                alice.wallet.balance -= to_pay;
+                alice.fns.rent_spent += to_pay;
+                tax_record_expense(to_pay);
+                house.rent.debts -= to_pay;
+            }
+        }
+    }
+}
+
+
+void alice_buys_flat(int year, int month) {
+    // Выбор квартиры из тех, что снимаются в аренду
+    Estate* home = nullptr;
+    for (size_t i = 0; i < alice.houses.size(); ++i) {
+        if (alice.houses[i].status == HousingStatus::renting) {
+            home = &alice.houses[i];
+            break;
+        }
+    }
+    if (home == nullptr) return;
+
+    //  долг по аренде — покупать нельзя
+    if ((*home).rent.debts > 0) return;
+
+    //  Расчет параметров ипотеки и проверка на возможность покупки
+    RUB price = (*home).price;
+
+    RUB down_payment;
+    if (alice.behavior.buy_with_mortgage) {
+        down_payment = price * (*home).mortgage.down_payment_percent / 100.0;
+    } else {
+        down_payment = price;
+    }
+
+    RUB cushion = alice_cushion_target();
+    RUB savings = alice_total_savings();
+
+    // Кредитный рейтинг =)
+    int months = (*home).mortgage.months_left;
+    Percent rate = (*home).mortgage.interest_rate;
+    RUB loan = 0;
+    RUB payment = 0;
+
+    if (alice.behavior.buy_with_mortgage) {
+        loan = price - down_payment;
+        payment = calculate_annuity_payment(loan, rate, months);
+
+        RUB income_limit = tax_net_salary(alice.jobs[0].salary) * 0.4;     // банк смотрит на основную работу
+        if (payment > income_limit) return;
+    }
+
+    // Проверка на нехватку деняк
+    if (savings < down_payment + cushion) return;
+
+    // Деньги - из кошелька и вкладов
+    if (alice.wallet.balance < down_payment) {
+        RUB missing = down_payment - alice.wallet.balance;
+        alice_take_from_deposits(missing);
+    }
+    alice.wallet.balance -= down_payment;
+
+    // статус жилья
+    if (alice.behavior.buy_with_mortgage) {
+        (*home).status = HousingStatus::mortgage;
+        (*home).mortgage.balance = loan;
+        (*home).mortgage.interest_rate = rate;
+        (*home).mortgage.months_left = months;
+        (*home).mortgage.monthly_payment = payment;
+    } else {
+        (*home).status = HousingStatus::owned;
+    }
+
+    alice.happiness = points_check(alice.happiness + 20);
+
+    // право на имущественный вычет
+    if (!alice.fns.purchase_deduction_used) {
+        alice.fns.purchase_deduction_used = true;
+        alice.fns.year_purchase = (price < PURCHASE_DEDUCTION_LIMIT) ? price : PURCHASE_DEDUCTION_LIMIT;
+    }
+
+    log_event("Alice bought a flat in %d-%d! Price: %llu, down payment: %llu, %s\n",
+           year, month, price, down_payment,
+           alice.behavior.buy_with_mortgage ? "with mortgage" : "for cash");
+}
+
+
 
 
 void alice_saves_money() {
@@ -493,13 +1213,31 @@ void alice_saves_money() {
 }
 
 
+// Часть зарплаты на развлечения, только когда подушка уже есть
+void alice_fun() {
+    RUB salary = 0;
+    for (const auto& job : alice.jobs) {
+        if (job.active) salary += job.salary;
+    }
+
+    const RUB spent = static_cast<RUB>(tax_net_salary(salary) * alice.behavior.fun_percent / 100.0);
+
+    if (spent == 0 || alice.wallet.balance < spent || alice_total_savings() < alice_cushion_target()) return;
+
+    alice.wallet.balance -= spent;
+    alice.fns.fun_spent += spent;    // в подушку не входит: от этого можно отказаться
+
+    alice.happiness = points_check(alice.happiness + 2);
+}
+
+
 // оплата еды
 void alice_food(){
     if (alice.wallet.balance >= alice.good_food_cost) {
         alice.wallet.balance -= alice.good_food_cost;
         alice.fns.food_spent += alice.good_food_cost;
         tax_record_expense(alice.good_food_cost);
-        alice.health = points_check(alice.health + 5); // Правильное питание делает Алису здоровой и счастливой
+        alice.health = points_check(alice.health + 2); // Правильное питание делает Алису здоровой и счастливой
         alice.happiness = points_check(alice.happiness + 1);
         return;
     }
@@ -521,7 +1259,7 @@ void alice_food(){
     else {
         alice.happiness = points_check(alice.happiness - 5);
         alice.health = points_check(alice.health - 10);
-        printf("Alice is starving, her happiness and health are getting worse\n");
+        log_event("Alice is starving, her happiness and health are getting worse\n");
     }
 }
 
@@ -543,9 +1281,119 @@ void alice_home_bills(const int month){
         else {
             house.bills_debts += current_bills_cost;
             alice.happiness = points_check(alice.happiness - 5);
-            printf("Alice can not afford home bills, her happiness is getting worse\n");
+            log_event("Alice can not afford home bills, her happiness is getting worse\n");
         }
     }
+}
+
+
+// !! ПВЗ
+
+// Маркетплейс раз в год немного повышает тариф
+void alice_business_tariff(const int month) {
+    if (month != 1) return;
+
+    apply_yearly_growth(alice.pvz.fee_per_parcel, roll_inflation(4.0, 8.0));
+}
+
+// Открыть, когда все вклады заполнены до лимита страховки и накопились наличные
+void alice_business_open(const int year, const int month) {
+    Business& pvz = alice.pvz;
+
+    if (!alice.behavior.open_business || pvz.was_opened) return;
+    if (alice_find_bank_with_room() != -1) return;
+    if (alice.wallet.balance < BUSINESS_OPEN_CASH) return;
+
+    alice.wallet.balance -= pvz.startup_cost;
+    pvz.total_profit -= static_cast<long long>(pvz.startup_cost);
+
+    // насколько удачное место, заранее неизвестно
+    std::uniform_real_distribution<double> location(120.0, 300.0);
+    pvz.parcels_per_day = location(generator);
+
+    pvz.is_open = true;
+    pvz.was_opened = true;
+    pvz.months_working = 0;
+    pvz.loss_months = 0;
+    alice.jobs[1].active = false;
+    alice.happiness = points_check(alice.happiness + 10);
+
+    log_event("Alice opened a pickup point in %d-%d, startup cost %llu\n", year, month, pvz.startup_cost);
+}
+
+// Спрос по месяцам: перед праздниками и распродажами больше, летом меньше
+double business_season(const int month) {
+    if (month == 11) return 1.3;                 // распродажи 11.11 и "чёрная пятница"
+    if (month == 12) return 1.4;                 // подарки к Новому году
+    if (month == 3)  return 1.1;
+    if (month >= 6 && month <= 8) return 0.85;
+    return 1.0;
+}
+
+void alice_business_close() {
+    alice.pvz.is_open = false;
+    alice.happiness = points_check(alice.happiness - 20);
+    log_event("Alice closed the pickup point, total profit %lld\n", alice.pvz.total_profit);
+}
+
+// Один месяц работы: выручка, расходы, прибыль в кошелёк
+void alice_business_month(const int month) {
+    Business& pvz = alice.pvz;
+    if (!pvz.is_open) return;
+
+    ++pvz.months_working;
+
+    // разгон: от 30% потока в начале до 100%
+    double ramp = 0.3 + 0.7 * pvz.months_working / BUSINESS_RAMP_MONTHS;
+    if (ramp > 1.0) ramp = 1.0;
+
+    std::uniform_real_distribution<double> noise(0.8, 1.2);
+    const double parcels = pvz.parcels_per_day * 30 * ramp * business_season(month) * noise(generator);
+
+    const RUB revenue = static_cast<RUB>(parcels) * pvz.fee_per_parcel;
+    // взносы ИП: фиксированные "за себя" плюс 1% с выручки свыше порога
+    RUB contributions = pvz.fixed_contributions / 12;
+    if (revenue > IP_EXTRA_FREE_MONTH) {
+        contributions += static_cast<RUB>((revenue - IP_EXTRA_FREE_MONTH) * IP_EXTRA_PERCENT / 100.0);
+    }
+
+    // УСН можно уменьшить на взносы, но не больше чем наполовину (есть сотрудники)
+    const RUB usn = static_cast<RUB>(revenue * BUSINESS_TAX / 100.0);
+    const RUB reduction = (contributions < usn / 2) ? contributions : usn / 2;
+
+    const RUB tax = usn - reduction + contributions;
+    alice.fns.business_tax_paid += tax;
+    const RUB costs = pvz.rent + pvz.staff_salary + pvz.other_costs + tax;
+
+    const long long profit = static_cast<long long>(revenue) - static_cast<long long>(costs);
+    pvz.total_profit += profit;
+
+    // своё дело - это стресс и мало свободного времени
+    alice.happiness = points_check(alice.happiness - 2);
+    alice.health = points_check(alice.health - 1);
+
+    if (profit >= 0) {
+        alice.wallet.balance += static_cast<RUB>(profit);
+        alice.fns.total_income += static_cast<RUB>(profit);
+        pvz.loss_months = 0;
+        return;
+    }
+
+    const RUB loss = static_cast<RUB>(-profit);
+    if (alice.wallet.balance < loss) {
+        alice_take_from_deposits(loss - alice.wallet.balance);
+    }
+    if (alice.wallet.balance < loss) {
+        alice_business_close();      // нечем покрыть убыток
+        return;
+    }
+    alice.wallet.balance -= loss;
+    alice.happiness = points_check(alice.happiness - 3);
+
+    // во время разгона убытки нормальны
+    if (pvz.months_working > BUSINESS_RAMP_MONTHS) ++pvz.loss_months;
+
+    if (pvz.loss_months >= BUSINESS_LOSS_LIMIT) alice_business_close();
 }
 
 
@@ -557,7 +1405,7 @@ void bublik_die(){
 
     bublik.exist = false;
 
-    printf("Bublik died at %u months.\n", bublik.age_months);
+    log_event("Bublik died at %u months.\n", bublik.age_months);
 
     alice.happiness = points_check(alice.happiness - 20);
 }
@@ -569,7 +1417,7 @@ void bublik_give_away(){
 
     bublik.exist = false;
 
-    printf("Bublik left for new home. Good luck!\n");
+    log_event("Bublik left for new home. Good luck!\n");
 
     alice.happiness = points_check(alice.happiness - 8);
 }
@@ -580,7 +1428,7 @@ void bublik_age(){
 
     ++bublik.age_months;
 
-    alice.happiness = points_check(alice.happiness - 1);
+    alice.happiness = points_check(alice.happiness + 1);
 
     if (bublik.age_months >= 180) {
         bublik_die();
@@ -600,7 +1448,7 @@ void bublik_food(){
         alice.happiness = points_check(alice.happiness - 5);
         bublik.health = points_check(bublik.health - 10);
 
-        printf("Alice cannot afford Bublik food, Bublik health is getting worse\n");
+        log_event("Alice cannot afford Bublik food, Bublik health is getting worse\n");
     }
 }
 
@@ -631,6 +1479,7 @@ void cars_init() {
     saygak.gas_cost_max = 12'000;
     saygak.repair_cost_min = 10'000;
     saygak.repair_cost_max = 100'000;
+    saygak.horsepower = 106;
 
     alice.Cars.push_back(saygak);
 }
@@ -642,18 +1491,21 @@ void banks_init() {
     alpha_bank.interest_rate = 6;
     alpha_bank.deposit.name = "alpha_bank deposit";
     alpha_bank.deposit.balance = 0;
+    alpha_bank.year_interest = 0;
 
     Bank vtb;
     vtb.name = "vtb";
     vtb.interest_rate = 6;
     vtb.deposit.name = "vtb deposit";
     vtb.deposit.balance = 0;
+    vtb.year_interest = 0;
 
     Bank sber;
     sber.name = "sber";
     sber.interest_rate = 4;
     sber.deposit.name = "sber deposit";
     sber.deposit.balance = 0;
+    sber.year_interest = 0;
 
     alice.Banks.push_back(alpha_bank);
     alice.Banks.push_back(vtb);
@@ -666,17 +1518,77 @@ void houses_init(){
     flat.bills_cost = 10'000;
     flat.bills_debts = 0;
 
+    flat.status = HousingStatus::renting;
+    flat.price = 4'400'000;
+
     flat.winter_coefficient = 1.3;
+
+    flat.mortgage.down_payment_percent = 20;
+    flat.mortgage.balance = 0;
+    flat.mortgage.interest_rate = 10;
+    flat.mortgage.months_left = 12*20; // 12*xx, где xx - годы ипотеки
+    flat.mortgage.monthly_payment = 0;
+
+    flat.rent.monthly_payment = 20'000;
+    flat.rent.debts = 0;
+
     alice.houses.push_back(flat);
 }
 
 
-void alice_init(){
+void jobs_init() {
+    Job main_job;
+    main_job.name = "main job";
+    main_job.salary = 172'000;      //зарплата до НДФЛ, на руки около 150 000
+    main_job.year_income = 0;
+    main_job.active = true;
+
+    Job side_job;
+    side_job.name = "second job";
+    side_job.salary = 57'500;       // на руки около 50 000
+    side_job.year_income = 0;
+    side_job.active = false;
+
+    alice.jobs.push_back(main_job);
+    alice.jobs.push_back(side_job);
+}
+
+
+void business_init() {
+    alice.pvz = Business{};         // всё в ноль и "закрыт"
+    alice.pvz.startup_cost = 1'500'000;
+    alice.pvz.rent = 70'000;
+    alice.pvz.staff_salary = 110'000;
+    alice.pvz.other_costs = 20'000;
+    alice.pvz.fee_per_parcel = 38;
+    alice.pvz.fixed_contributions = 57'390;     // взносы ИП за 2026 год
+}
+
+
+// Поведение по умолчанию
+Behavior default_behavior() {
+    Behavior b;
+    b.buy_with_mortgage = true;
+    b.cushion_months = 3;
+    b.fun_percent = 10;
+    b.take_second_job = true;
+    b.open_business = true;
+    b.take_vacations = true;
+    return b;
+}
+
+
+void alice_init(const Behavior& behavior){
+    alice = Person{};       // стираем всё от прошлого прогона: банки, машины, квартиры, работы
+    bublik = Dog{};
+
+    alice.behavior = behavior;
     alice.wallet.name = "Alice's wallet";
     alice.wallet.balance = 10'000;
     alice.cash_target = 10'000;
-    alice.cushion_months = 3;
-    alice.salary = 80'000;
+    alice.salary_growth_min = 4.5;
+    alice.salary_growth_max = 8.5;
+    alice.vacation_cost = 80'000;
 
     alice.health = 90;
     alice.happiness = 80;
@@ -690,30 +1602,28 @@ void alice_init(){
     alice.hospital_cost_max = 30'000;
 
     // Годовые темпы инфляции по категориям, %
-    alice.inflation.food = 7.0;
-    alice.inflation.home_bills = 8.0;
-    alice.inflation.gasoline = 6.0;
-    alice.inflation.car_repair = 6.0;
-    alice.inflation.healthcare = 7.0;
-    alice.inflation.public_transport = 6.0;
-    alice.inflation.pet_food = 6.0;
+    alice.inflation.food_min = 5.0;                 
+    alice.inflation.food_max = 9.0;
+    alice.inflation.home_bills_min = 6.0;           
+    alice.inflation.home_bills_max = 10.0;
+    alice.inflation.gasoline_min = 4.0;             
+    alice.inflation.gasoline_max = 8.0;
+    alice.inflation.car_repair_min = 4.0;           
+    alice.inflation.car_repair_max = 8.0;
+    alice.inflation.healthcare_min = 5.0;           
+    alice.inflation.healthcare_max = 9.0;
+    alice.inflation.public_transport_min = 4.0;     
+    alice.inflation.public_transport_max = 8.0;
+    alice.inflation.pet_food_min = 4.0;             
+    alice.inflation.pet_food_max = 8.0;
+    alice.inflation.rent_min = 5.0;
+    alice.inflation.rent_max = 9.0;
+    alice.inflation.real_estate_min = 4.5;
+    alice.inflation.real_estate_max = 8.5;
+    
 
-    alice.fns.food_spent = 0;
-    alice.fns.total_income = 0;
-    alice.fns.salary_income = 0;
-    alice.fns.total_expenses = 0;
-    alice.fns.transport_spent = 0;
-    alice.fns.hospital_spent = 0;
-    alice.fns.gasoline_spent = 0;
-    alice.fns.repair_spent = 0;
-    alice.fns.home_bills_spent = 0;
-    alice.fns.pet_food_spent = 0;
-    alice.fns.current_month_expenses = 0;
-    alice.fns.history_index = 0;
-    alice.fns.months_recorded = 0;
-    for (int i = 0; i < 12; ++i) {
-        alice.fns.monthly_expenses[i] = 0;
-    }
+    alice.fns = TaxService{};     // вся статистика в ноль
+    alice.fns.interest_limit_left = INTEREST_DEDUCTION_LIMIT;
 
     alice.alive = true;
 
@@ -721,6 +1631,8 @@ void alice_init(){
     bublik_init();
     cars_init();
     houses_init();
+    jobs_init();
+    business_init();
 }
 
 
@@ -753,6 +1665,13 @@ void alice_print(){
 
     printf("Alice cash = %llu\n", alice.wallet.balance);
 
+    for (const auto& house : alice.houses) {
+        printf("Alice house bills debt = %llu\n", house.bills_debts);
+        printf("Alice house rent debt = %llu\n", house.rent.debts);
+        printf("Alice mortgage balance = %llu\n", house.mortgage.balance);
+        printf("Alice flat price now = %llu\n", house.price);
+    }
+
     printf("Alice health = %u\n", static_cast<unsigned int>(alice.health));
 
     printf("Alice happiness = %u\n", static_cast<unsigned int>(alice.happiness));
@@ -761,13 +1680,38 @@ void alice_print(){
 
     printf("Total public transport spent = %llu\n", alice.fns.transport_spent);
 
-    printf("Total Car repair spent = %llu\n", alice.fns.repair_spent);
+    printf("Total car repair spent = %llu\n", alice.fns.repair_spent);
 
     printf("Total hospital spent = %llu\n", alice.fns.hospital_spent);
 
     printf("Total food spent = %llu\n", alice.fns.food_spent);
 
     printf("Total home bills spent = %llu\n", alice.fns.home_bills_spent);
+
+    printf("Total rent spent = %llu\n", alice.fns.rent_spent);
+
+    printf("Total mortgage paid = %llu (interest %llu)\n", alice.fns.mortgage_spent, alice.fns.mortgage_interest_spent);
+
+    printf("Total tax refunded = %llu\n", alice.fns.tax_refunded);
+
+    printf("\nTAXES\n");
+    printf("NDFL withheld by employers = %llu\n", alice.fns.salary_ndfl_paid);
+    printf("Tax withheld by banks = %llu\n", alice.fns.deposit_tax_paid);
+    printf("Extra NDFL after yearly recalculation = %llu\n", alice.fns.ndfl_surcharge);
+    printf("Property tax = %llu\n", alice.fns.property_tax_charged);
+    printf("Transport tax = %llu\n", alice.fns.transport_tax_charged);
+    printf("Pickup point taxes and contributions = %llu\n", alice.fns.business_tax_paid);
+    printf("Unpaid taxes = %llu\n\n", alice.fns.tax_to_pay);
+
+    printf("Total vacations spent = %llu, fun spent = %llu\n", alice.fns.vacation_spent, alice.fns.fun_spent);
+
+    printf("Main job salary now = %llu\n", alice.jobs[0].salary);
+
+    if (alice.pvz.was_opened) {
+        printf("Pickup point is %s, total profit = %lld\n", alice.pvz.is_open ? "open" : "closed", alice.pvz.total_profit);
+    } else {
+        printf("Pickup point was never opened\n");
+    }
 
     alice_bank_print();
     bublik_print();
@@ -776,43 +1720,90 @@ void alice_print(){
 
 // !! Симуляция
 
-// Один шаг = один месяц, с сентября 2026 до сентября 20xx
-void simulation(){
-    int year = 2026;
-    int month = 9;
+// Итог одного прогона (или среднее по нескольким)
+struct Result {
+    double capital;         // деньги + квартира - долги (сам ПВЗ не оцениваем)
+    double happiness;       // среднее за всю жизнь
+    double health;          // среднее за всю жизнь
+    double alive;           // 1 - дожила, в среднем это доля выживших
+    double has_flat;        // 1 - квартира куплена
+    double opened_business; // 1 - открывала ПВЗ
+};
 
-    while (!(year == 2070 && month == 9) && (alice.alive)) {
 
-        alice_salary(year, month);
-        for (auto& b : alice.Banks) {
-            alice_interest_income(b);
+// Сколько Алиса "стоит": всё имущество минус все долги
+double alice_capital() {
+    double capital = static_cast<double>(alice_total_savings());
+    capital -= static_cast<double>(alice.fns.tax_to_pay);
+
+    for (const auto& house : alice.houses) {
+        if (house.status != HousingStatus::renting) {
+            capital += static_cast<double>(house.price);
         }
+        capital -= static_cast<double>(house.mortgage.balance);
+        capital -= static_cast<double>(house.bills_debts);
+        capital -= static_cast<double>(house.rent.debts);
+    }
+    return capital;
+}
+
+
+// Один шаг = один месяц
+Result simulation(){
+    int year = START_YEAR;
+    int month = START_MONTH;
+
+    double happiness_sum = 0;
+    double health_sum = 0;
+    int months_lived = 0;
+
+    while (!(year == END_YEAR && month == START_MONTH) && (alice.alive)) {
+
+        // доходы
+        tax_close_year(month);
+        alice_salary_indexation(year, month);
+        alice_salary(year, month);
+        alice_tax_refund(year, month);
+        for (auto& b : alice.Banks) {
+            alice_interest_income(b, year);
+        }
+        alice_business_tariff(month);
+        alice_business_month(month);
+
+        // расходы
+        alice_replenish_cushion();
         alice_cars();
         alice_public_transport();
 
-        alice_food();
         alice_home_bills(month);
+        alice_mortgage(year, month);
+        alice_rent();
+        alice_pay_taxes(month);
+        alice_food();
+        alice_vacation(month);
+        alice_fun();
 
+        // здоровье и настроение
+        alice_health_wear(year);
+        alice_mood_adaptation();
         alice_sickness();
         alice_depression();
 
         bublik_food();
         bublik_age();
 
-        // Заготовки на следующие шаги:
-        // alice_mortgage();
-        // alice_rent();
-        // alice_home_bills();
-        // alice_food();
-        // alice_dog();
-        // alice_Bank_income();
-        // bob_salary();
-
         // в конце месяца, чтобы подвести итоги
         tax_roll_month();
+        alice_manage_jobs();
         alice_saves_money();
+        alice_buys_flat(year, month);
+        alice_business_open(year, month);
         alice_apply_monthly_inflation();
-        alice_die_from_sickness();
+        alice_die_from_sickness(year, month);
+
+        happiness_sum += alice.happiness;
+        health_sum += alice.health;
+        ++months_lived;
 
         ++month;
         if (month == 13) {
@@ -820,13 +1811,94 @@ void simulation(){
             month = 1;
         }
     }
+
+    Result result;
+    result.capital = alice_capital();
+    result.happiness = happiness_sum / months_lived;
+    result.health = health_sum / months_lived;
+    result.alive = alice.alive ? 1 : 0;
+    result.has_flat = (alice.houses[0].status != HousingStatus::renting) ? 1 : 0;
+    result.opened_business = alice.pvz.was_opened ? 1 : 0;
+    return result;
+}
+
+
+// !! Сценарии и выводы
+
+// Прогнать сценарий RUNS раз и усреднить: события случайны, один прогон ничего не доказывает
+Result run_scenario(const Behavior& behavior) {
+    Result average = {0, 0, 0, 0, 0, 0};
+
+    for (int i = 0; i < RUNS; ++i) {
+        alice_init(behavior);
+        const Result one = simulation();
+
+        average.capital         += one.capital / RUNS;
+        average.happiness       += one.happiness / RUNS;
+        average.health          += one.health / RUNS;
+        average.alive           += one.alive / RUNS;
+        average.has_flat        += one.has_flat / RUNS;
+        average.opened_business += one.opened_business / RUNS;
+    }
+    return average;
+}
+
+void result_print(const char* title, const Result& r) {
+    printf("\n%s\n", title);
+    printf("  capital = %.0f\n", r.capital);
+    printf("  happiness = %.0f, health = %.0f\n", r.happiness, r.health);
+    printf("  survived = %.0f%%, has flat = %.0f%%, opened pickup point = %.0f%%\n",
+           r.alive * 100, r.has_flat * 100, r.opened_business * 100);
+}
+
+bool life_is_good(const Result& r) {
+    return r.alive >= 0.95 && r.has_flat >= 0.8 && r.happiness >= 50 && r.health >= 50;
+}
+
+void compare_scenarios() {
+    print_events = false;
+
+    const Behavior base = default_behavior();
+
+    Behavior saver = base;              // копит на квартиру без ипотеки
+    saver.buy_with_mortgage = false;
+
+    Behavior no_business = base;        // не открывает ПВЗ
+    no_business.open_business = false;
+
+    Behavior workaholic = base;         // без отпусков и развлечений
+    workaholic.take_vacations = false;
+    workaholic.fun_percent = 0;
+
+    const Result base_result        = run_scenario(base);
+    const Result saver_result       = run_scenario(saver);
+    const Result no_business_result = run_scenario(no_business);
+    const Result workaholic_result  = run_scenario(workaholic);
+
+    printf("\n!!!SCENARIOS (average of %d runs)!!!\n", RUNS);
+    result_print("1. Mortgage (base)", base_result);
+    result_print("2. Save for the flat", saver_result);
+    result_print("3. No pickup point", no_business_result);
+    result_print("4. No vacations and no fun", workaholic_result);
+
+    printf("\n!!!CONCLUSIONS!!!\n");
+
+    const double difference = base_result.capital - saver_result.capital;
+    printf("Mortgage is %s than saving: capital differs by %.0f\n",
+           difference > 0 ? "BETTER" : "WORSE", std::fabs(difference));
+
+    printf("Alice's life in the base model is %s\n", life_is_good(base_result) ? "GOOD" : "BAD");
+
+    printf("Pickup point changes capital by %.0f\n", base_result.capital - no_business_result.capital);
 }
 
 
 int main(){
-    alice_init();
-
+    // сначала одна подробная жизнь с событиями по месяцам
+    alice_init(default_behavior());
     simulation();
-
     alice_print();
+
+    // потом сравнение сценариев
+    compare_scenarios();
 }
