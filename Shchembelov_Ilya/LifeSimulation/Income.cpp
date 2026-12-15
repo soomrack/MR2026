@@ -1,10 +1,10 @@
-#include "Income.h"                                               // Sources of human income
-#include "Tax.h"                                                  // NDFL withholding and tax deductions
-#include "Credit.h"                                               // Credit verbose flag and bankruptcy garnishment constant
-#include "Economy.h"                                              // RF 2026 social benefits and MROT
-#include "Random.h"                                               // Random number generation functions
+#include "Income.h"                                               // Income sources and work rating
+#include "Tax.h"                                                  // NDFL and deductions
+#include "Credit.h"                                               // Verbose flag and bankruptcy constants
+#include "Economy.h"                                              // RF 2026 benefits and MROT
+#include "Random.h"                                               // Random helpers
 
-#include <cstdio>                                                 // Library for formatted console output
+#include <cstdio>                                                 // printf
 
 
 namespace {
@@ -17,10 +17,7 @@ void income_log(const Human& h, int year, int month, const std::string& msg) {
 } // namespace
 
 
-// Sick leave pay scenario (СФР, 2026):
-// depends on total insurance experience: >=8 years -> 100%, 5..8 years -> 80%, <5 years -> 60%
-// with less than 6 months of experience benefit cannot exceed MROT
-// monthly benefit cannot exceed the yearly cap
+// Sick pay depends on work experience: 8+ years -> 100%, 5..8 -> 80%, <5 -> 60%
 
 double income_sick_leave_share(const Human& h) {
   if (h.work_experience_months >= SICK_FULL_EXPERIENCE_MONTHS) return 1.00;
@@ -28,10 +25,7 @@ double income_sick_leave_share(const Human& h) {
   return 0.60;
 }
 
-// Unemployment benefit scenario (2026):
-// months 1..3: 75% of average earnings capped at 15 886 rub
-// months 4..6: 60% of average earnings capped at 6 209 rub
-// never below 1 863 rub, exempt from NDFL
+// Months 1..3: 75% of salary up to 15 886; months 4..6: 60% up to 6 209; min 1 863
 
 RUB income_unemployment_benefit(const Human& h) {
   const int elapsed = h.unemployment_months_total > h.unemployed_months
@@ -45,16 +39,13 @@ RUB income_unemployment_benefit(const Human& h) {
 }
 
 
-// Main job, second job and benefits scenario:
-// contractual salary cannot be reduced arbitrarily (ст. 57, 135 ТК РФ)
-// in December salaries are indexed by 4.5% for employees past probation
-// unemployed receives state benefit, sick receives experience-based benefit
-// half of net income is garnished during court bankruptcy
+// January resets NDFL base; December indexes salaries (past probation).
+// Unemployed get state benefit, sick get experience-based pay, others get salary.
 
 RUB income_apply_salary(Human& h) {
   if (!h.alive) return 0;
 
-  if (h.current_month == 1) {                                     // Progressive NDFL base resets on January 1st
+  if (h.current_month == 1) {
     h.work_income_this_year = 0;
   }
 
@@ -87,7 +78,7 @@ RUB income_apply_salary(Human& h) {
       gross = money_min(gross, RF_MROT);
     }
   } else {
-    gross = h.salary;                                             // Full contractual salary regardless of depression
+    gross = h.salary;
     if (h.has_second_job) {
       gross += h.salary2;
     }
@@ -120,9 +111,7 @@ void income_set_second_job(Human& h, bool active, RUB monthly_salary) {
 }
 
 
-// Side job scenario:
-// two consecutive months with negative cash force human to find a 6-month side job
-// side job pays starting next month and does not overwrite permanent second job
+// Two months in a row below zero -> take a 6-month side job
 
 void income_update_side_job(Human& h) {
   if (!h.alive || h.bankrupt) return;
@@ -153,9 +142,7 @@ void income_update_side_job(Human& h) {
 }
 
 
-// Work performance rating scenario:
-// depression and low happiness reduce work rating over time
-// salary stays untouched, but rating drives bonuses, promotions and dismissal risk
+// Work rating reacts to depression and happiness
 
 void income_update_work_rating(Human& h) {
   if (!h.alive || h.unemployed_months > 0 || h.sick_months > 0) return;
@@ -173,10 +160,7 @@ void income_update_work_rating(Human& h) {
 }
 
 
-// Dismissal risk scenario:
-// employees on sick leave cannot be dismissed (ст. 81 ТК РФ)
-// probation period carries elevated risk (ст. 71 ТК РФ)
-// low work rating sharply increases risk of dismissal for poor performance
+// No dismissal on sick leave; higher risk on probation or low work rating
 
 double income_dismissal_chance(const Human& h) {
   if (!h.alive || h.unemployed_months > 0 || h.sick_months > 0) return 0.0;
@@ -202,11 +186,7 @@ bool income_try_dismissal(Human& h, int year, int month) {
   return true;
 }
 
-
-// Job search scenario:
-// unemployed human has 25% chance per month to find a new job
-// new salary is 90% of previous but never below RF MROT
-// starts with 3-month probation period and rating 60
+// 25% chance per month to find a job at 90% of old salary (not below MROT)
 
 bool income_try_new_job(Human& h, int year, int month) {
   if (!h.alive || h.unemployed_months == 0) return false;
@@ -224,8 +204,7 @@ bool income_try_new_job(Human& h, int year, int month) {
 }
 
 
-// Promotion scenario:
-// once a year in December employee past probation with rating >= 75 has 20% chance of +10% salary
+// December promotion: rating >= 75, past probation, 20% chance
 
 bool income_try_promotion(Human& h, int year, int month) {
   if (!h.alive || h.bankrupt || month != SALARY_INDEXATION_MONTH) return false;
@@ -240,10 +219,7 @@ bool income_try_promotion(Human& h, int year, int month) {
 }
 
 
-// Bonus scenario:
-// depression or low happiness (<=30) rules out bonus completely
-// otherwise chance and size scale with work rating (50..69 -> 4%, 70..84 -> 8%, >=85 -> 15%)
-// bonus is work income and is subject to NDFL
+// Bonus scales with work rating; blocked by depression, low mood or probation
 
 RUB income_try_bonus(Human& h, int year, int month) {
   if (!h.alive || h.bankrupt || h.unemployed_months > 0 || h.sick_months > 0) return 0;
@@ -271,9 +247,7 @@ RUB income_try_bonus(Human& h, int year, int month) {
 }
 
 
-// Deposit interest scenario:
-// bank_accrue_monthly already added interest to deposit balance
-// here we only record it in human income statistics once per month
+// Bank already added interest to deposit; record it in human stats
 
 RUB income_track_deposit_interest(Human& h) {
   if (h.bank == nullptr || h.deposit_acc < 0) return 0;
@@ -287,10 +261,6 @@ RUB income_track_deposit_interest(Human& h) {
   return interest;
 }
 
-
-// Tax refund scenario:
-// in April human receives social and mortgage interest deductions via Tax module
-
 RUB income_apply_tax_refund(Human& h, int year, int month) {
   const RUB refund = tax_apply_refund(h, year, month);
   if (refund > 0) {
@@ -299,9 +269,7 @@ RUB income_apply_tax_refund(Human& h, int year, int month) {
   return refund;
 }
 
-
-// Cashback scenario:
-// 1% of monthly food spending returns to cash at the end of the month
+// 1% of food spending back at the end of the month
 
 RUB income_apply_cashback(Human& h) {
   if (!h.alive || h.bankrupt || h.food <= 0) return 0;
@@ -315,8 +283,6 @@ RUB income_apply_cashback(Human& h) {
   return cashback;
 }
 
-
-// One-time random income sources
 
 RUB income_apply_gift(Human& h, int year, int month) {
   if (!h.alive) return 0;

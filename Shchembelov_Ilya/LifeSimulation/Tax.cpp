@@ -1,8 +1,7 @@
-#include "Tax.h"                                                  // Tax calculation and deduction functions
+#include "Tax.h"                                                  // NDFL and tax deductions
 
 
-// Progressive NDFL scale of RF:
-// 13% up to 2.4M, 15% up to 5M, 18% up to 20M, 20% up to 50M, 22% above
+// Progressive NDFL: 13% / 15% / 18% / 20% / 22%
 
 RUB tax_ndfl_on_annual(RUB annual_income) {
   if (annual_income <= 0) return 0;
@@ -25,9 +24,7 @@ RUB tax_ndfl_on_annual(RUB annual_income) {
   return money_round(tax);
 }
 
-// Withholding scenario:
-// tax is computed as difference of cumulative annual tax before and after payment
-// this automatically handles crossing progressive thresholds mid-year
+// Difference of cumulative tax before and after this payment
 
 RUB tax_withhold_ndfl(Human& h, RUB gross_payment) {
   if (gross_payment <= 0) return 0;
@@ -43,10 +40,8 @@ RUB tax_withhold_ndfl(Human& h, RUB gross_payment) {
 }
 
 
-// Tax deduction scenario:
-// social deduction for medical treatment: 13% of yearly medical expenses up to 19 500
-// property deduction for mortgage interest: 13% of yearly interest up to 390 000 lifetime
-// total refund cannot exceed NDFL actually paid during the year
+// Medical refund (up to 19 500/year) + mortgage interest refund (up to 390 000 lifetime),
+// capped by NDFL actually paid
 
 RUB tax_calculate_refund(const Human& h) {
   const RUB medical_refund = money_min(
@@ -65,9 +60,8 @@ RUB tax_calculate_refund(const Human& h) {
   return money_min(total, h.ndfl_paid_this_year);
 }
 
-// April refund scenario:
-// mortgage deduction carries forward to future years while social deduction expires
-// so when NDFL paid is insufficient, paid refund is attributed to mortgage first
+// Mortgage deduction carries over to next years, medical expires,
+// so count paid refund toward mortgage first
 
 RUB tax_apply_refund(Human& h, int year, int month) {
   (void)year;
@@ -86,7 +80,7 @@ RUB tax_apply_refund(Human& h, int year, int month) {
     h.mortgage_refund_total += money_min(refund, mortgage_eligible);
   }
 
-  h.ndfl_paid_this_year = 0;                                      // Deductible accumulators reset after April tax return
+  h.ndfl_paid_this_year = 0;
   h.medical_spent_this_year = 0;
   h.mortgage_interest_this_year = 0;
 

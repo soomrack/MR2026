@@ -1,20 +1,18 @@
-#include "Credit.h"                                               // Credit scenarios: loans, mortgage, overdue, bankruptcy
+#include "Credit.h"                                               // Loans, mortgage, overdue, refinancing, bankruptcy
 
-#include <cstdio>                                                 // Library for formatted console output
-#include <iostream>                                               // Library for debug console output
+#include <cstdio>                                                 // printf
+#include <iostream>                                               // Debug output
 
 namespace {
 
-bool credit_verbose = false;                                      // Flag of credit event logging for single runs
-
-// Formats timestamp prefix [YYYY-MM] Name and prints message in verbose mode
+bool credit_verbose = false;                                      // Event log flag
 
 void credit_log(const Human& h, int year, int month, const std::string& msg) {
   if (!credit_verbose) return;
   std::printf("[%04d-%02d] %-5s %s\n", year, month, h.name.c_str(), msg.c_str());
 }
 
-// Finds free loan slot and recycles slots whose accounts were closed or paid off
+// Find an empty loan slot and free slots of already paid off loans
 
 int free_loan_slot(Human& h, bool is_mfo) {
   Bank* bank = is_mfo ? h.mfo : h.bank;
@@ -33,8 +31,7 @@ int free_loan_slot(Human& h, bool is_mfo) {
   return -1;
 }
 
-// Sum of monthly payments across all active loans including loans opened this month
-// Used by banks for debt-to-income (PDN) approval checks
+// All active loan payments, including loans taken this month (for PDN check)
 
 RUB sum_active_payments(Bank* bank, const int* accs) {
   if (bank == nullptr) return 0;
@@ -54,7 +51,7 @@ RUB active_loan_payments(const Human& h) {
   return sum_active_payments(h.bank, h.loan_accs) + sum_active_payments(h.mfo, h.mfo_accs);
 }
 
-// Marks missed payment once per calendar month regardless of how many loans were missed
+// Count at most one overdue month per calendar month
 
 void note_overdue(Human& h) {
   if (h.last_overdue_year != h.current_year || h.last_overdue_month != h.current_month) {
@@ -64,8 +61,7 @@ void note_overdue(Human& h) {
   }
 }
 
-// Registers missed payment:
-// fine is capitalized into loan debt, unpaid installment goes to overdue_amount
+// Fine goes into loan debt, missed installment goes into overdue_amount
 
 void register_missed_payment(Human& h, Bank& bank, int acc, RUB missed, const char* label) {
   const RUB penalty = OVERDUE_PENALTY_FIXED + money_round(static_cast<double>(missed) * OVERDUE_PENALTY_RATE);
@@ -82,8 +78,7 @@ void register_missed_payment(Human& h, Bank& bank, int acc, RUB missed, const ch
              + ", штраф " + money_format(penalty));
 }
 
-// Pays scheduled installment of one loan slot:
-// skips the month of opening, closes account and frees slot when debt reaches zero
+// Pay one loan slot; skip opening month, close account when debt hits zero
 
 void pay_loan_slot(Human& h, Bank* bank, int* accs, int slot, bool& any_missed) {
   if (bank == nullptr || accs[slot] < 0) return;
@@ -122,15 +117,13 @@ void pay_loan_slot(Human& h, Bank* bank, int* accs, int slot, bool& any_missed) 
   }
 }
 
-// Pays all active loans in one slot array
-
 void pay_loan_array(Human& h, Bank* bank, int* accs, bool& any_missed) {
   for (int i = 0; i < MAX_CREDITS; ++i) {
     pay_loan_slot(h, bank, accs, i, any_missed);
   }
 }
 
-// Finds active loan slot with the highest annual rate for priority early repayment
+// Find active loan with the highest interest rate
 
 int find_highest_rate_slot(Human& h, Bank*& out_bank, int*& out_accs) {
   double best_rate = -1.0;
@@ -155,8 +148,6 @@ int find_highest_rate_slot(Human& h, Bank*& out_bank, int*& out_accs) {
   return best_slot;
 }
 
-// Repays a single loan account from an external source and closes it when paid off
-
 RUB repay_and_close(Bank& bank, int* accs, int slot, RUB budget) {
   if (accs[slot] < 0) return 0;
   const int acc = accs[slot];
@@ -176,7 +167,7 @@ RUB repay_and_close(Bank& bank, int* accs, int slot, RUB budget) {
   return pay;
 }
 
-// Forced repayment of overdue amount toward the most expensive debts first
+// Push money into the most expensive debts first
 
 void apply_forced_repayment(Human& h, RUB amount) {
   RUB left = amount;
@@ -203,8 +194,6 @@ void apply_forced_repayment(Human& h, RUB amount) {
 } // namespace
 
 
-// Logging and credit score rules
-
 void credit_set_verbose(bool verbose) {
   credit_verbose = verbose;
 }
@@ -214,7 +203,7 @@ bool credit_is_verbose() {
 }
 
 double credit_consumer_rate(int score) {
-  if (score >= 750) return 22.0;                                  // Excellent score gets the lowest rate
+  if (score >= 750) return 22.0;
   if (score >= 650) return 26.0;
   if (score >= 550) return 30.0;
   return 35.0;
@@ -239,8 +228,6 @@ RUB credit_apartment_price(const Human& h, int year, int month) {
 }
 
 
-// Consumer loans and MFO microloans
-
 bool credit_take_consumer_loan(Human& h, RUB amount, int year, int month) {
   if (!h.alive || h.bankrupt || h.bankruptcy_in_progress) return false;
   if (h.credit_ban_months_left > 0 || h.bank == nullptr || amount <= 0) return false;
@@ -262,7 +249,7 @@ bool credit_take_consumer_loan(Human& h, RUB amount, int year, int month) {
   const RUB payment = money_annuity(take, rate, LOAN_TERM_MONTHS);
   const RUB income = human_total_income(h);
 
-  // Debt-to-income check: all monthly loan payments together must stay within 50% of income
+  // All payments together must fit into 50% of net income
   if (income <= 0 || active_loan_payments(h) + payment > income * MAX_PAYMENT_INCOME_PERCENT / 100) {
     credit_log(h, year, month, "банк отказал в кредите: высокая долговая нагрузка (ПДН > 50%)");
     return false;
@@ -317,12 +304,12 @@ void credit_pay_loans(Human& h) {
   const bool mortgage_missed_this_month = h.last_overdue_year == h.current_year
                                        && h.last_overdue_month == h.current_month;
   if (!any_missed && !mortgage_missed_this_month && h.overdue_amount == 0) {
-    credit_change_score(h, +1);                                   // Slow rating recovery for clean payment history
+    credit_change_score(h, +1);
   }
 }
 
-// Deficit cascade scenario:
-// deposit savings -> consumer loan -> MFO microloan -> court bankruptcy
+
+// Negative cash: deposit -> bank loan -> MFO -> court bankruptcy
 
 void credit_handle_deficit(Human& h, int year, int month) {
   if (!h.alive || h.bankrupt || h.bankruptcy_in_progress || h.cash >= 0) return;
@@ -339,9 +326,8 @@ void credit_handle_deficit(Human& h, int year, int month) {
   credit_start_bankruptcy(h, year, month);
 }
 
-// Early repayment scenario:
-// keep 3 months of expenses as safety buffer
-// repay the most expensive debt first (MFO at 240%, then consumer loans, then mortgage)
+
+// Keep 3 months of expenses, repay MFO first, then bank loans, then mortgage
 
 void credit_try_early_repay(Human& h) {
   if (!h.alive || h.bankrupt || h.bankruptcy_in_progress) return;
@@ -369,10 +355,8 @@ void credit_try_early_repay(Human& h) {
   credit_try_early_mortgage(h);
 }
 
-// Refinancing scenario:
-// borrower with improved score merges all loans more expensive than current offer
-// into a single new consumer loan at a lower rate
-// new loan is opened and funded before any old loan is closed
+
+// Open and fund the new cheaper loan first, then close the expensive ones
 
 bool credit_try_refinance(Human& h, int year, int month) {
   if (!h.alive || h.bankrupt || h.bankruptcy_in_progress) return false;
@@ -406,7 +390,6 @@ bool credit_try_refinance(Human& h, int year, int month) {
     return false;
   }
 
-  // Open and fund the new loan first so old loans stay untouched if bank declines
   const int new_acc = bank_open_account(*h.bank, AccountKind::Loan, h.name, new_rate, total_debt, year, month);
   if (new_acc < 0 || !bank_withdraw(*h.bank, new_acc, total_debt)) {
     if (new_acc >= 0) bank_close_account(*h.bank, new_acc);
@@ -438,10 +421,8 @@ bool credit_try_refinance(Human& h, int year, int month) {
   return true;
 }
 
-// Collection scenario:
-// free cash first covers overdue_amount
-// from 2nd overdue month collectors reduce happiness
-// from 4th overdue month bank seizes savings from deposit account
+
+// Cash covers overdue first; from month 2 collectors call, from month 4 deposit is seized
 
 void credit_process_collection(Human& h, int year, int month) {
   if (!h.alive || h.bankrupt || h.bankruptcy_in_progress) return;
@@ -482,11 +463,12 @@ void credit_process_collection(Human& h, int year, int month) {
 }
 
 
-// Mortgage
-
 RUB credit_mortgage_annuity(RUB body, double rate_year_percent, int months) {
   return money_annuity(body, rate_year_percent, months);
 }
+
+
+// Mortgage requires 25% down payment, score >= 600, no overdue and PDN <= 50%
 
 bool credit_take_mortgage(Human& h, RUB price, int year, int month) {
   if (!h.alive || h.bankrupt || h.bankruptcy_in_progress) return false;
@@ -534,7 +516,7 @@ bool credit_take_mortgage(Human& h, RUB price, int year, int month) {
 
 void credit_pay_mortgage(Human& h) {
   if (!h.has_mortgage || !h.alive || h.bankrupt || h.bankruptcy_in_progress) return;
-  if (h.mortgage_newly_opened) {                                  // First installment starts next month
+  if (h.mortgage_newly_opened) {                                  // first payment next month
     h.mortgage_newly_opened = false;
     return;
   }
@@ -578,7 +560,7 @@ void credit_pay_mortgage(Human& h) {
   }
 
   h.mortgage_months_left--;
-  if (h.mortgage_months_left <= 0) {                              // Term expired with debt left: extend by 5 years
+  if (h.mortgage_months_left <= 0) {                              // extend by 5 years if debt remains
     h.mortgage_months_left = MORTGAGE_RESTRUCTURE_MONTHS;
     h.mortgage_payment = credit_mortgage_annuity(h.mortgage_debt, MORTGAGE_RATE_YEAR, h.mortgage_months_left);
     credit_change_score(h, -50);
@@ -633,9 +615,8 @@ void credit_sell_apartment(Human& h, int year, int month) {
 }
 
 
-// Court bankruptcy scenario:
-// procedure lasts 6 months with monthly lawyer fee and 50% wage garnishment
-// after completion debts are written off, property is lost and credit ban applies
+// 6 months in court: lawyer fee every month, half of net pay withheld.
+// At the end debts are written off, property is seized and a 5-year credit ban applies.
 
 void credit_start_bankruptcy(Human& h, int year, int month) {
   if (!h.alive || h.bankrupt || h.bankruptcy_in_progress) return;
@@ -680,9 +661,13 @@ void credit_process_bankruptcy(Human& h, int year, int month) {
   h.credit_ban_months_left = BANKRUPTCY_CREDIT_BAN_MONTHS;
   h.credit_score = CREDIT_SCORE_MIN;
 
-  h.food = money_min(h.food, RF_AUSTERITY_FOOD);                  // Austerity mode after losing property and savings
+  h.food = money_min(h.food, RF_AUSTERITY_FOOD);
   h.utilities = money_min(h.utilities, RF_AUSTERITY_UTILITIES);
-  h.rent = RF_MIN_RENT;                                           // Human moves to a modest rental after losing property
+  h.rent = RF_MIN_RENT;
+  h.household = money_min(h.household, 2000);
+  h.clothing = money_min(h.clothing, 2000);
+  h.car.has_car = false;
+  pet_austerity(h.pet);
 
   credit_log(h, year, month, "банкротство завершено: долги списаны, мораторий на кредиты 60 месяцев");
 }

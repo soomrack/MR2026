@@ -1,15 +1,14 @@
-#include "Money.h"                                                // Money type and financial calculations
+#include "Money.h"                                                // Money helpers
 
-#include <cmath>                                                  // Library for power, rounding and finite checks
-#include <cstddef>                                                // Library for size_t type
-#include <limits>                                                 // Library for numeric limits of RUB
+#include <cmath>                                                  // pow, ceil, llround
+#include <cstddef>                                                // size_t
+#include <limits>                                                 // numeric_limits
 
 
-// Rate conversion:
-// annual percent rate is compounded monthly as (1 + r)^12 = 1 + R
+// Compound monthly rate: (1 + r)^12 = 1 + R
 
 double money_monthly_rate(double rate_year_percent) {
-  if (rate_year_percent <= -100.0) {                              // Rate of -100% and below has no meaningful monthly root
+  if (rate_year_percent <= -100.0) {                              // no real root below -100%
     return 0.0;
   }
   const double r = rate_year_percent / 100.0;
@@ -17,15 +16,14 @@ double money_monthly_rate(double rate_year_percent) {
 }
 
 double money_yearly_rate(double rate_month) {
-  if (rate_month <= -1.0) {                                       // Monthly rate of -100% and below cannot be annualized
+  if (rate_month <= -1.0) {
     return -100.0;
   }
   return (std::pow(1.0 + rate_month, 12.0) - 1.0) * 100.0;
 }
 
 
-// Rounding and safe conversion:
-// llround has undefined behaviour on overflow, so clamp to RUB limits first
+// llround overflows on huge doubles, so clip to int64 bounds first
 
 RUB money_round(double value) {
   if (!std::isfinite(value)) {
@@ -41,9 +39,8 @@ RUB money_round(double value) {
 }
 
 
-// Annuity payment scenario:
-// payment = body * r * (1 + r)^n / ((1 + r)^n - 1)
-// without interest the body is simply divided by the number of months
+// Annuity formula: body * r * (1 + r)^n / ((1 + r)^n - 1)
+// with zero rate just split the body over n months
 
 RUB money_annuity(RUB body, double rate_year_percent, int months) {
   if (body <= 0 || months <= 0) {
@@ -57,17 +54,14 @@ RUB money_annuity(RUB body, double rate_year_percent, int months) {
   }
 
   const double pow_rn = std::pow(1.0 + r, static_cast<double>(months));
-  if (!std::isfinite(pow_rn) || pow_rn <= 1.0) {                  // Guard against astronomical rates overflowing pow
+  if (!std::isfinite(pow_rn) || pow_rn <= 1.0) {                  // huge rate overflowed pow
     return body;
   }
 
   const double coef = (r * pow_rn) / (pow_rn - 1.0);
   const double raw_payment = static_cast<double>(body) * coef;
-  return money_round(std::ceil(raw_payment));                     // Round up so the last payment closes the remaining debt
+  return money_round(std::ceil(raw_payment));                     // round up so the last month covers the rest
 }
-
-
-// Interest for one month on the given balance
 
 RUB money_accrue(RUB amount, double monthly_rate) {
   if (amount == 0 || monthly_rate == 0.0) {
@@ -77,9 +71,7 @@ RUB money_accrue(RUB amount, double monthly_rate) {
 }
 
 
-// Purchasing power and inflation:
-// inflate tells how much money is needed later to buy the same goods
-// deflate tells what a future amount is worth in today money
+// Inflation over N months and back to today's prices
 
 RUB money_inflate(RUB amount, double infl_year_percent, int months) {
   if (amount == 0 || months <= 0) {
@@ -103,8 +95,6 @@ RUB money_deflate(RUB amount, double infl_year_percent, int months) {
 }
 
 
-// Basic money comparisons
-
 RUB money_min(RUB a, RUB b) {
   return a < b ? a : b;
 }
@@ -124,13 +114,12 @@ bool money_can_afford(RUB cash, RUB price) {
 }
 
 
-// Formatting scenario:
-// 1234567 becomes "1 234 567", negative values keep the leading minus
+// Group digits by three from the right
 
 std::string money_format(RUB amount) {
   bool negative = amount < 0;
   unsigned long long magnitude = 0;
-  if (negative) {                                                 // Avoid overflow when negating the minimum RUB value
+  if (negative) {                                                 // -(INT64_MIN) would overflow
     magnitude = static_cast<unsigned long long>(-(amount + 1)) + 1ULL;
   } else {
     magnitude = static_cast<unsigned long long>(amount);

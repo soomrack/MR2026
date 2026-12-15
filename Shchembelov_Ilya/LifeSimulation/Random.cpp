@@ -1,11 +1,11 @@
-#include "Random.h"                                               // Random number generation functions
+#include "Random.h"                                               // Random helpers
 
-#include <random>                                                 // Library for Mersenne Twister engine and distributions
+#include <random>                                                 // mt19937 and distributions
 
 
 namespace {
 
-std::mt19937 rng(std::random_device{}());                         // Global generator seeded from hardware entropy by default
+std::mt19937 rng(std::random_device{}());                         // Shared generator
 
 } // namespace
 

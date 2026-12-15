@@ -1,15 +1,13 @@
-#include "Bank.h"                                                 // Structs and functions for banks and accounts
+#include "Bank.h"                                                 // Bank accounts and operations
 
-#include <cstddef>                                                // Library for size_t type
-#include <cstdio>                                                 // Library for formatted console output
-#include <iostream>                                               // Library for debug console output
+#include <cstddef>                                                // size_t
+#include <cstdio>                                                 // printf
+#include <iostream>                                               // Debug output
 
 
 namespace {
 
-// Withdraw check:
-// for Debit/Deposit cash balance must cover the amount
-// for Loan total borrowed body must stay within the credit limit
+// Enough balance on Debit/Deposit, enough free limit on Loan
 
 bool can_withdraw(const Account& a, RUB amount) {
   if (amount <= 0) return false;
@@ -19,9 +17,7 @@ bool can_withdraw(const Account& a, RUB amount) {
   return a.balance >= amount;
 }
 
-// Deposit check:
-// loan overpayment above the current debt is forbidden
-// Debit/Deposit accept any positive amount
+// Cannot pay more than the remaining loan debt
 
 bool can_deposit(const Account& a, RUB amount) {
   if (amount <= 0) return false;
@@ -31,8 +27,7 @@ bool can_deposit(const Account& a, RUB amount) {
   return true;
 }
 
-// Applying withdrawal after can_withdraw passed:
-// borrowing on a Loan increases body and debt and recalculates annuity
+// Borrowing on Loan raises debt and recalculates the annuity
 
 void apply_withdraw(Account& a, RUB amount) {
   if (a.kind == AccountKind::Loan) {
@@ -47,9 +42,6 @@ void apply_withdraw(Account& a, RUB amount) {
   }
 }
 
-// Applying deposit after can_deposit passed:
-// repaying a Loan reduces current debt, own accounts increase balance
-
 void apply_deposit(Account& a, RUB amount) {
   if (a.kind == AccountKind::Loan) {
     a.balance -= amount;
@@ -57,9 +49,6 @@ void apply_deposit(Account& a, RUB amount) {
     a.balance += amount;
   }
 }
-
-// Monthly deposit interest:
-// interest is added to the savings balance and tracked in bank statistics
 
 void accrue_deposit(Account& a, Bank& b, double r_month) {
   const RUB interest = money_accrue(a.balance, r_month);
@@ -70,10 +59,8 @@ void accrue_deposit(Account& a, Bank& b, double r_month) {
   b.total_interest_paid += interest;
 }
 
-// Monthly loan interest scenario:
-// interest increases current debt
-// MFO debt cannot exceed principal * MFO_CAP_FACTOR by law
-// expired term with significant debt left triggers restructuring
+// Interest grows loan debt; MFO is capped at 3x principal.
+// If term ran out and debt is still big, extend by 5 years.
 
 void accrue_loan(Account& a, Bank& b, double r_month) {
   RUB interest = money_accrue(a.balance, r_month);
@@ -108,8 +95,6 @@ void accrue_loan(Account& a, Bank& b, double r_month) {
 } // namespace
 
 
-// Bank initialization and account management
-
 void bank_init(Bank& b, const std::string& name, bool is_mfo) {
   b.name = name;
   b.accounts.clear();
@@ -133,7 +118,7 @@ int bank_open_account(Bank& b, AccountKind kind,
   a.opened_year = year;
   a.opened_month = month;
 
-  if (kind == AccountKind::Loan) {                                // Loan starts empty, payment appears on first withdrawal
+  if (kind == AccountKind::Loan) {                                // payment is calculated on first withdrawal
     a.term_months_left = LOAN_TERM_MONTHS;
   }
 
@@ -161,8 +146,6 @@ const Account* bank_get(const Bank& b, int acc) {
 }
 
 
-// Public account operations
-
 bool bank_deposit(Bank& b, int acc, RUB amount) {
   Account* a = bank_get(b, acc);
   if (a == nullptr || !a->active) return false;
@@ -181,9 +164,7 @@ bool bank_withdraw(Bank& b, int acc, RUB amount) {
   return true;
 }
 
-// Transfer scenario:
-// both withdrawal and deposit checks run before any balance changes
-// a failed check never leaves money half-transferred
+// Check both accounts before changing any balance
 
 bool bank_transfer(Bank& b, int from, int to, RUB amount) {
   if (amount <= 0 || from == to) return false;
@@ -215,10 +196,6 @@ void bank_close_account(Bank& b, int acc) {
   #endif
 }
 
-// Penalty capitalization:
-// missed payment fine increases loan debt
-// MFO debt still cannot grow above principal * MFO_CAP_FACTOR
-
 bool bank_add_penalty(Bank& b, int acc, RUB amount) {
   Account* a = bank_get(b, acc);
   if (a == nullptr || !a->active || a->kind != AccountKind::Loan) return false;
@@ -237,7 +214,7 @@ bool bank_add_penalty(Bank& b, int acc, RUB amount) {
   return true;
 }
 
-// Monthly accrual runs before clients make their monthly loan payments
+// Runs before clients make their monthly payments
 
 void bank_accrue_monthly(Bank& b) {
   const int total = static_cast<int>(b.accounts.size());
@@ -255,8 +232,6 @@ void bank_accrue_monthly(Bank& b) {
   }
 }
 
-
-// Queries and reports
 
 RUB bank_balance(const Bank& b, int acc) {
   const Account* a = bank_get(b, acc);
