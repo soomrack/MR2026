@@ -99,12 +99,7 @@ class Pump : public ActuatorDigital { public: Pump(int p) : ActuatorDigital(p) {
 class Lamp : public ActuatorDigital { public: Lamp(int p) : ActuatorDigital(p) {} };
 class Fan : public ActuatorDigital { public: Fan(int p) : ActuatorDigital(p) {} };
 
-float getAverage(ISensor* sensors[], int count) {
-    if (count == 0) return 0;
-    float sum = 0;
-    for (int i = 0; i < count; i++) sum += sensors[i]->getValue();
-    return sum / count;
-}
+
 
 void updateAll(ISensor* sensors[], int count) {
     for (int i = 0; i < count; i++) sensors[i]->update();
@@ -129,10 +124,10 @@ bool is_ventilation_schedule() {
     unsigned long elapsed = now - last_switch;
     
     if (is_working && elapsed >= VENT_WORK_MS) {
-        is_working = false; // Закончили работать, начинаем паузу
+        is_working = false;
         last_switch = now;
     } else if (!is_working && elapsed >= VENT_PAUSE_MS) {
-        is_working = true; // Пауза закончилась, начинаем работать
+        is_working = true;
         last_switch = now;
     }
     return is_working;
@@ -152,7 +147,6 @@ void control_climate(float temp, float hum, Heater& heater, Fan& fan, bool vent_
     bool need_fan = false;
     bool need_heater = false;
 
-    // Терморегуляция
     if (temp > TEMP_MAX) {
         need_fan = true;
     } else if (temp < TEMP_MIN) {
@@ -160,7 +154,6 @@ void control_climate(float temp, float hum, Heater& heater, Fan& fan, bool vent_
         need_fan = true;
     }
 
-    // Влажность и расписание
     if (hum > HUMIDITY_AIR_MAX) need_fan = true;
     if (vent_sched) need_fan = true;
 
