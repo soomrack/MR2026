@@ -1,33 +1,37 @@
 #include <DHT.h>
 
 // ─── Пины ───────────────────────────────────────────────
-#define PIN_DHT 12
+#define PIN_DHT          12
 #define PIN_SOILHUMIDITY A1
 #define PIN_PHOTO_SENSOR A0
-#define RELAY_HEATER 4
-#define RELAY_PUMP 5
-#define RELAY_LIGHT 6
-#define RELAY_FAN 7
+#define RELAY_HEATER     4
+#define RELAY_PUMP       5
+#define RELAY_LIGHT      6
+#define RELAY_FAN        7
 
 DHT dht(PIN_DHT, DHT11);
 
-// ─── Профиль растения ───────────────────────────────────
-
+// Профиль растения 
 struct PlantProfile {
   const char* name;
-  float temp_target;      // целевая температура, °C
-  float temp_tolerance;   // допуск температуры
-  float humidity_target;  
+
+  float temp_target;
+  float temp_tolerance;
+
+  float humidity_target;
   float humidity_tolerance;
-  int soil_target;        // целевая влажность почвы (АЦП)
-  int soil_tolerance;     //ну допуск че
-  int light_target;       // целевая освещённость (АЦП)
-  int light_tolerance;    //ну допуск че
+
+  int soil_target;
+  int soil_tolerance;
+
+  int light_target;
+  int light_tolerance;
 };
 
-// ─── Профили ────────────────────────────────────────────
+// Профили
+
 const PlantProfile PROFILE_TEST = {
-  "ТЕСТ (ручная проверка)",
+  "ТЕСТ",
   /* temp_target     */ 25.0,
   /* temp_tolerance  */  1.0,
   /* hum_target      */ 45.0,
@@ -42,41 +46,43 @@ const PlantProfile PROFILE_TEST = {
 const PlantProfile PROFILE_TOMATO = {
   "Томат",
   /* temp_target     */ 24.0,
-  /* temp_tolerance  */  2.0,   // норма 22–26 °C
+  /* temp_tolerance  */  2.0,
   /* hum_target      */ 60.0,
-  /* hum_tolerance   */  5.0,   // норма 55–65 %
+  /* hum_tolerance   */  5.0,
   /* soil_target     */ 350,
-  /* soil_tolerance  */ 100,    // норма 250–450
+  /* soil_tolerance  */ 100,
   /* light_target    */ 350,
-  /* light_tolerance */ 100     // норма 250–450
+  /* light_tolerance */ 100
 };
 
 const PlantProfile PROFILE_CUCUMBER = {
   "Огурец",
   /* temp_target     */ 25.0,
-  /* temp_tolerance  */  2.0,   // норма 23–27 °C
+  /* temp_tolerance  */  2.0,
   /* hum_target      */ 75.0,
-  /* hum_tolerance   */  5.0,   // норма 70–80 %
+  /* hum_tolerance   */  5.0,
   /* soil_target     */ 375,
-  /* soil_tolerance  */ 100,    // норма 275–475
+  /* soil_tolerance  */ 100,
   /* light_target    */ 300,
-  /* light_tolerance */ 100     // норма 200–400
+  /* light_tolerance */ 100
 };
 
 const PlantProfile PROFILE_LETTUCE = {
   "Салат",
   /* temp_target     */ 18.0,
-  /* temp_tolerance  */  2.0,   // норма 16–20 °C
+  /* temp_tolerance  */  2.0,
   /* hum_target      */ 55.0,
-  /* hum_tolerance   */  5.0,   // норма 50–60 %
+  /* hum_tolerance   */  5.0,
   /* soil_target     */ 300,
-  /* soil_tolerance  */ 100,    // норма 200–400
+  /* soil_tolerance  */ 100,
   /* light_target    */ 375,
-  /* light_tolerance */ 100     // норма 275–475
+  /* light_tolerance */ 100
 };
 
+
+
 // ─── Активный профиль ───────────────────────────────────
-const PlantProfile& profile = PROFILE_TOMATO;
+const PlantProfile& profile = PROFILE_TEST;
 
 // ─── Состояние ──────────────────────────────────────────
 struct Data_parameters {
@@ -93,9 +99,7 @@ bool pump_on   = false;
 bool light_on  = false;
 bool fan_on    = false;
 
-constexpr unsigned long PAUSE_TIME_MS     = 2000;
-constexpr unsigned long DEBUG_INTERVAL_MS = 2000;
-unsigned long last_debug_ms = 0;
+int PAUSE_TIME_MS = 2000;
 
 // ─── Инициализация ──────────────────────────────────────
 void setup()
@@ -124,18 +128,32 @@ void read_sensors()
   float h = dht.readHumidity();
   float t = dht.readTemperature();
 
-  if (!isnan(h)) Parameters.humidity = h;
-  if (!isnan(t)) Parameters.temperature = t;
+  if (isnan(h)) {
+    Serial.println(F("Ошибка: DHT11 не вернул влажность"));
+  } else {
+    Parameters.humidity = h;
+  }
 
-  Parameters.soilhumidity = analogRead(PIN_SOILHUMIDITY);
-  Parameters.illumination = analogRead(PIN_PHOTO_SENSOR);
+  if (isnan(t)) {
+    Serial.println(F("Ошибка: DHT11 не вернул температуру"));
+  } else {
+    Parameters.temperature = t;
+  }
+
+  int soil = analogRead(PIN_SOILHUMIDITY);
+  if (soil == 0 || soil == 1023) {
+    Serial.println(F("Предупреждение: датчик почвы на краю диапазона"));
+  }
+  Parameters.soilhumidity = soil;
+
+  int light = analogRead(PIN_PHOTO_SENSOR);
+  if (light == 0 || light == 1023) {
+    Serial.println(F("Предупреждение: фотосенсор на краю диапазона"));
+  }
+  Parameters.illumination = light;
 }
 
-// ─── Вспомогательная логика «цель ± допуск» ─────────────
-// Возвращает:
-//   -1 — ниже нормы (нужно поднять)
-//    0 — в норме
-//   +1 — выше нормы (нужно опустить)
+//Вспомогательная логика «цель ± допуск»
 int deviation_state(float value, float target, float tolerance)
 {
   if (value < target - tolerance) return -1;
@@ -144,7 +162,6 @@ int deviation_state(float value, float target, float tolerance)
 }
 
 // ─── Температура ────────────────────────────────────────
-// Возвращает true, если вентилятор нужен для охлаждения.
 bool regulate_temperature()
 {
   int state = deviation_state(
@@ -153,21 +170,25 @@ bool regulate_temperature()
       profile.temp_tolerance);
 
   if (state < 0) {
-    // Холодно — греть
     heater_on = true;
   } else if (state > 0) {
-    // Жарко — охлаждать
     heater_on = false;
-  } else {
-    // В норме — ничего не трогаем (гистерезис через состояние)
   }
 
-  digitalWrite(RELAY_HEATER, heater_on ? HIGH : LOW);
-  return state > 0;
+  if (heater_on) {
+    digitalWrite(RELAY_HEATER, HIGH);
+  } else {
+    digitalWrite(RELAY_HEATER, LOW);
+  }
+
+  if (state > 0) {
+    return true;
+  } else {
+    return false;
+  }
 }
 
-// ─── Влажность воздуха ──────────────────────────────────
-// Возвращает true, если вентилятор нужен для проветривания.
+//Влажность воздуха
 bool regulate_humidity()
 {
   int state = deviation_state(
@@ -175,17 +196,26 @@ bool regulate_humidity()
       profile.humidity_target,
       profile.humidity_tolerance);
 
-  return state > 0;  // влажно — нужен вентилятор
+  if (state > 0) {
+    return true;
+  } else {
+    return false;
+  }
 }
 
-// ─── Вентилятор: арбитраж ───────────────────────────────
+//Вентилятор
 void regulate_fan(bool need_by_temperature, bool need_by_humidity)
 {
   fan_on = need_by_temperature || need_by_humidity;
-  digitalWrite(RELAY_FAN, fan_on ? HIGH : LOW);
+
+  if (fan_on) {
+    digitalWrite(RELAY_FAN, HIGH);
+  } else {
+    digitalWrite(RELAY_FAN, LOW);
+  }
 }
 
-// ─── Почва ──────────────────────────────────────────────
+//Почва
 void regulate_soil()
 {
   int state = deviation_state(
@@ -194,16 +224,19 @@ void regulate_soil()
       profile.soil_tolerance);
 
   if (state < 0) {
-    pump_on = true;   // сухо — полить
+    pump_on = true;
   } else if (state > 0) {
-    pump_on = false;  // мокро — не поливать
+    pump_on = false;
   }
-  // в норме — не трогаем
 
-  digitalWrite(RELAY_PUMP, pump_on ? HIGH : LOW);
+  if (pump_on) {
+    digitalWrite(RELAY_PUMP, HIGH);
+  } else {
+    digitalWrite(RELAY_PUMP, LOW);
+  }
 }
 
-// ─── Освещение ──────────────────────────────────────────
+// Освещение
 void regulate_light()
 {
   int state = deviation_state(
@@ -212,88 +245,22 @@ void regulate_light()
       profile.light_tolerance);
 
   if (state < 0) {
-    light_on = true;   // темно — включить лампу
+    light_on = true;
   } else if (state > 0) {
-    light_on = false;  // светло — выключить
+    light_on = false;
   }
-  // в норме — не трогаем
 
-  digitalWrite(RELAY_LIGHT, light_on ? HIGH : LOW);
+  if (light_on) {
+    digitalWrite(RELAY_LIGHT, HIGH);
+  } else {
+    digitalWrite(RELAY_LIGHT, LOW);
+  }
 }
 
-// ─── Отладка ────────────────────────────────────────────
-void print_range(const char* label, float value, float target, float tol,
-                 const char* unit)
-{
-  Serial.print(label);
-  Serial.print(F(": "));
-  Serial.print(value, 1);
-  Serial.print(unit);
-  Serial.print(F("  норма "));
-  Serial.print(target - tol, 1);
-  Serial.print(F("–"));
-  Serial.print(target + tol, 1);
-  Serial.print(unit);
-}
 
-void debug_print()
-{
-  Serial.println(F("──────────────"));
-  Serial.print(F("Профиль: "));
-  Serial.println(profile.name);
-
-  // Температура
-  print_range("T", Parameters.temperature,
-              profile.temp_target, profile.temp_tolerance, " C");
-  int t_state = deviation_state(Parameters.temperature,
-                                profile.temp_target, profile.temp_tolerance);
-  if (t_state < 0)      Serial.println(F("  → нужно ТЕПЛЕЕ (обогрев)"));
-  else if (t_state > 0) Serial.println(F("  → нужно ХОЛОДНЕЕ (вентилятор)"));
-  else                  Serial.println(F("  → норма"));
-
-  // Влажность воздуха
-  print_range("H", Parameters.humidity,
-              profile.humidity_target, profile.humidity_tolerance, " %");
-  int h_state = deviation_state(Parameters.humidity,
-                                profile.humidity_target, profile.humidity_tolerance);
-  if (h_state > 0)      Serial.println(F("  → нужно СУШЕ (вентилятор)"));
-  else if (h_state < 0) Serial.println(F("  → слишком сухо"));
-  else                  Serial.println(F("  → норма"));
-
-  // Почва
-  Serial.print(F("S: "));
-  Serial.print(Parameters.soilhumidity);
-  Serial.print(F("  норма "));
-  Serial.print(profile.soil_target - profile.soil_tolerance);
-  Serial.print(F("–"));
-  Serial.print(profile.soil_target + profile.soil_tolerance);
-  int s_state = deviation_state(Parameters.soilhumidity,
-                                profile.soil_target, profile.soil_tolerance);
-  if (s_state < 0)      Serial.println(F("  → нужно ПОЛИТЬ"));
-  else if (s_state > 0) Serial.println(F("  → слишком мокро"));
-  else                  Serial.println(F("  → норма"));
-
-  // Освещённость
-  Serial.print(F("L: "));
-  Serial.print(Parameters.illumination);
-  Serial.print(F("  норма "));
-  Serial.print(profile.light_target - profile.light_tolerance);
-  Serial.print(F("–"));
-  Serial.print(profile.light_target + profile.light_tolerance);
-  int l_state = deviation_state(Parameters.illumination,
-                                profile.light_target, profile.light_tolerance);
-  if (l_state < 0)      Serial.println(F("  → нужно СВЕТЛЕЕ"));
-  else if (l_state > 0) Serial.println(F("  → слишком светло"));
-  else                  Serial.println(F("  → норма"));
-
-  // Реле
-  Serial.print(F("HEATER: ")); Serial.println(heater_on ? F("ВКЛ") : F("выкл"));
-  Serial.print(F("FAN:    ")); Serial.println(fan_on    ? F("ВКЛ") : F("выкл"));
-  Serial.print(F("PUMP:   ")); Serial.println(pump_on   ? F("ВКЛ") : F("выкл"));
-  Serial.print(F("LIGHT:  ")); Serial.println(light_on  ? F("ВКЛ") : F("выкл"));
-}
-
-// ─── Основной цикл ──────────────────────────────────────
+delay(PAUSE_TIME_MS);
+println ("==ПУСК==")
+// Основной цикл
 void loop()
 {
   read_sensors();
@@ -304,12 +271,6 @@ void loop()
 
   regulate_soil();
   regulate_light();
-
-  unsigned long now = millis();
-  if (now - last_debug_ms >= DEBUG_INTERVAL_MS) {
-    last_debug_ms = now;
-    debug_print();
-  }
 
   delay(PAUSE_TIME_MS);
 }
