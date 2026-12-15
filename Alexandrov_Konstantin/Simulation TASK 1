@@ -12,6 +12,7 @@ using Percent = float;
 
 struct Car {
 	Exist Hudai;
+	Exist BMW;
 	RUB car_spend;
 	RUB car_price;
 };
@@ -94,9 +95,11 @@ struct Person {
 	RUB beauty;
 	Exist dead;
 	Exist depression;
+	Exist relationship;
 };
 
 struct Person alice;
+struct Person bob;
 
 struct World {
 	Percent inflation;
@@ -150,6 +153,7 @@ void alice_init() {
 	alice.tax.deduction = 0;
 	alice.dead = false;
 	alice.depression = false;
+	alice.relationship = false;
 
 	alice.pvz.active = false;
 	alice.pvz.start_cost = 160'800;
@@ -180,6 +184,27 @@ void alice_init() {
 	inflation.salary = 1;
 }
 
+void bob_init() {
+
+	bob.cash = 500'000;
+	bob.salary = 130'000;
+	bob.bank.Alfa_deposit = 10'000;
+	bob.bank.BSPB_deposit = 5'000;
+	bob.bank.CB_key_rate = 0.14;
+	bob.health = 1.00;
+	bob.mood = 1.00;
+	bob.tax.ndfl_rate = 0.13;
+	bob.tax.ndfl_paid = 0;
+	bob.tax.deduction = 0;
+	bob.dead = false;
+	bob.depression = false;
+	bob.relationship = false;
+
+	bob.car.Hudai = true;
+	bob.car.car_spend = 0;
+	bob.car.car_price = 3'000'000;
+}
+
 void alice_pvz_open() {
 	if (alice.pvz.active == false and alice.cash >= alice.pvz.start_cost) {
 		alice.cash -= alice.pvz.start_cost;
@@ -197,8 +222,10 @@ void alice_pvz_month() {
 	alice.pvz.turnover_rub = rand_rub(5'000'000, 8'000'000);
 	alice.pvz.returns_income = (alice.pvz.turnover_items * 0.05) * 15;
 
-	RUB income = alice.pvz.turnover_rub * alice.pvz.tariff + alice.pvz.returns_income + alice.pvz.extra_income;
-	RUB expense = alice.pvz.monthly_rent + alice.pvz.monthly_utilities + alice.pvz.monthly_salary;
+	RUB income = alice.pvz.turnover_rub * alice.pvz.tariff + alice.pvz.returns_income 
+		+ alice.pvz.extra_income;
+	RUB expense = alice.pvz.monthly_rent + alice.pvz.monthly_utilities 
+		+ alice.pvz.monthly_salary;
 	RUB tax = income * alice.pvz.tax_rate;
 
 	RUB support = 0;
@@ -283,20 +310,50 @@ void bank_system(const int year, const int month) {
 	alice.bank.BSPB_credit_rate = alice.bank.CB_key_rate + 0.06;
 }
 
+void relationships(const int year, const int month) {
+	if (year == 2029 and month == 6) {
+		if (alice.dead == false and bob.dead == false
+			and alice.depression == false and bob.depression == false) {
+			alice.relationship = true;
+			bob.relationship = true;
+			printf("Alice and Bob started dating\n");
+		}
+	}
+
+	if (alice.relationship == true) {
+		if (alice.dead == true or bob.dead == true
+			or alice.depression == true or bob.depression == true) {
+			alice.relationship = false;
+			bob.relationship = false;
+			if (alice.dead == false and alice.depression == false) {
+				alice.mood -= 0.2;
+			}
+			if (bob.dead == false and bob.depression == false) {
+				bob.mood -= 0.2;
+			}
+			printf("Alice and Bob broke up\n");
+		}
+	}
+}
+
 void alice_deposit_reserve(RUB total) {
 
-	if (alice.bank.Alfa_deposit_rate <= alice.bank.BSPB_deposit_rate and total < alice.bank.Alfa_deposit) {
+	if (alice.bank.Alfa_deposit_rate <= alice.bank.BSPB_deposit_rate and 
+		total < alice.bank.Alfa_deposit) {
 		alice.bank.Alfa_deposit -= total;
 	}
-	else if (alice.bank.Alfa_deposit_rate >= alice.bank.BSPB_deposit_rate and total < alice.bank.BSPB_deposit) {
+	else if (alice.bank.Alfa_deposit_rate >= alice.bank.BSPB_deposit_rate and 
+		total < alice.bank.BSPB_deposit) {
 		alice.bank.BSPB_deposit -= total;
 	}
-	else if (alice.bank.Alfa_deposit_rate <= alice.bank.BSPB_deposit_rate and total < alice.bank.Alfa_deposit + alice.bank.BSPB_deposit) {
+	else if (alice.bank.Alfa_deposit_rate <= alice.bank.BSPB_deposit_rate and 
+		total < alice.bank.Alfa_deposit + alice.bank.BSPB_deposit) {
 		total = total - alice.bank.Alfa_deposit;
 		alice.bank.Alfa_deposit = 0;
 		alice.bank.BSPB_deposit -= total;
 	}
-	else if (alice.bank.Alfa_deposit_rate >= alice.bank.BSPB_deposit_rate and total < alice.bank.Alfa_deposit + alice.bank.BSPB_deposit) {
+	else if (alice.bank.Alfa_deposit_rate >= alice.bank.BSPB_deposit_rate and 
+		total < alice.bank.Alfa_deposit + alice.bank.BSPB_deposit) {
 		total = total - alice.bank.BSPB_deposit;
 		alice.bank.BSPB_deposit = 0;
 		alice.bank.Alfa_deposit -= total;
@@ -344,15 +401,14 @@ void alice_taxrefund(const int year, const int month) {
 	}
 }
 
-void alice_sell_car() {
+void alice_car_sold_reserve(RUB total) {
 
-	if (alice.car.Hudai == true) {
-		alice.cash += alice.car.car_price;
-		alice.car.Hudai = false;
-		alice.car.car_spend += alice.car.car_price;
-		alice.mood -= 0.19;
-		printf("Alice sold the car for %llu\n", alice.car.car_price);
-	}
+	alice.cash += alice.car.car_price;
+	alice.car.Hudai = false;
+	alice.mood -= 0.2;
+	printf("Alice sold the car for %llu\n", alice.car.car_price);
+
+	alice.cash -= total;
 }
 
 void alice_rent_out(const int year, const int month) {
@@ -436,27 +492,25 @@ void alice_mortgage() {
 			alice.home.mortgage -= body_paid;
 			alice.home.mortgage_month_left -= 1;
 		}
-		else if (alice.cash < alice.home.mortgage_paid and alice.bank.Alfa_deposit + alice.bank.BSPB_deposit >= alice.home.mortgage_paid) {
+		else if (alice.cash < alice.home.mortgage_paid and alice.bank.Alfa_deposit 
+			+ alice.bank.BSPB_deposit >= alice.home.mortgage_paid) {
 			alice_deposit_reserve(alice.home.mortgage_paid);
 			alice.home.mortgage_total_paid += alice.home.mortgage_paid;
 			alice.home.mortgage_interest_paid += bank_percent;
 			alice.home.mortgage -= body_paid;
 			alice.home.mortgage_month_left -= 1;
 		}
+		else if (alice.car.Hudai == true
+			and alice.car.car_price >= alice.home.mortgage_paid) {
+			alice_car_sold_reserve(alice.home.mortgage_paid);
+			alice.home.mortgage_total_paid += alice.home.mortgage_paid;
+			alice.home.mortgage_interest_paid += bank_percent;
+			alice.home.mortgage -= body_paid;
+			alice.home.mortgage_month_left -= 1;
+		}
 		else {
-			alice_sell_car();
-
-			if (alice.cash >= alice.home.mortgage_paid) {
-				alice.cash -= alice.home.mortgage_paid;
-				alice.home.mortgage_total_paid += alice.home.mortgage_paid;
-				alice.home.mortgage_interest_paid += bank_percent;
-				alice.home.mortgage -= body_paid;
-				alice.home.mortgage_month_left -= 1;
-			}
-			else {
-				alice.cash = 0;
-				printf("Alice bankrot\n");
-			}
+			alice.cash = 0;
+			printf("Alice bankrot\n");
 		}
 
 		if (alice.home.mortgage < 0) {
@@ -472,8 +526,10 @@ void alice_mortgage() {
 
 void alice_deposit(const int year, const int month) {
 
-	alice.bank.Alfa_deposit = ((alice.bank.Alfa_deposit_rate * alice.bank.Alfa_deposit) / 12) + alice.bank.Alfa_deposit;
-	alice.bank.BSPB_deposit = ((alice.bank.BSPB_deposit_rate * alice.bank.BSPB_deposit) / 12) + alice.bank.BSPB_deposit;
+	alice.bank.Alfa_deposit = ((alice.bank.Alfa_deposit_rate * alice.bank.Alfa_deposit) / 12) 
+		+ alice.bank.Alfa_deposit;
+	alice.bank.BSPB_deposit = ((alice.bank.BSPB_deposit_rate * alice.bank.BSPB_deposit) / 12) 
+		+ alice.bank.BSPB_deposit;
 
 	if (alice.cash > 0) {
 		int ostatok = alice.cash * 0.25;
@@ -609,7 +665,8 @@ void alice_pet(const int year, const int month) {
 		inflation.pet -= 1.01 * russia.inflation;
 	}
 
-	if (alice.mood < 0.7 and alice.cash >(toys_cost + pet_cost + petfood_cost) and alice.pet.pet_alive == false) {
+	if (alice.mood < 0.7 and alice.cash >(toys_cost + pet_cost + petfood_cost) and 
+		alice.pet.pet_alive == false) {
 		alice.pet.pet_alive = true;
 		alice.cash -= pet_cost;
 	}
@@ -620,14 +677,22 @@ void alice_pet(const int year, const int month) {
 		alice.mood += 0.02;
 		alice.pet.pet_YO += 1;
 	}
-	else if (alice.pet.pet_alive == true and alice.cash < toys_cost + petfood_cost and alice.bank.Alfa_deposit + alice.bank.BSPB_deposit >= toys_cost + petfood_cost) {
+	else if (alice.pet.pet_alive == true and alice.cash < toys_cost + petfood_cost and 
+		alice.bank.Alfa_deposit + alice.bank.BSPB_deposit >= toys_cost + petfood_cost) {
 		alice_deposit_reserve(toys_cost + petfood_cost);
 		alice.mood += 0.02;
 		alice.pet.pet_YO += 1;
+	} 
+	else if (alice.pet.pet_alive == true and alice.cash < toys_cost + petfood_cost
+		and alice.car.Hudai == true and alice.car.car_price >= toys_cost + petfood_cost) {
+		alice_car_sold_reserve(toys_cost + petfood_cost);
+		alice.mood += 0.02;
+		alice.pet.pet_YO += 1;
 	}
-	else if (alice.pet.pet_alive == true and alice.cash < toys_cost + petfood_cost and alice.bank.Alfa_deposit + alice.bank.BSPB_deposit < toys_cost + petfood_cost) {
+	else if (alice.pet.pet_alive == true and alice.cash < toys_cost + petfood_cost and 
+		alice.bank.Alfa_deposit + alice.bank.BSPB_deposit < toys_cost + petfood_cost) {
 		alice.pet.pet_alive = false;
-		alice.mood -= 0.19;
+		alice.mood -= 0.2;
 	}
 
 	if (chance(1) and alice.pet.pet_alive == true) {
@@ -670,6 +735,11 @@ void alice_food(const int year, const int month) {
 	}
 	else if (alice.bank.Alfa_deposit + alice.bank.BSPB_deposit >= food_cost) {
 		alice_deposit_reserve(food_cost);
+		total += food_cost;
+	}
+	else if (alice.cash < food_cost and alice.car.Hudai == true
+		and alice.car.car_price >= food_cost) {
+		alice_car_sold_reserve(food_cost);
 		total += food_cost;
 	}
 	else {
@@ -782,7 +852,8 @@ void alice_beauty(const int year, const int month) {
 		alice.health += 0.01;
 		alice.mood += 0.01;
 	}
-	else if ((month == 3 || month == 9) and alice.bank.Alfa_deposit + alice.bank.BSPB_deposit >= boots_cost) {
+	else if ((month == 3 || month == 9) and alice.bank.Alfa_deposit 
+		+ alice.bank.BSPB_deposit >= boots_cost) {
 		alice_deposit_reserve(boots_cost);
 		total += boots_cost;
 		alice.health += 0.01;
@@ -858,6 +929,44 @@ void alice_mood_seasons(const int year, const int month) {
 
 	if (month == 6) {
 		alice.mood += 0.04;
+	}
+}
+
+void alice_relationship(const int year, const int month) {
+
+	if (alice.relationship == false) {
+		return;
+	}
+
+	// Вкусняшки Бобу
+	RUB cost = 2'000 * inflation.food;
+	if (chance(5)) {
+		cost = 5'000 * inflation.food;
+	}
+	if (chance(1)) {
+		cost = 20'000 * inflation.food;
+	}
+
+	if (alice.cash >= cost) {
+		alice.cash -= cost;
+		alice.mood += 0.05;
+	}
+	else {
+		alice.mood -= 0.02;
+	}
+
+	// Свидание раз в 2 месяца
+	if (month % 2 == 0) {
+		if (alice.cash >= 10'000 and bob.cash >= 10'000) {
+			alice.cash -= 10'000;
+			bob.cash -= 10'000;
+			alice.mood += 0.05;
+			bob.mood += 0.05;
+		}
+		else {
+			alice.mood -= 0.05;
+			bob.mood -= 0.05;
+		}
 	}
 }
 
@@ -962,16 +1071,8 @@ void alice_health(const int year, const int month) {
 		alice.health = 1.0;
 	}
 
-	if (alice.health < 0.0) {
-		alice.health = 0.0;
-	}
-
 	if (alice.mood > 1.0) {
 		alice.mood = 1.0;
-	}
-
-	if (alice.mood < 0.0) {
-		alice.mood = 0.0;
 	}
 
 	if (alice.health <= 0.0) {
@@ -981,6 +1082,566 @@ void alice_health(const int year, const int month) {
 
 	if (alice.mood <= 0.0) {
 		alice.depression = true;
+	}
+}
+
+void bob_salary(const int year, const int month) {
+
+	Percent box = inflation.salary;
+
+	if (chance(5)) {
+		inflation.salary += 0.01 * russia.inflation;
+	}
+
+	if (chance(1)) {
+		inflation.salary -= 0.01 * russia.inflation;
+	}
+	if (inflation.salary > 1.5) {
+		inflation.salary -= 0.01;
+	}
+	if (inflation.salary < 0.0) {
+		inflation.salary = 0.0;
+	}
+
+	if (year % 3 == 0 and month == 9) {
+		bob.salary = bob.salary + 5'000;
+	}
+
+	bob.salary = bob.salary * (1 + inflation.salary - box);
+	bob.cash += bob.salary - bob.salary * bob.tax.ndfl_rate;
+	bob.tax.ndfl_paid += bob.salary * bob.tax.ndfl_rate;
+
+	if (month != 7 and bob.mood > 0.5) {
+		bob.cash += 10'000 * bob.health;
+		bob.mood -= 0.02;
+	}
+}
+
+void bob_taxrefund(const int year, const int month) {
+	if (month == 9 and bob.tax.ndfl_paid >= bob.tax.deduction) {
+		bob.cash += bob.tax.deduction;
+	}
+	else if (month == 9 and bob.tax.ndfl_paid < bob.tax.deduction) {
+		bob.cash += bob.tax.deduction - bob.tax.ndfl_paid;
+	}
+}
+
+void bob_bank_system(const int year, const int month) {
+
+	if (bob.bank.CB_key_rate > 0.14) {
+		if (chance(5)) {
+			bob.bank.CB_key_rate -= 0.01;
+		}
+	}
+	else if (bob.bank.CB_key_rate < 0.14) {
+		if (chance(5)) {
+			bob.bank.CB_key_rate += 0.01;
+		}
+	}
+
+	if (chance(1)) {
+		bob.bank.CB_key_rate += 0.01;
+	}
+	if (chance(1)) {
+		bob.bank.CB_key_rate -= 0.01;
+	}
+
+	if (bob.bank.CB_key_rate < 0.10) {
+		bob.bank.CB_key_rate = 0.10;
+	}
+	if (bob.bank.CB_key_rate > 0.20) {
+		bob.bank.CB_key_rate = 0.20;
+	}
+
+	bob.bank.Alfa_deposit_rate = bob.bank.CB_key_rate - 0.01;
+	bob.bank.Alfa_credit_rate = bob.bank.CB_key_rate + 0.03;
+
+	bob.bank.BSPB_deposit_rate = bob.bank.CB_key_rate - 0.02;
+	bob.bank.BSPB_credit_rate = bob.bank.CB_key_rate + 0.06;
+}
+
+void bob_deposit(const int year, const int month) {
+
+	bob.bank.Alfa_deposit = ((bob.bank.Alfa_deposit_rate * bob.bank.Alfa_deposit) / 12) 
+		+ bob.bank.Alfa_deposit;
+	bob.bank.BSPB_deposit = ((bob.bank.BSPB_deposit_rate * bob.bank.BSPB_deposit) / 12) 
+		+ bob.bank.BSPB_deposit;
+
+	if (bob.cash > 0) {
+		int ostatok = bob.cash * 0.25;
+		if (bob.cash >= bob.salary) {
+			bob.cash -= ostatok;
+			if (bob.bank.Alfa_deposit_rate >= bob.bank.BSPB_deposit_rate) {
+				bob.bank.Alfa_deposit += ostatok;
+			}
+			else {
+				bob.bank.BSPB_deposit += ostatok;
+			}
+		}
+	}
+}
+
+
+void bob_deposit_reserve(RUB total) {
+
+	if (bob.bank.Alfa_deposit_rate <= bob.bank.BSPB_deposit_rate and total < bob.bank.Alfa_deposit) {
+		bob.bank.Alfa_deposit -= total;
+	}
+	else if (bob.bank.Alfa_deposit_rate >= bob.bank.BSPB_deposit_rate and total < bob.bank.BSPB_deposit) {
+		bob.bank.BSPB_deposit -= total;
+	}
+	else if (bob.bank.Alfa_deposit_rate <= bob.bank.BSPB_deposit_rate and total < bob.bank.Alfa_deposit + bob.bank.BSPB_deposit) {
+		total = total - bob.bank.Alfa_deposit;
+		bob.bank.Alfa_deposit = 0;
+		bob.bank.BSPB_deposit -= total;
+	}
+	else if (bob.bank.Alfa_deposit_rate >= bob.bank.BSPB_deposit_rate and total < bob.bank.Alfa_deposit + bob.bank.BSPB_deposit) {
+		total = total - bob.bank.BSPB_deposit;
+		bob.bank.BSPB_deposit = 0;
+		bob.bank.Alfa_deposit -= total;
+	}
+	else {
+		bob_sell_car();
+	}
+}
+
+void bob_utilities(const int year, const int month) {
+
+	RUB heating_cost = 3'000 * inflation.food;
+	RUB water_cost = 2'000 * inflation.food;
+	RUB electricity = 1'500 * inflation.food;
+
+	if (chance(20)) {
+		inflation.food += 1.01 * russia.inflation;
+	}
+
+	if (chance(5)) {
+		inflation.food -= 1.01 * russia.inflation;
+	}
+
+	if (chance(1)) {
+		inflation.food -= 1.01 * russia.inflation;
+	}
+
+	RUB total = water_cost + electricity;
+
+	if (month == 10 || month == 11 || month == 12 ||
+		month == 1 || month == 2 || month == 3 || month == 4) {
+		total += heating_cost;
+	}
+
+	if (bob.cash >= total) {
+		bob.cash -= total;
+		bob.home.utilities += total;
+	}
+	else if (bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= total) {
+		bob_deposit_reserve(total);
+		bob.home.utilities += total;
+	}
+	else {
+		bob.mood -= 0.04;
+		bob.health -= 0.05;
+		printf("bob sveta i tepla nema\n");
+		return;
+	}
+}
+
+void bob_sell_car() {
+
+	if (bob.car.Hudai == true) {
+		bob.cash += bob.car.car_price;
+		bob.car.Hudai = false;
+		bob.mood -= 0.19;
+		printf("Bob sold the BMW for %llu\n", bob.car.car_price);
+	}
+}
+
+void bob_car(const int year, const int month) {
+
+	RUB oil_cost = 20'000 * inflation.car;
+	RUB tires_cost = 8'000 * inflation.car;
+	RUB TI_cost = 20'000 * inflation.car;
+	RUB insurance_cost = 10'000 * inflation.car;
+	RUB wash_cost = 2'000 * inflation.car;
+	RUB Metro = 1'500 * inflation.car;
+
+	bob.tax.transport_tax = 10'500;
+
+	if (chance(20)) {
+		inflation.car += 1.01 * russia.inflation;
+	}
+
+	if (chance(5)) {
+		inflation.car -= 1.01 * russia.inflation;
+	}
+
+	if (chance(1)) {
+		inflation.car -= 1.01 * russia.inflation;
+	}
+
+	RUB total = oil_cost;
+
+	if (bob.car.Hudai == 1) {
+
+		if (month == 11 || month == 2) {
+			total += tires_cost;
+		}
+
+		if (month == 6) {
+			total += TI_cost;
+		}
+
+		if (month == 9) {
+			total += insurance_cost;
+		}
+
+		if (month % 2 == 0) {
+			total += wash_cost;
+		}
+
+		if (bob.cash >= total) {
+			bob.cash -= total;
+			bob.car.car_spend += total;
+			bob.car.Hudai = true;
+			bob.mood += 0.1;
+		}
+		else if (bob.cash < total and bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= total) {
+			bob_deposit_reserve(total);
+			bob.car.car_spend += total;
+			bob.car.Hudai = true;
+			bob.mood += 0.1;
+		}
+		else {
+			bob.car.Hudai = false;
+		}
+	}
+
+	if (bob.cash > Metro and bob.car.Hudai == false) {
+		bob.cash -= Metro;
+		bob.health -= 0.01;
+	}
+	else if (bob.cash < Metro and bob.car.Hudai == false) {
+		bob.mood -= 0.03;
+	}
+}
+
+void bob_food(const int year, const int month) {
+
+	RUB food_cost = 20'000 * inflation.food;
+	RUB coffee_cost = 1'000 * inflation.food;
+	RUB shaurma_cost = 4'000 * inflation.food;
+	RUB delivery_cost = 5'000 * inflation.food;
+
+	if (chance(20)) {
+		inflation.food += 1.01 * russia.inflation;
+	}
+	if (chance(5)) {
+		inflation.food -= 1.01 * russia.inflation;
+	}
+	if (chance(1)) {
+		inflation.food -= 1.01 * russia.inflation;
+	}
+
+	RUB total = 0;
+
+	if (bob.cash >= food_cost) {
+		bob.cash -= food_cost;
+		total += food_cost;
+	}
+	else if (bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= food_cost) {
+		bob_deposit_reserve(food_cost);
+		total += food_cost;
+	}
+	else {
+		bob.mood -= 0.09;
+		bob.health -= 0.05;
+	}
+
+	if (bob.cash >= coffee_cost) {
+		bob.cash -= coffee_cost;
+		total += coffee_cost;
+	}
+	else if (bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= coffee_cost) {
+		bob_deposit_reserve(coffee_cost);
+		total += coffee_cost;
+	}
+
+	if (bob.cash >= shaurma_cost) {
+		bob.cash -= shaurma_cost;
+		total += shaurma_cost;
+		bob.mood += 0.01;
+	}
+	else if (bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= shaurma_cost) {
+		bob_deposit_reserve(shaurma_cost);
+		total += shaurma_cost;
+	}
+
+	if (month % 2 == 0 and bob.cash >= delivery_cost) {
+		bob.cash -= delivery_cost;
+		total += delivery_cost;
+		bob.mood += 0.01;
+		bob.health += 0.01;
+	}
+	else if (bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= delivery_cost) {
+		bob_deposit_reserve(delivery_cost);
+		total += delivery_cost;
+	}
+	bob.food += total;
+	total = 0;
+}
+
+void bob_beauty(const int year, const int month) {
+
+	RUB leather_jacket_cost = 15'000 * inflation.beauty;
+	RUB care_cost = 2'000 * inflation.beauty;
+
+	if (chance(20)) {
+		inflation.beauty += 1.01 * russia.inflation;
+	}
+	if (chance(5)) {
+		inflation.beauty -= 1.01 * russia.inflation;
+	}
+	if (chance(1)) {
+		inflation.beauty -= 1.01 * russia.inflation;
+	}
+
+	RUB total = 0;
+
+	if (bob.cash >= care_cost) {
+		bob.cash -= care_cost;
+		total += care_cost;
+		bob.mood += 0.02;
+	}
+	else if (bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= care_cost) {
+		bob_deposit_reserve(care_cost);
+		total += care_cost;
+		bob.mood += 0.01;
+	}
+	else {
+		bob.mood -= 0.04;
+	}
+
+	if (month == 11 and bob.cash >= leather_jacket_cost) {
+		bob.cash -= leather_jacket_cost;
+		total += leather_jacket_cost;
+		bob.health += 0.05;
+		bob.mood += 0.05;
+	}
+	else if (month == 11 and bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= leather_jacket_cost) {
+		bob_deposit_reserve(leather_jacket_cost);
+		total += leather_jacket_cost;
+		bob.health += 0.05;
+		bob.mood += 0.05;
+	}
+	else {
+		bob.mood -= 0.02;
+		bob.health -= 0.1;
+	}
+
+	bob.beauty += total;
+}
+
+void bob_mood_seasons(const int year, const int month) {
+	if (month == 12 || month == 1 || month == 2) {
+		bob.mood -= 0.01;
+		bob.health -= 0.02;
+	}
+
+	if (month == 3 || month == 4 || month == 5) {
+		bob.mood += 0.03;
+		bob.health += 0.02;
+	}
+
+	if (month == 6 || month == 7 || month == 8) {
+		bob.mood += 0.02;
+		bob.health += 0.03;
+	}
+
+	if (month == 9 || month == 10 || month == 11) {
+		bob.mood -= 0.03;
+		bob.health -= 0.02;
+	}
+
+	if (month == 6) { //happy birthday
+		bob.mood += 0.04;
+	}
+}
+
+void bob_sport(const int year, const int month) {
+
+	RUB fitness_cost = 5'000 * inflation.health;
+	RUB sport_food_cost = 8'000 * inflation.food;
+	RUB total = fitness_cost + sport_food_cost;
+
+	if (bob.cash >= total) {
+		bob.cash -= total;
+		bob.health += 0.02;
+		bob.mood += 0.02;
+	}
+	else if (bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= total) {
+		bob_deposit_reserve(total);
+		bob.health += 0.02;
+		bob.mood += 0.02;
+	}
+	else {
+		bob.mood -= 0.03;
+		bob.health -= 0.02;
+	}
+
+	if (chance(3)) {
+		bob.health -= 0.05;
+		bob.mood -= 0.02;
+		RUB injury = rand_rub(5'000, 20'000);
+		if (bob.cash >= injury) {
+			bob.cash -= injury;
+			bob.tax.deduction += injury;
+			bob.health += 0.02;
+		}
+		else if (bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= injury) {
+			bob_deposit_reserve(injury);
+			bob.tax.deduction += injury;
+			bob.health += 0.02;
+		}
+		else {
+			bob.health -= 0.03;
+			bob.mood -= 0.03;
+		}
+	}
+}
+
+void bob_relationship(const int year, const int month) {
+
+	if (bob.relationship == false) {
+		return;
+	}
+
+	// Цветы Алисе
+	RUB cost = 3'000 * inflation.beauty;
+
+	if (bob.cash >= cost) {
+		bob.cash -= cost;
+		alice.mood += 0.02;
+		bob.mood += 0.02;
+
+		if (chance(5)) {
+			alice.mood -= 0.01;
+			bob.mood += 0.02;
+		}
+		if (chance(1)) {
+			alice.mood -= 0.02;
+			bob.mood += 0.04;
+		}
+	}
+	else {
+		bob.mood -= 0.02;
+	}
+
+	// Ссора
+	if (chance(5)) {
+		alice.mood -= 0.05;
+		bob.mood -= 0.05;
+	}
+}
+
+void bob_health(const int year, const int month) {
+
+	RUB doctor_cost = 1'000 * inflation.health;
+	RUB pills_cost = 5'000 * inflation.health;
+
+	RUB total = doctor_cost + pills_cost;
+
+	if (chance(20)) {
+		inflation.health += 1.01 * russia.inflation;
+	}
+	if (chance(5)) {
+		inflation.health -= 1.01 * russia.inflation;
+	}
+	if (chance(1)) {
+		inflation.health -= 1.01 * russia.inflation;
+	}
+
+	if (chance(3)) {
+		bob.health -= 0.03;
+		if (bob.cash >= total) {
+			bob.cash -= total;
+			bob.tax.deduction += total;
+			bob.health += 0.03;
+			bob.mood += 0.01;
+		}
+		else if (bob.cash < total and bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= total) {
+			bob_deposit_reserve(total);
+			bob.health += 0.03;
+			bob.mood += 0.01;
+		}
+		else {
+			bob.mood -= 0.04;
+		}
+	}
+
+	if (chance(1)) {
+
+		bob.health -= 0.15;
+		RUB hospital = rand_rub(20'000, 100'000);
+		if (bob.cash >= hospital) {
+			bob.cash -= hospital;
+			bob.tax.deduction += hospital;
+			bob.health += 0.15;
+		}
+		else if (bob.cash < hospital and bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= hospital) {
+			bob_deposit_reserve(hospital);
+			bob.cash -= hospital;
+			bob.tax.deduction += hospital;
+			bob.health += 0.15;
+		}
+		else {
+			bob.health -= 0.9;
+			bob.mood -= 0.29;
+		}
+	}
+
+	if (bob.health <= 0.60) {
+		if (bob.cash >= total) {
+			bob.cash -= total;
+			bob.tax.deduction += total;
+			bob.health += 0.10;
+			bob.mood += 0.01;
+		}
+		else if (bob.cash < total and bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= total) {
+			bob_deposit_reserve(total);
+			bob.tax.deduction += total;
+			bob.health += 0.10;
+			bob.mood += 0.02;
+		}
+		else {
+			bob.health -= 0.05;
+			bob.mood -= 0.04;
+		}
+	}
+
+	if (bob.mood >= 1) {
+		bob.mood -= 0.3;
+		bob.health += 0.1;
+	}
+	else if (bob.mood <= 0) {
+		bob.mood += 0.2;
+		bob.health -= 0.1;
+	}
+
+	if (bob.health > 1.0) {
+		bob.health = 1.0;
+	}
+
+	if (bob.mood > 1.0) {
+		bob.mood = 1.0;
+	}
+
+	if (bob.health <= 0.0) {
+		bob.health = 0.0;
+		bob.dead = true;
+	}
+
+	if (bob.mood <= 0.0) {
+		bob.depression = true;
 	}
 }
 
@@ -998,6 +1659,16 @@ void simulation() {
 
 		if (alice.depression) {
 			printf("Alice DEPRESSION at %d/%d\n", year, month);
+			break;
+		}
+
+		if (bob.dead) {
+			printf("Bob DEAD at %d/%d\n", year, month);
+			break;
+		}
+
+		if (bob.depression) {
+			printf("Bob DEPRESSION at %d/%d\n", year, month);
 			break;
 		}
 
@@ -1021,7 +1692,23 @@ void simulation() {
 		alice_deposit(year, month);
 		alice_pvz_month();
 
+		bob_salary(year, month);
+		bob_food(year, month);
+		bob_beauty(year, month);
+		bob_car(year, month);
+		bob_utilities(year, month);
+		bob_sport(year, month);
+		bob_bank_system(year, month);
+		bob_mood_seasons(year, month);
+		bob_health(year, month);
+		bob_taxrefund(year, month);
+		bob_deposit(year, month);
+
+		alice_relationship(year, month);
+		bob_relationship(year, month);
+
 		printf("Alice mood = %f\n", alice.mood);
+		printf("Bob mood = %f\n", bob.mood);
 
 		++month;
 		if (month == 13) {
@@ -1076,11 +1763,49 @@ void alice_print() {
 	}
 }
 
+void bob_print() {
+
+	printf("Bob cash = %llu\n", bob.cash);
+	printf("Bob beauty = %llu\n", bob.beauty);
+	printf("Bob food = %llu\n", bob.food);
+	printf("Bob depositALFA = %llu\n", bob.bank.Alfa_deposit);
+	printf("Bob depositBSPB = %llu\n", bob.bank.BSPB_deposit);
+	printf("Bob salary = %llu\n", bob.salary);
+	printf("Bob car = %llu\n", bob.car.car_spend);
+	printf("Bob utilities = %llu\n", bob.home.utilities);
+
+	if (bob.mood > 0.7) {
+		printf("Bob mood good = %f\n", bob.mood);
+	}
+	else if (bob.mood > 0.3) {
+		printf("Bob mood normal = %f\n", bob.mood);
+	}
+	else {
+		printf("Bob mood bad = %f\n", bob.mood);
+	}
+
+	if (bob.health > 0.7) {
+		printf("Bob health good = %f\n", bob.health);
+	}
+	else if (bob.health > 0.3) {
+		printf("Bob health normal = %f\n", bob.health);
+	}
+	else if (bob.health > 0.01) {
+		printf("Bob health bad = %f\n", bob.health);
+	}
+	else {
+		printf("Bob DEAD = %f\n", bob.health);
+	}
+}
+
 int main() {
 
 	alice_init();
+	bob_init();
 
 	simulation();
 
 	alice_print();
+	bob_print();
+
 }
