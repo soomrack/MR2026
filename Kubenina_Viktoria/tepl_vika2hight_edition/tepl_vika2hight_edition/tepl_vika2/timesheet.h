@@ -5,8 +5,8 @@
 
 class Time {
 public:
-  uint32_t time = 0; 
-  bool night = true; 
+  uint32_t time = 43200;  
+  bool night = false; 
 
   void timer();
 

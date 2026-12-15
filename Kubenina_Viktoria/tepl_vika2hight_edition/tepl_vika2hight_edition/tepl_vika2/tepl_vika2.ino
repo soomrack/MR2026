@@ -31,7 +31,7 @@ Climat climat1 = {
   36900,   // ventilation_end1    10:15
   57600,   // ventilation_start2  16:00
   58500    // ventilation_end2    16:15
-};                                   
+}; 
 
 
 void setup() {
