@@ -1,6 +1,6 @@
 #include <DHT.h>
 
-// ─── Пины
+// ─── Пины ───────────────────────────────────────────────
 #define PIN_DHT          12
 #define PIN_SOILHUMIDITY A1
 #define PIN_PHOTO_SENSOR A0
@@ -11,7 +11,7 @@
 
 DHT dht(PIN_DHT, DHT11);
 
-// Профиль растения 
+// ─── Профиль растения ───────────────────────────────────
 struct PlantProfile {
   const char* name;
 
@@ -28,8 +28,7 @@ struct PlantProfile {
   int light_tolerance;
 };
 
-// Профили
-
+// ─── Профили ────────────────────────────────────────────
 const PlantProfile PROFILE_TEST = {
   "ТЕСТ",
   /* temp_target     */ 25.0,
@@ -41,7 +40,6 @@ const PlantProfile PROFILE_TEST = {
   /* light_target    */ 512,
   /* light_tolerance */ 50
 };
-
 
 const PlantProfile PROFILE_TOMATO = {
   "Томат",
@@ -79,8 +77,6 @@ const PlantProfile PROFILE_LETTUCE = {
   /* light_tolerance */ 100
 };
 
-
-
 // ─── Активный профиль ───────────────────────────────────
 const PlantProfile& profile = PROFILE_TEST;
 
@@ -101,6 +97,27 @@ bool fan_on    = false;
 
 int PAUSE_TIME_MS = 2000;
 
+// ─── Часы ───────────────────────────────────────────────
+// Стартовое время — задаётся здесь (часы, минуты)
+int currentHour   = 17;
+int currentMinute = 0;
+unsigned long lastClockTick = 0;
+
+// ─── Тайминги помпы ─────────────────────────────────────
+const unsigned long PUMP_MAX_ON_MS   = 20000UL;  // максимум 20 сек
+const unsigned long PUMP_COOLDOWN_MS = 5000UL;   // пауза 5 сек
+unsigned long pumpStartTime = 0;
+unsigned long lastPumpStop  = 0;
+
+// ─── Проветривание раз в 2 часа ─────────────────────────
+const int VENT_PERIOD_HOURS  = 2;
+const int VENT_DURATION_MIN  = 5;   // 5 минут проветривания
+int lastVentHour = -1;              // чтобы не запускать дважды в один час
+
+// ─── Ночной режим для лампы ─────────────────────────────
+const int NIGHT_START_HOUR = 19;    // 19:00
+const int NIGHT_END_HOUR   = 7;     // 07:00
+
 // ─── Инициализация ──────────────────────────────────────
 void setup()
 {
@@ -112,14 +129,42 @@ void setup()
   pinMode(RELAY_LIGHT,  OUTPUT);
   pinMode(RELAY_FAN,    OUTPUT);
 
+  // Всё выключено при старте (HIGH — если реле активны по LOW,
+  // поменяйте на LOW; см. комментарий ниже)
   digitalWrite(RELAY_HEATER, LOW);
   digitalWrite(RELAY_PUMP,   LOW);
   digitalWrite(RELAY_LIGHT,  LOW);
   digitalWrite(RELAY_FAN,    LOW);
 
+  lastClockTick = millis();
+
   Serial.println(F("=== Теплица запущена ==="));
   Serial.print(F("Профиль: "));
   Serial.println(profile.name);
+  Serial.print(F("Стартовое время: "));
+  Serial.print(currentHour);
+  Serial.print(F(":"));
+  if (currentMinute < 10) Serial.print(F("0"));
+  Serial.println(currentMinute);
+}
+
+// ─── Часы ───────────────────────────────────────────────
+void update_clock()
+{
+  if (millis() - lastClockTick >= 60000UL) {
+    lastClockTick += 60000UL;
+    currentMinute++;
+    if (currentMinute >= 60) {
+      currentMinute = 0;
+      currentHour++;
+      if (currentHour >= 24) currentHour = 0;
+    }
+  }
+}
+
+bool is_night()
+{
+  return (currentHour >= NIGHT_START_HOUR || currentHour < NIGHT_END_HOUR);
 }
 
 // ─── Чтение датчиков ────────────────────────────────────
@@ -153,7 +198,7 @@ void read_sensors()
   Parameters.illumination = light;
 }
 
-//Вспомогательная логика «цель ± допуск»
+// ─── Вспомогательная логика «цель ± допуск» ─────────────
 int deviation_state(float value, float target, float tolerance)
 {
   if (value < target - tolerance) return -1;
@@ -188,7 +233,7 @@ bool regulate_temperature()
   }
 }
 
-//Влажность воздуха
+// ─── Влажность воздуха ──────────────────────────────────
 bool regulate_humidity()
 {
   int state = deviation_state(
@@ -203,46 +248,82 @@ bool regulate_humidity()
   }
 }
 
-//Вентилятор
+// ─── Вентилятор ─────────────────────────────────────────
 void regulate_fan(bool need_by_temperature, bool need_by_humidity)
 {
-  fan_on = need_by_temperature || need_by_humidity;
+  // Проветривание по расписанию: раз в 2 часа, первые VENT_DURATION_MIN минут
+  bool need_by_schedule = false;
+  if (!is_night() && (currentHour % VENT_PERIOD_HOURS == 0)
+      && (currentMinute < VENT_DURATION_MIN)
+      && (lastVentHour != currentHour)) {
+    need_by_schedule = true;
+  }
+
+  fan_on = need_by_temperature || need_by_humidity || need_by_schedule;
 
   if (fan_on) {
     digitalWrite(RELAY_FAN, HIGH);
+    if (need_by_schedule && lastVentHour != currentHour) {
+      lastVentHour = currentHour;
+      Serial.println(F("Вентилятор ВКЛ (проветривание по расписанию)"));
+    }
   } else {
     digitalWrite(RELAY_FAN, LOW);
   }
 }
 
-//Почва
+// ─── Почва ──────────────────────────────────────────────
 void regulate_soil()
 {
+  unsigned long now = millis();
+
   int state = deviation_state(
       Parameters.soilhumidity,
       profile.soil_target,
       profile.soil_tolerance);
 
-  if (state < 0) {
+  // Включение помпы: сухо + прошла пауза
+  if (!pump_on && state < 0 && (now - lastPumpStop >= PUMP_COOLDOWN_MS)) {
     pump_on = true;
-  } else if (state > 0) {
-    pump_on = false;
+    pumpStartTime = now;
+    digitalWrite(RELAY_PUMP, HIGH);
+    Serial.println(F("Включилась помпа"));
   }
 
+  // Выключение помпы: почва мокрая ИЛИ таймаут 20 сек
   if (pump_on) {
-    digitalWrite(RELAY_PUMP, HIGH);
-  } else {
-    digitalWrite(RELAY_PUMP, LOW);
+    bool soil_wet = (state > 0);
+    bool timeout  = (now - pumpStartTime >= PUMP_MAX_ON_MS);
+
+    if (soil_wet || timeout) {
+      pump_on = false;
+      lastPumpStop = now;
+      digitalWrite(RELAY_PUMP, LOW);
+      if (timeout) {
+        Serial.println(F("Помпа ВЫКЛ (таймаут 20 сек)"));
+      } else {
+        Serial.println(F("Помпа ВЫКЛ (почва мокрая)"));
+      }
+    }
   }
 }
 
-// Освещение
+// ─── Освещение ──────────────────────────────────────────
 void regulate_light()
 {
   int state = deviation_state(
       Parameters.illumination,
       profile.light_target,
       profile.light_tolerance);
+
+  // Ночью свет не включаем
+  if (is_night()) {
+    if (light_on) {
+      light_on = false;
+      digitalWrite(RELAY_LIGHT, LOW);
+    }
+    return;
+  }
 
   if (state < 0) {
     light_on = true;
@@ -257,12 +338,10 @@ void regulate_light()
   }
 }
 
-
-delay(PAUSE_TIME_MS);
-println ("==ПУСК==")
-// Основной цикл
+// ─── Основной цикл ──────────────────────────────────────
 void loop()
 {
+  update_clock();
   read_sensors();
 
   bool need_fan_temp = regulate_temperature();
