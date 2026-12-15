@@ -57,12 +57,34 @@ struct Pet {
 	int pet_YO;
 };
 
+struct PVZ {
+	Exist active;
+	RUB start_cost;            // 160'800
+	RUB monthly_rent;          // 80'000
+	RUB monthly_utilities;     // 8'000
+	RUB monthly_salary;        // 0
+	RUB turnover_items;        // штуки, rand_rub(3'000'000, 5'000'000)
+	RUB turnover_rub;          // рубли, rand_rub(5'000'000, 8'000'000)
+	Percent tariff;            // 0.07
+	RUB returns_income;        // 5% штук * 15
+	RUB extra_income;          // 0
+	RUB support_monthly;       // 735'000
+	int support_months_left;   // 12
+	int support_guaranteed;    // 2
+	RUB support_total;         // всего получено
+	Percent tax_rate;          // 0.06
+	RUB profit_total;          // всего прибыли
+	RUB monthly_profit;        // прибыль за месяц
+	RUB min_turnover_items;    // 3'500'000
+};
+
 struct Person {
 	RUB cash;
 	RUB salary;
 	struct Car car;
 	struct Home home;
 	struct Garage garage;
+	struct PVZ pvz;
 	RUB food;
 	struct Banks bank;
 	struct Tax tax;
@@ -110,7 +132,7 @@ void alice_init() {
 	alice.bank.BSPB_deposit = 5'000;
 	alice.bank.CB_key_rate = 0.14;
 	alice.home.mortgage = 3'000'000;
-	alice.home.mortgage_month_left = 120;
+	alice.home.mortgage_month_left = 240;
 	alice.home.utilities = 0;
 	alice.home.mortgage_total_paid = 0;
 	alice.home.mortgage_interest_paid = 0;
@@ -128,6 +150,26 @@ void alice_init() {
 	alice.tax.deduction = 0;
 	alice.dead = false;
 	alice.depression = false;
+
+	alice.pvz.active = false;
+	alice.pvz.start_cost = 160'800;
+	alice.pvz.monthly_rent = 80'000;
+	alice.pvz.monthly_utilities = 8'000;
+	alice.pvz.monthly_salary = 0;
+	alice.pvz.turnover_items = 0;
+	alice.pvz.turnover_rub = 0;
+	alice.pvz.tariff = 0.07;
+	alice.pvz.returns_income = 0;
+	alice.pvz.extra_income = 0;
+	alice.pvz.support_monthly = 735'000;
+	alice.pvz.support_months_left = 12;
+	alice.pvz.support_guaranteed = 2;
+	alice.pvz.support_total = 0;
+	alice.pvz.tax_rate = 0.06;
+	alice.pvz.profit_total = 0;
+	alice.pvz.monthly_profit = 0;
+	alice.pvz.min_turnover_items = 3'500'000;
+
 	russia.crusis = false;
 	russia.inflation = 1;
 	inflation.beauty = 1;
@@ -138,34 +180,100 @@ void alice_init() {
 	inflation.salary = 1;
 }
 
+void alice_pvz_open() {
+	if (alice.pvz.active == false and alice.cash >= alice.pvz.start_cost) {
+		alice.cash -= alice.pvz.start_cost;
+		alice.pvz.active = true;
+		printf("Alice opened PVZ, start cost = %llu\n", alice.pvz.start_cost);
+	}
+}
+
+void alice_pvz_month() {
+	if (alice.pvz.active == false) {
+		return;
+	}
+
+	alice.pvz.turnover_items = rand_rub(3'000'000, 5'000'000);
+	alice.pvz.turnover_rub = rand_rub(5'000'000, 8'000'000);
+	alice.pvz.returns_income = (alice.pvz.turnover_items * 0.05) * 15;
+
+	RUB income = alice.pvz.turnover_rub * alice.pvz.tariff + alice.pvz.returns_income + alice.pvz.extra_income;
+	RUB expense = alice.pvz.monthly_rent + alice.pvz.monthly_utilities + alice.pvz.monthly_salary;
+	RUB tax = income * alice.pvz.tax_rate;
+
+	RUB support = 0;
+	if (alice.pvz.support_months_left > 0) {
+		if (alice.pvz.support_months_left > 10 or alice.pvz.turnover_items >= alice.pvz.min_turnover_items) {
+			support = alice.pvz.support_monthly;
+			alice.pvz.support_total += support;
+		}
+		alice.pvz.support_months_left -= 1;
+	}
+
+	alice.pvz.monthly_profit = income - expense - tax + support;
+	alice.pvz.profit_total += alice.pvz.monthly_profit;
+	alice.cash += alice.pvz.monthly_profit;
+
+	printf("PVZ profit = %llu, income = %llu, expense = %llu, tax = %llu, support = %llu\n",
+		alice.pvz.monthly_profit, income, expense, tax, support);
+}
+
 void russia_inflation() {
+
+	if (russia.inflation > 1.0) {
+		if (chance(5)) {
+			russia.inflation -= 0.01;
+		}
+	}
+	else if (russia.inflation < 1.0) {
+		if (chance(5)) {
+			russia.inflation += 0.01;
+		}
+	}
 
 	if (chance(1)) {
 		russia.inflation += 0.01;
 	}
-
 	if (chance(1)) {
 		russia.inflation -= 0.01;
 	}
 
-	if (russia.inflation < 0.0) {
-		russia.inflation = 0.0;
+	if (russia.inflation > 1.5) {
+		russia.inflation = 1.5;
+		alice.bank.CB_key_rate += 0.1;
 	}
 
-	if (russia.inflation > 1.5) {
-		russia.inflation -= 0.5;
-		alice.bank.CB_key_rate += 0.1;
+	if (russia.inflation < 0.5) {
+		russia.inflation = 0.5;
+		alice.bank.CB_key_rate -= 0.1;
 	}
 }
 
 void bank_system(const int year, const int month) {
 
-	if (chance(5)) {
-		alice.bank.CB_key_rate += 0.01;
+	if (alice.bank.CB_key_rate > 0.14) {
+		if (chance(5)) {
+			alice.bank.CB_key_rate -= 0.01;
+		}
+	}
+	else if (alice.bank.CB_key_rate < 0.14) {
+		if (chance(5)) {
+			alice.bank.CB_key_rate += 0.01;
+		}
 	}
 
-	if (alice.bank.CB_key_rate < 0.05) {
-		alice.bank.CB_key_rate = 0.05;
+	if (chance(1)) {
+		alice.bank.CB_key_rate += 0.01;
+	}
+	if (chance(1)) {
+		alice.bank.CB_key_rate -= 0.01;
+	}
+
+	if (alice.bank.CB_key_rate < 0.10) {
+		alice.bank.CB_key_rate = 0.10;
+	}
+	if (alice.bank.CB_key_rate > 0.20) {
+		alice.bank.CB_key_rate = 0.20;
 	}
 
 	alice.bank.Alfa_deposit_rate = alice.bank.CB_key_rate - 0.01;
@@ -223,7 +331,7 @@ void alice_salary(const int year, const int month) {
 
 	if (month != 7 and alice.mood > 0.5) {
 		alice.cash += 10'000 * alice.health;
-		alice.mood -= 0.03;
+		alice.mood -= 0.02;
 	}
 }
 
@@ -242,7 +350,7 @@ void alice_sell_car() {
 		alice.cash += alice.car.car_price;
 		alice.car.Hudai = false;
 		alice.car.car_spend += alice.car.car_price;
-		alice.mood -= 0.2;
+		alice.mood -= 0.19;
 		printf("Alice sold the car for %llu\n", alice.car.car_price);
 	}
 }
@@ -446,7 +554,7 @@ void alice_car(const int year, const int month) {
 		alice.health -= 0.01;
 	}
 	else if (alice.cash < Metro and alice.car.Hudai == false) {
-		alice.mood -= 0.1;
+		alice.mood -= 0.03;
 	}
 }
 
@@ -481,7 +589,7 @@ void alice_garage(const int year, const int month) {
 	}
 	else {
 		alice.garage.rented = false;
-		alice.mood -= 0.05;
+		alice.mood -= 0.01;
 	}
 }
 
@@ -519,19 +627,19 @@ void alice_pet(const int year, const int month) {
 	}
 	else if (alice.pet.pet_alive == true and alice.cash < toys_cost + petfood_cost and alice.bank.Alfa_deposit + alice.bank.BSPB_deposit < toys_cost + petfood_cost) {
 		alice.pet.pet_alive = false;
-		alice.mood -= 0.2;
+		alice.mood -= 0.19;
 	}
 
 	if (chance(1) and alice.pet.pet_alive == true) {
 		alice.pet.pet_alive = false;
-		alice.mood -= 0.5;
+		alice.mood -= 0.49;
 		printf("cheburek - dead %d\n", alice.pet.pet_YO / 12);
 		alice.pet.pet_YO = 0;
 	}
 
 	if (alice.pet.pet_YO == 240 and alice.pet.pet_alive == true) {
 		alice.pet.pet_alive = false;
-		alice.mood -= 0.5;
+		alice.mood -= 0.49;
 		printf("cheburek - dead %d\n", alice.pet.pet_YO / 12);
 		alice.pet.pet_YO = 0;
 	}
@@ -565,7 +673,7 @@ void alice_food(const int year, const int month) {
 		total += food_cost;
 	}
 	else {
-		alice.mood -= 0.1;
+		alice.mood -= 0.09;
 		alice.health -= 0.05;
 	}
 
@@ -632,7 +740,7 @@ void alice_beauty(const int year, const int month) {
 		alice.mood += 0.01;
 	}
 	else {
-		alice.mood -= 0.05;
+		alice.mood -= 0.04;
 	}
 
 	if (month == 11 and alice.cash >= winter_clothes_cost) {
@@ -648,7 +756,7 @@ void alice_beauty(const int year, const int month) {
 		alice.mood += 0.02;
 	}
 	else {
-		alice.mood -= 0.03;
+		alice.mood -= 0.02;
 		alice.health -= 0.1;
 	}
 
@@ -665,7 +773,7 @@ void alice_beauty(const int year, const int month) {
 		alice.mood += 0.02;
 	}
 	else {
-		alice.mood -= 0.05;
+		alice.mood -= 0.04;
 	}
 
 	if ((month == 3 || month == 9) and alice.cash >= boots_cost) {
@@ -681,7 +789,7 @@ void alice_beauty(const int year, const int month) {
 		alice.mood += 0.01;
 	}
 	else {
-		alice.mood -= 0.05;
+		alice.mood -= 0.04;
 		alice.beauty += total;
 	}
 }
@@ -720,7 +828,7 @@ void alice_utilities(const int year, const int month) {
 		alice.home.utilities += total;
 	}
 	else {
-		alice.mood -= 0.1;
+		alice.mood -= 0.04;
 		alice.health -= 0.05;
 		printf("sveta i tepla nema\n");
 		return;
@@ -729,7 +837,7 @@ void alice_utilities(const int year, const int month) {
 
 void alice_mood_seasons(const int year, const int month) {
 	if (month == 12 || month == 1 || month == 2) {
-		alice.mood -= 0.02;
+		alice.mood -= 0.01;
 		alice.health -= 0.02;
 	}
 
@@ -744,7 +852,7 @@ void alice_mood_seasons(const int year, const int month) {
 	}
 
 	if (month == 9 || month == 10 || month == 11) {
-		alice.mood -= 0.03;
+		alice.mood -= 0.02;
 		alice.health -= 0.02;
 	}
 
@@ -785,7 +893,7 @@ void alice_health(const int year, const int month) {
 			alice.mood += 0.01;
 		}
 		else {
-			alice.mood -= 0.05;
+			alice.mood -= 0.04;
 		}
 	}
 
@@ -806,7 +914,7 @@ void alice_health(const int year, const int month) {
 		}
 		else {
 			alice.health -= 0.9;
-			alice.mood -= 0.3;
+			alice.mood -= 0.29;
 		}
 	}
 
@@ -825,7 +933,7 @@ void alice_health(const int year, const int month) {
 		}
 		else {
 			alice.health -= 0.05;
-			alice.mood -= 0.05;
+			alice.mood -= 0.04;
 		}
 	}
 
@@ -881,7 +989,7 @@ void simulation() {
 	int year = 2026;
 	int month = 9;
 
-	while (not (year == 2036 and month == 9)) {
+	while (not (year == 2046 and month == 9)) {
 
 		if (alice.dead) {
 			printf("Alice DEAD at %d/%d\n", year, month);
@@ -892,6 +1000,8 @@ void simulation() {
 			printf("Alice DEPRESSION at %d/%d\n", year, month);
 			break;
 		}
+
+		alice_pvz_open();
 
 		alice_salary(year, month);
 		alice_food(year, month);
@@ -909,6 +1019,7 @@ void simulation() {
 		alice_taxrefund(year, month);
 		alice_mortgage();
 		alice_deposit(year, month);
+		alice_pvz_month();
 
 		printf("Alice mood = %f\n", alice.mood);
 
@@ -934,6 +1045,9 @@ void alice_print() {
 	printf("Alice mortgage interest paid = %llu\n", alice.home.mortgage_interest_paid);
 	printf("Alice mortgage left = %llu\n", alice.home.mortgage);
 	printf("Alice rent income = %llu\n", alice.home.rent_income);
+	printf("Alice PVZ active = %d\n", alice.pvz.active);
+	printf("Alice PVZ profit total = %llu\n", alice.pvz.profit_total);
+	printf("Alice PVZ support total = %llu\n", alice.pvz.support_total);
 
 	if (alice.mood > 0.7) {
 		printf("Alice mood good = %f\n", alice.mood);
@@ -970,4 +1084,3 @@ int main() {
 
 	alice_print();
 }
-
