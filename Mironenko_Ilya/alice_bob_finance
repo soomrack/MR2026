@@ -14,7 +14,7 @@ struct Expense
     double inflation = 1.0;           // рост цены раз в год (1.08 = +8%)
     int pay_month = 0;                // 0 - платится каждый месяц, 1..12 - раз в год в этом месяце
     double total_spent = 0;           // сколько всего потрачено на эту статью
-    bool is_social_deductible = false;// входит ли в социальный вычет (спорт, лечение, обучение)
+    bool is_social_deductible = false;// входит ли в соц вычет (спорт, лечение, обучение)
 };
 
 // Шаблон работы
@@ -93,6 +93,156 @@ struct Car
     double insurance_payouts = 0;     // сколько заплатила страховая
 };
 
+// Домашний питомец. Живёт ограниченный срок, с возрастом здоровье ухудшается,
+// поэтому чаще болеет; при плохом здоровье болезнь может закончиться смертью
+struct Pet
+{
+    string kind;                      // вид питомца ("кот", "собака")
+    bool wants_pet = false;           // хочет ли человек питомца
+    double adopt_chance = 0;          // шанс завести питомца при каждой проверке, %
+    double rent_chance_factor = 1.0;  // во сколько раз меньше шанс, пока снимает жильё
+    int pause_after_loss = 0;         // сколько месяцев не заводит нового после потери
+
+    bool is_alive = false;            // есть ли сейчас питомец
+    int age_months = 0;               // возраст питомца
+    int lifespan_months = 0;          // сколько проживёт (выбирается случайно при появлении)
+    double health = 100;              // здоровье 0-100
+    int months_until_ready = 0;       // сколько ещё месяцев до готовности завести нового
+
+    double adoption_cost = 0;         // разовые траты при появлении (покупка, прививки, лежанка)
+    Expense care;                     // корм, наполнитель, плановый ветеринар - каждый месяц
+    double illness_chance = 0;        // шанс заболеть в месяц у здорового питомца, %
+    double vet_cost_min = 0;          // лечение одной болезни: от
+    double vet_cost_max = 0;          //                        до
+
+    // Статистика
+    int pets_count = 0;               // сколько всего было питомцев
+    int illnesses = 0;                // сколько раз болели
+    int deaths_from_illness = 0;      // сколько умерло от болезни (а не от старости)
+    int months_with_pet = 0;          // сколько месяцев жил с питомцем
+    double total_adoption = 0;        // потрачено на появление питомцев
+    double total_vet = 0;             // потрачено на лечение
+};
+
+// Один 3D-принтер фермы
+struct Printer
+{
+    double hours_total = 0;             // сколько часов напечатал за всю жизнь
+    double hours_since_maintenance = 0; // сколько часов прошло с последнего ТО
+    int downtime_days = 0;              // сколько дней в следующем месяце простоит в ремонте
+};
+
+// Ферма 3D-принтеров (бизнес Боба). Заказы с Авито, принтеры в арендованном помещении.
+// Начинает как самозанятый, при превышении лимита дохода переходит на ИП (УСН 6%)
+struct PrinterFarm
+{
+    // Старт и оборудование
+    bool wants_farm = false;            // хочет ли человек открыть ферму
+    double start_money = 0;             // открывает, когда накопит столько
+    int start_printers = 0;             // сколько принтеров покупает на старте
+    double printer_price = 0;           // цена нового принтера
+    double printer_price_growth = 1.0;  // рост цены принтеров раз в год
+    double printer_life_hours = 0;      // через сколько часов печати принтер меняют
+    double resale_share_old = 0;        // за какую долю цены продаётся изношенный принтер
+    double resale_share_closing = 0;    // ... при закрытии фермы
+    Expense rent;                       // аренда помещения в месяц
+
+    // Заказы
+    int orders_min = 0;                 // обычное число заказов в месяц: от
+    int orders_max = 0;                 //                                до
+    double season_amplitude = 0;        // сезонность: летом больше на столько, зимой меньше (0.3 = 30%)
+    double order_hours_min = 0;         // один заказ (партия): часов печати от
+    double order_hours_max = 0;         //                                  до
+    double price_per_hour = 0;          // цена часа печати для клиента
+    double price_growth = 1.0;          // рост цен раз в год
+    double cost_share = 0;              // себестоимость (пластик + электричество), доля выручки
+    double ramp_start = 1.0;            // раскрутка: на старте заказов столько от обычного (0.3 = 30%)
+    int ramp_months = 0;                // за сколько месяцев набирается репутация (до 100% заказов)
+    double defect_percent = 0;          // брак, % - эти часы приходится печатать заново
+
+    // Реклама на Авито: подстраивается под число заказов
+    double ads_budget = 0;              // текущий бюджет на рекламу в месяц
+    double ads_min = 0;                 // бюджет не меньше
+    double ads_max = 0;                 // и не больше
+    double ads_step = 0;                // на сколько меняется бюджет за месяц
+    int ads_target_orders = 0;          // "норма" заказов: меньше - реклама растёт, больше - падает
+    double ads_effect_per_10k = 0;      // каждые 10 тыс. рекламы дают +столько заказов (0.1 = +10%)
+
+    // ТО и поломки
+    double maintenance_interval = 0;    // ТО каждые столько часов печати
+    Expense maintenance_kit;            // комплект для ТО одного принтера (хотэнд, ремни, шестерни)
+    double maintenance_discipline = 0;  // шанс, что ТО сделано вовремя, %
+    double breakdown_chance = 0;        // шанс поломки принтера в месяц при своевременном ТО, %
+    double repair_cost_min = 0;         // ремонт: от
+    double repair_cost_max = 0;         //         до
+    int repair_days_min = 0;            // простой в ремонте: дней от
+    int repair_days_max = 0;            //                         до
+
+    // Рост
+    double expand_utilization = 0;      // загрузка выше этого %...
+    int expand_months = 0;              // ...столько месяцев подряд - покупается новый принтер
+
+    // Случайные события, шанс в месяц, %
+    double big_order_chance = 0;        // очень крупный заказ
+    double big_order_profit_min = 0;    // чистая прибыль с него: от
+    double big_order_profit_max = 0;    //                        до
+    double no_orders_chance = 0;        // месяц вообще без заказов
+    double rush_chance = 0;             // аномально много заказов
+    int rush_orders_min = 0;            // заказов в такой месяц: от
+    int rush_orders_max = 0;            //                        до
+    double blackout_chance = 0;         // отключение электричества
+    int blackout_days_min = 0;          // на сколько дней: от
+    int blackout_days_max = 0;          //                  до
+
+    // --- Прогорание ---
+    int max_loss_months = 0;            // столько месяцев подряд в убытке - ферма закрывается
+
+    // --- Налоги ---
+    double npd_limit = 0;               // лимит дохода самозанятого в год
+    double npd_rate = 0;                // ставка НПД с физлиц, %
+    double npd_bonus_left = 0;          // налоговый бонус самозанятого (снижает ставку на 1%)
+    double usn_rate = 0;                // ставка УСН "Доходы" для ИП, %
+    double ip_fixed_contributions = 0;  // фиксированные страховые взносы ИП в год
+    double contributions_growth = 1.0;  // рост взносов раз в год
+
+    // --- Состояние ---
+    bool is_open = false;               // работает ли ферма
+    bool is_closed = false;             // закрылась (прогорела) - больше не открывается
+    bool is_ip = false;                 // false - самозанятый, true - ИП
+    vector<Printer> printers;           // принтеры
+    int overloaded_months = 0;          // сколько месяцев подряд загрузка выше порога
+    int loss_months = 0;                // сколько месяцев подряд убыток
+    double revenue_this_year = 0;       // выручка с начала года (для лимита и взносов)
+    double usn_paid_this_year = 0;      // УСН, уплаченный с начала года
+    double cash_flow = 0;               // все деньги фермы с открытия (для окупаемости)
+
+    // --- Статистика ---
+    int open_month = 0;                 // в каком месяце открылась
+    int payback_month = 0;              // в каком месяце окупилась (0 - ещё нет)
+    int close_month = 0;                // в каком месяце закрылась
+    int ip_month = 0;                   // в каком месяце перешёл на ИП
+    int printers_bought = 0;            // сколько принтеров куплено всего
+    int printers_replaced = 0;          // сколько заменено из-за износа
+    int orders_done = 0;                // выполнено заказов
+    int orders_lost = 0;                // потеряно (не хватило мощности)
+    int breakdowns = 0;                 // поломок
+    int maintenances_skipped = 0;       // пропущенных ТО
+    int big_orders = 0;                 // крупных заказов
+    int blackouts = 0;                  // отключений света
+    double hours_printed = 0;           // напечатано часов всего
+    double total_revenue = 0;           // выручка
+    double total_materials = 0;         // пластик и электричество
+    double total_printers = 0;          // покупка принтеров
+    double total_printers_sold = 0;     // продажа принтеров
+    double total_rent = 0;              // аренда помещения
+    double total_ads = 0;               // реклама
+    double total_maintenance = 0;       // ТО
+    double total_repairs = 0;           // ремонты
+    double total_npd = 0;               // налог самозанятого
+    double total_usn = 0;               // налог ИП (за вычетом уменьшения на взносы)
+    double total_contributions = 0;     // страховые взносы ИП
+};
+
 // Налоговый учёт человека.
 // "this_year" копится в течение года, в январе переезжает в "last_year",
 // а в мае по данным прошлого года подаётся декларация на вычеты
@@ -165,8 +315,8 @@ struct Person
     Expense utilities;                // коммуналка в месяц
     Expense subscriptions;            // подписки в месяц
     Expense gym;                      // спортзал в месяц
-    Expense dog;                      // на сабаку бабаку расходы
-    Expense cat;                      // на кота
+    Pet pet;                          // домашний питомец (у Алисы кот, у Боба сабака бабака)
+    PrinterFarm farm;                 // ферма 3D-принтеров (только у Боба)
     Expense internet;                 // интернетик за ГОД
 
     TaxRecord taxes;                  // налоги и вычеты
@@ -454,12 +604,16 @@ void reset_year_income(Person& person, int month)       // обнуление г
 
 // Расходы
 
+// Нужно ли платить эту статью в этот месяц
+bool is_expense_due(const Expense& expense, int month)
+{
+    return expense.pay_month == 0 || expense.pay_month == get_month_of_year(month);
+}
+
 // Общий расчёт для расходов (с условием платы в определённый месяц)
 void pay_expense(Person& person, Expense& expense, int month)
 {
-    bool is_pay_month = expense.pay_month == 0
-        || expense.pay_month == get_month_of_year(month);
-    if (!is_pay_month) return;
+    if (!is_expense_due(expense, month)) return;
 
     person.money -= expense.cost;
     expense.total_spent += expense.cost;
@@ -910,7 +1064,512 @@ void check_car_accident(Person& person, int month)
     car.value = 0;
 }
 
-// Чистая стоимость: все деньги + квартира + машина - долги банку
+// Питомцы
+
+// Проверка готовности завести питомца - 3 раза в год: в январе, мае и сентябре
+bool is_pet_check_month(int month)
+{
+    int month_of_year = get_month_of_year(month);
+    return month_of_year == 1 || month_of_year == 5 || month_of_year == 9;
+}
+
+// Пытается завести питомца. Пока человек снимает жильё, шанс ниже:
+// многие арендодатели против животных
+void try_adopt_pet(Person& person, int month)
+{
+    Pet& pet = person.pet;
+    if (!pet.wants_pet || pet.is_alive) return;
+    if (pet.months_until_ready > 0) return;
+    if (!is_pet_check_month(month)) return;
+
+    double chance = pet.adopt_chance;
+    if (!person.flat.is_owned) chance *= pet.rent_chance_factor;
+    if (!check_chance(chance)) return;
+
+    pet.is_alive = true;
+    pet.age_months = (int)random_range(2, 24);                  // котёнок/щенок или из приюта
+    pet.lifespan_months = (int)random_range(10 * 12, 18 * 12);  // проживёт 10-18 лет
+    pet.health = 100;
+    pet.pets_count++;
+
+    person.money -= pet.adoption_cost;
+    person.total_expenses += pet.adoption_cost;
+    pet.total_adoption += pet.adoption_cost;
+
+    cout << person.name << " завел(а) питомца: " << pet.kind
+        << " (возраст " << pet.age_months << " мес.)" << endl;
+}
+
+// Питомца больше нет: дальше какое-то время человек не готов завести нового
+void lose_pet(Person& person, const string& reason)
+{
+    Pet& pet = person.pet;
+    pet.is_alive = false;
+    pet.months_until_ready = pet.pause_after_loss;
+
+    cout << person.name << ": питомец (" << pet.kind << ") умер " << reason
+        << " в возрасте " << pet.age_months / 12 << " лет" << endl;
+}
+
+// Каждый месяц питомец стареет. Здоровье падает тем быстрее, чем ближе конец жизни:
+// в молодости почти не меняется, в старости - заметно
+void update_pet_age(Person& person)
+{
+    Pet& pet = person.pet;
+    if (!pet.is_alive)
+    {
+        if (pet.months_until_ready > 0) pet.months_until_ready--;
+        return;
+    }
+
+    pet.age_months++;
+    pet.months_with_pet++;
+
+    double life_part = (double)pet.age_months / pet.lifespan_months;   // 0 - молодой, 1 - конец жизни
+    pet.health -= 0.1 + 0.9 * life_part * life_part;
+    if (pet.health < 0) pet.health = 0;
+
+    if (pet.age_months >= pet.lifespan_months)
+    {
+        lose_pet(person, "от старости");
+    }
+}
+
+// Болезнь: чем хуже здоровье, тем чаще болеет (до 4 раз чаще) и тем опаснее болезнь.
+// Лечение всегда за свой счёт; если здоровье совсем плохое, питомец может не выжить
+void check_pet_illness(Person& person)
+{
+    Pet& pet = person.pet;
+    if (!pet.is_alive) return;
+
+    double chance = pet.illness_chance * (1.0 + 3.0 * (100 - pet.health) / 100.0);
+    if (!check_chance(chance)) return;
+
+    pet.illnesses++;
+    double vet_cost = random_range(pet.vet_cost_min, pet.vet_cost_max);
+    person.money -= vet_cost;
+    person.total_expenses += vet_cost;
+    pet.total_vet += vet_cost;
+    pet.health -= random_range(5, 15);
+    if (pet.health < 0) pet.health = 0;
+
+    double death_chance = 0;
+    if (pet.health < 50) death_chance = (50 - pet.health) / 2;     // при здоровье 10 - 20%
+
+    if (check_chance(death_chance))
+    {
+        pet.deaths_from_illness++;
+        lose_pet(person, "от болезни");
+        return;
+    }
+
+    cout << person.name << ": питомец (" << pet.kind << ") заболел, лечение "
+        << vet_cost << " руб., здоровье " << pet.health << endl;
+}
+
+// Раз в год дорожают ветеринар и покупка нового питомца - так же, как уход
+void apply_pet_price_growth(Pet& pet, int month)
+{
+    if (!is_new_year(month)) return;
+
+    pet.vet_cost_min *= pet.care.inflation;
+    pet.vet_cost_max *= pet.care.inflation;
+    pet.adoption_cost *= pet.care.inflation;
+}
+
+// Ежемесячный уход - только пока питомец жив
+void pay_pet_care(Person& person, int month)
+{
+    if (!person.pet.is_alive) return;
+    pay_expense(person, person.pet.care, month);
+}
+
+// ФЕРМА 3D-ПРИНТЕРОВ
+
+const double HOURS_IN_MONTH = 24 * 30;   // принтер может печатать круглосуточно
+
+// Деньги, которые пришли от фермы. В income_this_year не попадают:
+// с деньгами бизнеса Боб на спорт не ставит
+void receive_farm_money(Person& person, double amount, double& stat)
+{
+    person.money += amount;
+    person.total_income += amount;
+    stat += amount;
+    person.farm.cash_flow += amount;
+}
+
+// Деньги, которые ушли на ферму
+void pay_farm_cost(Person& person, double amount, double& stat)
+{
+    person.money -= amount;
+    person.total_expenses += amount;
+    stat += amount;
+    person.farm.cash_flow -= amount;
+}
+
+// Сезонность: пик в июле, минимум в январе (плавно, по косинусу)
+double get_season_factor(const PrinterFarm& farm, int month)
+{
+    const double PI = 3.14159265358979;
+    int month_of_year = get_month_of_year(month);
+    return 1.0 + farm.season_amplitude * cos(2 * PI * (month_of_year - 7) / 12.0);
+}
+
+// Покупка одного нового принтера
+void buy_printer(Person& person)
+{
+    PrinterFarm& farm = person.farm;
+    pay_farm_cost(person, farm.printer_price, farm.total_printers);
+    farm.printers.push_back(Printer());
+    farm.printers_bought++;
+}
+
+// Раз в год дорожают принтеры, аренда, ТО, взносы ИП; растут и цены для клиентов
+void apply_farm_price_growth(PrinterFarm& farm, int month)
+{
+    if (!is_new_year(month)) return;
+
+    farm.printer_price *= farm.printer_price_growth;
+    farm.price_per_hour *= farm.price_growth;
+    farm.repair_cost_min *= farm.maintenance_kit.inflation;
+    farm.repair_cost_max *= farm.maintenance_kit.inflation;
+    farm.ip_fixed_contributions *= farm.contributions_growth;
+    apply_inflation(farm.rent, month);
+    apply_inflation(farm.maintenance_kit, month);
+}
+
+// Новый год: обнуляем годовые счётчики
+void close_farm_year(PrinterFarm& farm, int month)
+{
+    if (!is_new_year(month)) return;
+    farm.revenue_this_year = 0;
+    farm.usn_paid_this_year = 0;
+}
+
+// Открытие фермы: когда накоплено достаточно - покупает принтеры и снимает помещение
+void try_open_farm(Person& person, int month)
+{
+    PrinterFarm& farm = person.farm;
+    if (!farm.wants_farm || farm.is_open || farm.is_closed) return;
+    if (get_total_money(person) < farm.start_money) return;
+
+    farm.is_open = true;
+    farm.open_month = month;
+    for (int i = 0; i < farm.start_printers; i++)
+    {
+        buy_printer(person);
+    }
+
+    cout << person.name << " открыл ферму 3D-принтеров: " << farm.start_printers
+        << " принтеров по " << farm.printer_price << " руб. (самозанятый)" << endl;
+}
+
+// Сколько часов могут напечатать принтеры в этом месяце с учётом ремонтов и отключений света.
+// Дни простоя из прошлого месяца "сгорают" после подсчёта
+double calculate_capacity(PrinterFarm& farm, int blackout_days)
+{
+    double capacity = 0;
+    for (Printer& printer : farm.printers)
+    {
+        int idle_days = printer.downtime_days + blackout_days;
+        if (idle_days > 30) idle_days = 30;
+        capacity += HOURS_IN_MONTH * (30 - idle_days) / 30.0;
+        printer.downtime_days = 0;
+    }
+    return capacity;
+}
+
+// Раскрутка: у нового продавца без отзывов заказов мало, по мере набора
+// репутации поток растёт от ramp_start до 100% за ramp_months месяцев
+double get_ramp_factor(const PrinterFarm& farm, int month)
+{
+    if (farm.ramp_months <= 0) return 1.0;
+
+    double progress = (double)(month - farm.open_month) / farm.ramp_months;   // 0 - старт, 1 - раскрутился
+    if (progress > 1.0) progress = 1.0;
+    return farm.ramp_start + (1.0 - farm.ramp_start) * progress;
+}
+
+// Сколько заказов пришло в этом месяце: случайно, с учётом сезона, рекламы, раскрутки и событий
+int count_orders(PrinterFarm& farm, int month, string& event)
+{
+    if (check_chance(farm.no_orders_chance))
+    {
+        event = "месяц без заказов";
+        return 0;
+    }
+    if (check_chance(farm.rush_chance))
+    {
+        event = "аномально много заказов";
+        return (int)random_range(farm.rush_orders_min, farm.rush_orders_max + 1);
+    }
+
+    double orders = random_range(farm.orders_min, farm.orders_max + 1);
+    orders *= get_season_factor(farm, month);
+    orders *= 1.0 + farm.ads_effect_per_10k * farm.ads_budget / 10000.0;
+    orders *= get_ramp_factor(farm, month);
+    return (int)orders;
+}
+
+// Налог с выручки. Самозанятый платит НПД, пока выручка за год не превысила лимит;
+// при превышении переходит на ИП и дальше платит УСН 6%
+void pay_farm_tax(Person& person, double revenue, int month)
+{
+    PrinterFarm& farm = person.farm;
+
+    if (!farm.is_ip && farm.revenue_this_year + revenue > farm.npd_limit)
+    {
+        farm.is_ip = true;
+        farm.ip_month = month;
+        cout << person.name << ": выручка фермы превысила лимит самозанятого ("
+            << farm.npd_limit << " руб. в год) - переход на ИП, УСН 6%" << endl;
+    }
+    farm.revenue_this_year += revenue;
+
+    if (farm.is_ip)
+    {
+        double tax = revenue * farm.usn_rate / 100.0;
+        pay_farm_cost(person, tax, farm.total_usn);
+        farm.usn_paid_this_year += tax;
+        return;
+    }
+
+    // НПД: бонус 10 000 снижает ставку на 1 процентный пункт, пока не кончится
+    double tax = revenue * farm.npd_rate / 100.0;
+    double bonus = revenue * 1.0 / 100.0;
+    if (bonus > farm.npd_bonus_left) bonus = farm.npd_bonus_left;
+    farm.npd_bonus_left -= bonus;
+    pay_farm_cost(person, tax - bonus, farm.total_npd);
+}
+
+// Декабрь, ИП: страховые взносы (фиксированные + 1% с дохода свыше 300 тыс.).
+// ИП без работников на УСН "Доходы" уменьшает налог на взносы - часть УСН возвращается
+void pay_ip_contributions(Person& person, int month)
+{
+    PrinterFarm& farm = person.farm;
+    if (!farm.is_ip || !is_december(month)) return;
+
+    double contributions = farm.ip_fixed_contributions;
+    if (farm.revenue_this_year > 300000)
+    {
+        contributions += (farm.revenue_this_year - 300000) / 100.0;
+    }
+    pay_farm_cost(person, contributions, farm.total_contributions);
+
+    double reduction = contributions;
+    if (reduction > farm.usn_paid_this_year) reduction = farm.usn_paid_this_year;
+    double dummy = 0;
+    receive_farm_money(person, reduction, dummy);
+    farm.total_usn -= reduction;
+}
+
+// Распределяет напечатанные часы по работающим принтерам, делает (или пропускает) ТО
+// и проверяет поломки. Чем сильнее просрочено ТО, тем выше шанс поломки:
+// каждые лишние maintenance_interval часов удваивают шанс
+void wear_printers(Person& person, double hours_printed)
+{
+    PrinterFarm& farm = person.farm;
+    if (farm.printers.empty()) return;
+    double hours_each = hours_printed / farm.printers.size();
+
+    for (Printer& printer : farm.printers)
+    {
+        printer.hours_total += hours_each;
+        printer.hours_since_maintenance += hours_each;
+
+        if (printer.hours_since_maintenance >= farm.maintenance_interval)
+        {
+            if (check_chance(farm.maintenance_discipline))
+            {
+                pay_farm_cost(person, farm.maintenance_kit.cost, farm.total_maintenance);
+                printer.hours_since_maintenance = 0;
+            }
+            else
+            {
+                farm.maintenances_skipped++;
+            }
+        }
+
+        double overdue = printer.hours_since_maintenance - farm.maintenance_interval;
+        if (overdue < 0) overdue = 0;
+        double chance = farm.breakdown_chance * pow(2.0, overdue / farm.maintenance_interval);
+        if (!check_chance(chance)) continue;
+
+        double repair = random_range(farm.repair_cost_min, farm.repair_cost_max);
+        pay_farm_cost(person, repair, farm.total_repairs);
+        printer.downtime_days = (int)random_range(farm.repair_days_min, farm.repair_days_max + 1);
+        printer.hours_since_maintenance = 0;           // при ремонте заодно делают ТО
+        farm.breakdowns++;
+    }
+}
+
+// Изношенные принтеры (больше printer_life_hours) продаются за бесценок и меняются на новые
+void replace_worn_printers(Person& person)
+{
+    PrinterFarm& farm = person.farm;
+    for (Printer& printer : farm.printers)
+    {
+        if (printer.hours_total < farm.printer_life_hours) continue;
+
+        receive_farm_money(person, farm.printer_price * farm.resale_share_old, farm.total_printers_sold);
+        pay_farm_cost(person, farm.printer_price, farm.total_printers);
+        printer = Printer();
+        farm.printers_replaced++;
+    }
+}
+
+// Реклама на следующий месяц: заказов меньше нормы - бюджет растёт, больше - падает
+void adjust_ads(PrinterFarm& farm, int orders)
+{
+    if (orders < farm.ads_target_orders) farm.ads_budget += farm.ads_step;
+    else farm.ads_budget -= farm.ads_step;
+
+    if (farm.ads_budget < farm.ads_min) farm.ads_budget = farm.ads_min;
+    if (farm.ads_budget > farm.ads_max) farm.ads_budget = farm.ads_max;
+}
+
+// Рост: загрузка выше порога несколько месяцев подряд и есть деньги - покупка принтера
+void try_expand_farm(Person& person, double utilization)
+{
+    PrinterFarm& farm = person.farm;
+
+    if (utilization > farm.expand_utilization) farm.overloaded_months++;
+    else farm.overloaded_months = 0;
+
+    if (farm.overloaded_months < farm.expand_months) return;
+    if (get_total_money(person) < farm.printer_price + person.savings.card_reserve) return;
+
+    buy_printer(person);
+    farm.overloaded_months = 0;
+    cout << person.name << " докупил принтер, теперь их " << farm.printers.size()
+        << " (загрузка была " << (int)utilization << "%)" << endl;
+}
+
+// Закрытие: принтеры продаются дёшево, аренда прекращается, ферма больше не откроется
+void close_farm(Person& person, int month)
+{
+    PrinterFarm& farm = person.farm;
+    double sale = farm.printers.size() * farm.printer_price * farm.resale_share_closing;
+    receive_farm_money(person, sale, farm.total_printers_sold);
+
+    farm.printers.clear();
+    farm.is_open = false;
+    farm.is_closed = true;
+    farm.close_month = month;
+
+    cout << person.name << ": ферма прогорела (" << farm.max_loss_months
+        << " месяцев подряд в убытке) и закрыта, принтеры проданы за " << sale << " руб." << endl;
+}
+
+// Месяц работы фермы
+void simulate_farm(Person& person, int month)
+{
+    PrinterFarm& farm = person.farm;
+    try_open_farm(person, month);
+    if (!farm.is_open) return;
+
+    apply_farm_price_growth(farm, month);
+    close_farm_year(farm, month);
+    double cash_before = farm.cash_flow;
+
+    // 1. Мощность: отключения света и ремонты уменьшают время работы
+    int blackout_days = 0;
+    if (check_chance(farm.blackout_chance))
+    {
+        blackout_days = (int)random_range(farm.blackout_days_min, farm.blackout_days_max + 1);
+        farm.blackouts++;
+        cout << person.name << ": на ферме отключили свет на " << blackout_days << " дн." << endl;
+    }
+    double capacity = calculate_capacity(farm, blackout_days);
+
+    // 2. Заказы: выполняем по очереди, пока хватает мощности; остальные теряем
+    string event;
+    int orders = count_orders(farm, month, event);
+    if (event != "") cout << person.name << ": на ферме " << event << " (" << orders << ")" << endl;
+
+    double hours_needed = 0;
+    double hours_printed = 0;
+    double paid_hours = 0;
+    for (int i = 0; i < orders; i++)
+    {
+        double order_hours = random_range(farm.order_hours_min, farm.order_hours_max);
+        double with_defects = order_hours * (1.0 + farm.defect_percent / 100.0);
+        hours_needed += with_defects;
+
+        if (hours_printed + with_defects > capacity)
+        {
+            farm.orders_lost++;
+            continue;
+        }
+        hours_printed += with_defects;
+        paid_hours += order_hours;                 // клиент платит только за годные детали
+        farm.orders_done++;
+    }
+
+    // 3. Деньги за месяц: выручка, себестоимость (с учётом брака), аренда, реклама
+    double revenue = paid_hours * farm.price_per_hour;
+    double materials = hours_printed * farm.price_per_hour * farm.cost_share;
+
+    if (check_chance(farm.big_order_chance))
+    {
+        double profit = random_range(farm.big_order_profit_min, farm.big_order_profit_max);
+        double big_revenue = profit / (1.0 - farm.cost_share);
+        revenue += big_revenue;
+        materials += big_revenue * farm.cost_share;
+        farm.big_orders++;
+        cout << person.name << ": крупный заказ на ферму! Выручка " << big_revenue
+            << " руб., чистая прибыль " << profit << " руб." << endl;
+    }
+
+    receive_farm_money(person, revenue, farm.total_revenue);
+    pay_farm_cost(person, materials, farm.total_materials);
+    pay_farm_cost(person, farm.rent.cost, farm.total_rent);
+    pay_farm_cost(person, farm.ads_budget, farm.total_ads);
+    pay_farm_tax(person, revenue, month);
+    pay_ip_contributions(person, month);
+    farm.hours_printed += hours_printed;
+
+    // 4. Износ, ТО, поломки, замена старых принтеров
+    wear_printers(person, hours_printed);
+    replace_worn_printers(person);
+
+    // 5. Окупаемость: все вложения вернулись
+    if (farm.payback_month == 0 && farm.cash_flow >= 0)
+    {
+        farm.payback_month = month;
+        cout << person.name << ": ферма окупилась за " << month - farm.open_month + 1 << " мес." << endl;
+    }
+
+    // 6. Решения на будущее: реклама, расширение, закрытие
+    adjust_ads(farm, orders);
+    double utilization = 0;
+    if (capacity > 0) utilization = hours_needed / capacity * 100.0;
+    double month_profit = farm.cash_flow - cash_before;
+    try_expand_farm(person, utilization);
+
+    // Пока идёт раскрутка, убытки ожидаемы - Боб их терпит и не закрывается
+    bool is_ramping = month - farm.open_month < farm.ramp_months;
+    if (month_profit < 0 && !is_ramping) farm.loss_months++;
+    else farm.loss_months = 0;
+    if (farm.loss_months >= farm.max_loss_months) close_farm(person, month);
+}
+
+// Сколько стоят принтеры фермы сейчас (для чистой стоимости):
+// новый - полная цена, изношенный - доля resale_share_old
+double get_farm_value(const PrinterFarm& farm)
+{
+    double value = 0;
+    for (const Printer& printer : farm.printers)
+    {
+        double wear = printer.hours_total / farm.printer_life_hours;
+        double share = 1.0 - wear;
+        if (share < farm.resale_share_old) share = farm.resale_share_old;
+        value += farm.printer_price * share;
+    }
+    return value;
+}
+
+// Чистая стоимость: все деньги + квартира + машина + принтеры - долги банку
 double get_net_worth(const Person& person)
 {
     double flat_value = 0;
@@ -923,11 +1582,11 @@ double get_net_worth(const Person& person)
     {
         car_value = person.car.value;
     }
-    return get_total_money(person) + flat_value + car_value
+    return get_total_money(person) + flat_value + car_value + get_farm_value(person.farm)
         - person.mortgage.remaining - person.car_loan.remaining;
 }
 
-// События в одном месяце
+// События в одном месяце (оглавление месяца)
 void simulate_month(Person& person, int month)
 {
     reset_year_income(person, month);
@@ -940,8 +1599,8 @@ void simulate_month(Person& person, int month)
     apply_inflation(person.utilities, month);
     apply_inflation(person.subscriptions, month);
     apply_inflation(person.gym, month);
-    apply_inflation(person.dog, month);
-    apply_inflation(person.cat, month);
+    apply_inflation(person.pet.care, month);
+    apply_pet_price_growth(person.pet, month);
     apply_inflation(person.internet, month);
     apply_inflation(person.rent, month);
     apply_flat_price_growth(person.flat, month);
@@ -962,8 +1621,6 @@ void simulate_month(Person& person, int month)
     pay_expense(person, person.utilities, month);
     pay_expense(person, person.subscriptions, month);
     pay_expense(person, person.gym, month);
-    pay_expense(person, person.dog, month);
-    pay_expense(person, person.cat, month);
     pay_expense(person, person.internet, month);
     pay_rent(person, month);
     double mortgage_interest = pay_loan(person, person.mortgage);
@@ -974,6 +1631,11 @@ void simulate_month(Person& person, int month)
     check_car_accident(person, month);
     update_car_age(person);
 
+    try_adopt_pet(person, month);
+    pay_pet_care(person, month);
+    check_pet_illness(person);
+    update_pet_age(person);
+
     try_sports_bet(person, month);
     pay_deposit_tax(person, month);
 
@@ -981,6 +1643,8 @@ void simulate_month(Person& person, int month)
     try_buy_flat_with_savings(person);
     try_buy_car_with_savings(person);
     try_buy_car_on_credit(person);
+
+    simulate_farm(person, month);
 
     accrue_interest(person);
     balance_card_and_savings(person);
@@ -1057,6 +1721,19 @@ Person create_alice()
     alice.car.breakdown_chance = 1;
     alice.car.accident_chance = 0.5;
     alice.car.winter_risk = 2;
+
+    alice.pet.kind = "кот";
+    alice.pet.wants_pet = true;
+    alice.pet.adopt_chance = 20;
+    alice.pet.rent_chance_factor = 0.5;
+    alice.pet.pause_after_loss = 12;
+    alice.pet.adoption_cost = 15000;
+    alice.pet.care.cost = 3500;
+    alice.pet.care.inflation = 1.07;
+    alice.pet.illness_chance = 1;
+    alice.pet.vet_cost_min = 5000;
+    alice.pet.vet_cost_max = 40000;
+
     return alice;
 }
 
@@ -1080,15 +1757,13 @@ Person create_bob()
     bob.utilities.cost = 6000;
     bob.subscriptions.cost = 1500;
     bob.gym.cost = 0;
-    bob.dog.cost = 5000;
     bob.internet.cost = 8000;
     bob.internet.pay_month = 1;
 
     bob.food.inflation = 1.08;
-    bob.dog.inflation = 1.07;
     bob.internet.inflation = 1.02;
 
-    bob.bet_chance = 12;
+    bob.bet_chance = 5;
     bob.bet_win_chance = 30;
 
     bob.flat.price = 6000000;
@@ -1122,12 +1797,89 @@ Person create_bob()
     bob.car.breakdown_chance = 1;
     bob.car.accident_chance = 0.5;
     bob.car.winter_risk = 2;
+
+    bob.pet.kind = "собака";
+    bob.pet.wants_pet = true;
+    bob.pet.adopt_chance = 20;
+    bob.pet.rent_chance_factor = 0.5;
+    bob.pet.pause_after_loss = 12;
+    bob.pet.adoption_cost = 30000;
+    bob.pet.care.cost = 6000;
+    bob.pet.care.inflation = 1.07;
+    bob.pet.illness_chance = 1.5;
+    bob.pet.vet_cost_min = 7000;
+    bob.pet.vet_cost_max = 60000;
+
+    // Ферма 3D-принтеров
+    PrinterFarm& farm = bob.farm;
+    farm.wants_farm = true;
+    farm.start_money = 1000000;
+    farm.start_printers = 5;
+    farm.printer_price = 45000;               // Bambu Lab P1S
+    farm.printer_price_growth = 1.05;
+    farm.printer_life_hours = 8000;
+    farm.resale_share_old = 0.2;
+    farm.resale_share_closing = 0.4;
+    farm.rent.cost = 30000;
+    farm.rent.inflation = 1.07;
+
+    farm.orders_min = 20;
+    farm.orders_max = 40;
+    farm.season_amplitude = 0.3;              // летом +30%, зимой -30%
+    farm.order_hours_min = 10;
+    farm.order_hours_max = 80;
+    farm.price_per_hour = 200;
+    farm.price_growth = 1.06;
+    farm.cost_share = 0.6;
+    farm.ramp_start = 0.3;                    // новый продавец на Авито: 30% заказов
+    farm.ramp_months = 12;                    // за год набирает репутацию
+    farm.defect_percent = 3;
+
+    farm.ads_budget = 10000;
+    farm.ads_min = 5000;
+    farm.ads_max = 40000;
+    farm.ads_step = 5000;
+    farm.ads_target_orders = 30;
+    farm.ads_effect_per_10k = 0.1;
+
+    farm.maintenance_interval = 150;
+    farm.maintenance_kit.cost = 3000;
+    farm.maintenance_kit.inflation = 1.06;
+    farm.maintenance_discipline = 80;
+    farm.breakdown_chance = 1;
+    farm.repair_cost_min = 5000;
+    farm.repair_cost_max = 15000;
+    farm.repair_days_min = 3;
+    farm.repair_days_max = 10;
+
+    farm.expand_utilization = 80;
+    farm.expand_months = 3;
+
+    farm.big_order_chance = 1;
+    farm.big_order_profit_min = 1000000;
+    farm.big_order_profit_max = 2000000;
+    farm.no_orders_chance = 1;
+    farm.rush_chance = 2;
+    farm.rush_orders_min = 50;
+    farm.rush_orders_max = 60;
+    farm.blackout_chance = 3;
+    farm.blackout_days_min = 1;
+    farm.blackout_days_max = 7;
+
+    farm.max_loss_months = 6;
+
+    farm.npd_limit = 2400000;
+    farm.npd_rate = 4;
+    farm.npd_bonus_left = 10000;
+    farm.usn_rate = 6;
+    farm.ip_fixed_contributions = 57390;
+    farm.contributions_growth = 1.07;
     return bob;
 }
 
 // Вывод
 
-// В декабре печатаем состояние обоих на конец года
+// Финансовое состояние в декабре считается
 void print_year_report(const Person& alice, const Person& bob, int month)
 {
     if (!is_december(month))
@@ -1140,7 +1892,6 @@ void print_year_report(const Person& alice, const Person& bob, int month)
         << bob.name << " " << setw(12) << get_net_worth(bob) << " руб." << endl;
 }
 
-// Одна строка сравнения: подпись, значение у Алисы, значение у Боба
 void print_compare_line(const string& label, double alice_value, double bob_value)
 {
     cout << left << setw(32) << label << right
@@ -1182,6 +1933,86 @@ void print_car_summary(const Person& alice, const Person& bob)
     double bob_car_total = b.total_purchases + b.running.total_spent + b.insurance.total_spent
         + b.kasko.total_spent + b.tax.total_spent + b.total_repairs + bob.car_loan.total_interest_paid;
     print_compare_line("ИТОГО машина обошлась, руб.", alice_car_total, bob_car_total);
+}
+
+// Отдельный раздел итогов про питомцев
+void print_pet_summary(const Person& alice, const Person& bob)
+{
+    const Pet& a = alice.pet;
+    const Pet& b = bob.pet;
+
+    cout << endl << "===== Питомцы =====" << endl;
+    cout << left << setw(32) << " " << right
+        << setw(16) << alice.name << " | " << setw(16) << bob.name << endl;
+    cout << left << setw(32) << "Вид" << right
+        << setw(16) << a.kind << " | " << setw(16) << b.kind << endl;
+
+    cout << setprecision(0);
+    print_compare_line("Сколько было питомцев", a.pets_count, b.pets_count);
+    print_compare_line("Лет вместе с питомцем", a.months_with_pet / 12, b.months_with_pet / 12);
+    print_compare_line("Сколько раз болели", a.illnesses, b.illnesses);
+    print_compare_line("Умерли от болезни", a.deaths_from_illness, b.deaths_from_illness);
+    cout << setprecision(2);
+
+    print_compare_line("Появление питомцев, руб.", a.total_adoption, b.total_adoption);
+    print_compare_line("Корм и уход, руб.", a.care.total_spent, b.care.total_spent);
+    print_compare_line("Лечение, руб.", a.total_vet, b.total_vet);
+    print_compare_line("ИТОГО питомцы обошлись, руб.",
+        a.total_adoption + a.care.total_spent + a.total_vet,
+        b.total_adoption + b.care.total_spent + b.total_vet);
+}
+
+// Отдельный раздел итогов про ферму (у кого она есть)
+void print_farm_summary(const Person& person, int last_month)
+{
+    const PrinterFarm& f = person.farm;
+    if (!f.wants_farm) return;
+
+    cout << endl << "===== Ферма 3D-принтеров (" << person.name << ") =====" << endl;
+    if (f.open_month == 0)
+    {
+        cout << "Ферма так и не открылась" << endl;
+        return;
+    }
+
+    int end_month = last_month;
+    if (f.is_closed) end_month = f.close_month;
+
+    cout << "Открыта на " << get_year(f.open_month) << "-й год, работала "
+        << (end_month - f.open_month + 1) / 12 << " лет";
+    if (f.is_closed) cout << ", ПРОГОРЕЛА на " << get_year(f.close_month) << "-й год";
+    cout << endl;
+    cout << "Налоговый режим: " << (f.is_ip ? "ИП (УСН 6%)" : "самозанятый");
+    if (f.is_ip) cout << ", переход на ИП на " << get_year(f.ip_month) << "-й год";
+    cout << endl;
+    if (f.payback_month > 0) cout << "Окупилась за " << f.payback_month - f.open_month + 1 << " мес." << endl;
+    else cout << "Не окупилась" << endl;
+
+    cout << setprecision(0);
+    cout << "Принтеров сейчас: " << f.printers.size() << ", куплено всего: " << f.printers_bought
+        << ", заменено из-за износа: " << f.printers_replaced << endl;
+    cout << "Заказов выполнено: " << f.orders_done << ", потеряно: " << f.orders_lost
+        << ", крупных: " << f.big_orders << endl;
+    cout << "Напечатано часов: " << f.hours_printed << ", поломок: " << f.breakdowns
+        << ", пропущено ТО: " << f.maintenances_skipped << ", отключений света: " << f.blackouts << endl;
+    cout << setprecision(2);
+
+    double expenses = f.total_materials + f.total_printers + f.total_rent + f.total_ads
+        + f.total_maintenance + f.total_repairs + f.total_npd + f.total_usn + f.total_contributions;
+    cout << left << setw(32) << "Выручка" << right << setw(16) << f.total_revenue << endl;
+    cout << left << setw(32) << "Пластик и электричество" << right << setw(16) << f.total_materials << endl;
+    cout << left << setw(32) << "Покупка принтеров" << right << setw(16) << f.total_printers << endl;
+    cout << left << setw(32) << "Продажа старых принтеров" << right << setw(16) << f.total_printers_sold << endl;
+    cout << left << setw(32) << "Аренда помещения" << right << setw(16) << f.total_rent << endl;
+    cout << left << setw(32) << "Реклама на Авито" << right << setw(16) << f.total_ads << endl;
+    cout << left << setw(32) << "ТО" << right << setw(16) << f.total_maintenance << endl;
+    cout << left << setw(32) << "Ремонты" << right << setw(16) << f.total_repairs << endl;
+    cout << left << setw(32) << "Налог самозанятого" << right << setw(16) << f.total_npd << endl;
+    cout << left << setw(32) << "УСН (за вычетом взносов)" << right << setw(16) << f.total_usn << endl;
+    cout << left << setw(32) << "Страховые взносы ИП" << right << setw(16) << f.total_contributions << endl;
+    cout << left << setw(32) << "ИТОГО прибыль фермы" << right << setw(16)
+        << f.total_revenue + f.total_printers_sold - expenses << endl;
+    cout << left << setw(32) << "+ стоимость принтеров сейчас" << right << setw(16) << get_farm_value(f) << endl;
 }
 
 // Отдельный раздел итогов про налоги
@@ -1244,12 +2075,13 @@ void print_final_comparison(const Person& alice, const Person& bob)
         << " руб. | " << bob.name << " " << bob.savings.total_interest << " руб." << endl;
 }
 
-// Конец симуляции: Алиса выплатила ипотеку и прошло не меньше 10 лет.
+// Конец симуляции: Алиса выплатила ипотеку и прошло не меньше 25 лет
+// (в задании - "от 10 лет"; 25 - чтобы успели проявиться машины, питомцы и отношения).
 // Ограничение в 30 лет - на случай, если ипотеку так и не взяли
 bool is_simulation_over(const Person& alice, int month)
 {
     if (month >= 30 * 12) return true;
-    if (month < 10 * 12) return false;
+    if (month < 25 * 12) return false;
     return alice.flat.is_owned && alice.mortgage.remaining <= 0;
 }
 
@@ -1278,6 +2110,8 @@ int main()
 
     print_final_comparison(alice, bob);
     print_car_summary(alice, bob);
+    print_pet_summary(alice, bob);
+    print_farm_summary(bob, month);
     print_tax_summary(alice, bob);
 
     return 0;
