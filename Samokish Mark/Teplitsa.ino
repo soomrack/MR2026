@@ -1,6 +1,6 @@
 #include <DHT.h>
 
-// ─── Пины ───────────────────────────────────────────────
+// ─── Пины
 #define PIN_DHT          12
 #define PIN_SOILHUMIDITY A1
 #define PIN_PHOTO_SENSOR A0
