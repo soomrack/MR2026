@@ -104,6 +104,7 @@ struct Person bob;
 struct World {
 	Percent inflation;
 	Exist crusis;
+	Exist journey_together;
 };
 struct World russia;
 
@@ -144,6 +145,8 @@ void alice_init() {
 	alice.home.rented_out = false;
 	alice.health = 1.00;
 	alice.car.Hudai = true;
+	alice.car.BMW = false;
+	alice.car.car_spend = 0;
 	alice.car.car_price = 2'000'000;
 	alice.mood = 1.00;
 	alice.pet.pet_alive = false;
@@ -182,6 +185,7 @@ void alice_init() {
 	inflation.health = 1;
 	inflation.pet = 1;
 	inflation.salary = 1;
+	russia.journey_together = false;
 }
 
 void bob_init() {
@@ -200,9 +204,13 @@ void bob_init() {
 	bob.depression = false;
 	bob.relationship = false;
 
-	bob.car.Hudai = true;
+	bob.car.Hudai = false;
+	bob.car.BMW = true;
 	bob.car.car_spend = 0;
 	bob.car.car_price = 3'000'000;
+
+	bob.food = 0;
+	bob.beauty = 0;
 }
 
 void alice_pvz_open() {
@@ -222,9 +230,9 @@ void alice_pvz_month() {
 	alice.pvz.turnover_rub = rand_rub(5'000'000, 8'000'000);
 	alice.pvz.returns_income = (alice.pvz.turnover_items * 0.05) * 15;
 
-	RUB income = alice.pvz.turnover_rub * alice.pvz.tariff + alice.pvz.returns_income 
+	RUB income = alice.pvz.turnover_rub * alice.pvz.tariff + alice.pvz.returns_income
 		+ alice.pvz.extra_income;
-	RUB expense = alice.pvz.monthly_rent + alice.pvz.monthly_utilities 
+	RUB expense = alice.pvz.monthly_rent + alice.pvz.monthly_utilities
 		+ alice.pvz.monthly_salary;
 	RUB tax = income * alice.pvz.tax_rate;
 
@@ -338,21 +346,21 @@ void relationships(const int year, const int month) {
 
 void alice_deposit_reserve(RUB total) {
 
-	if (alice.bank.Alfa_deposit_rate <= alice.bank.BSPB_deposit_rate and 
+	if (alice.bank.Alfa_deposit_rate <= alice.bank.BSPB_deposit_rate and
 		total < alice.bank.Alfa_deposit) {
 		alice.bank.Alfa_deposit -= total;
 	}
-	else if (alice.bank.Alfa_deposit_rate >= alice.bank.BSPB_deposit_rate and 
+	else if (alice.bank.Alfa_deposit_rate >= alice.bank.BSPB_deposit_rate and
 		total < alice.bank.BSPB_deposit) {
 		alice.bank.BSPB_deposit -= total;
 	}
-	else if (alice.bank.Alfa_deposit_rate <= alice.bank.BSPB_deposit_rate and 
+	else if (alice.bank.Alfa_deposit_rate <= alice.bank.BSPB_deposit_rate and
 		total < alice.bank.Alfa_deposit + alice.bank.BSPB_deposit) {
 		total = total - alice.bank.Alfa_deposit;
 		alice.bank.Alfa_deposit = 0;
 		alice.bank.BSPB_deposit -= total;
 	}
-	else if (alice.bank.Alfa_deposit_rate >= alice.bank.BSPB_deposit_rate and 
+	else if (alice.bank.Alfa_deposit_rate >= alice.bank.BSPB_deposit_rate and
 		total < alice.bank.Alfa_deposit + alice.bank.BSPB_deposit) {
 		total = total - alice.bank.BSPB_deposit;
 		alice.bank.BSPB_deposit = 0;
@@ -492,7 +500,7 @@ void alice_mortgage() {
 			alice.home.mortgage -= body_paid;
 			alice.home.mortgage_month_left -= 1;
 		}
-		else if (alice.cash < alice.home.mortgage_paid and alice.bank.Alfa_deposit 
+		else if (alice.cash < alice.home.mortgage_paid and alice.bank.Alfa_deposit
 			+ alice.bank.BSPB_deposit >= alice.home.mortgage_paid) {
 			alice_deposit_reserve(alice.home.mortgage_paid);
 			alice.home.mortgage_total_paid += alice.home.mortgage_paid;
@@ -526,9 +534,9 @@ void alice_mortgage() {
 
 void alice_deposit(const int year, const int month) {
 
-	alice.bank.Alfa_deposit = ((alice.bank.Alfa_deposit_rate * alice.bank.Alfa_deposit) / 12) 
+	alice.bank.Alfa_deposit = ((alice.bank.Alfa_deposit_rate * alice.bank.Alfa_deposit) / 12)
 		+ alice.bank.Alfa_deposit;
-	alice.bank.BSPB_deposit = ((alice.bank.BSPB_deposit_rate * alice.bank.BSPB_deposit) / 12) 
+	alice.bank.BSPB_deposit = ((alice.bank.BSPB_deposit_rate * alice.bank.BSPB_deposit) / 12)
 		+ alice.bank.BSPB_deposit;
 
 	if (alice.cash > 0) {
@@ -570,7 +578,7 @@ void alice_car(const int year, const int month) {
 
 	RUB total = oil_cost;
 
-	if (alice.car.Hudai == 1) {
+	if (alice.car.Hudai == true) {
 
 		if (month == 11 || month == 2) {
 			total += tires_cost;
@@ -665,7 +673,7 @@ void alice_pet(const int year, const int month) {
 		inflation.pet -= 1.01 * russia.inflation;
 	}
 
-	if (alice.mood < 0.7 and alice.cash >(toys_cost + pet_cost + petfood_cost) and 
+	if (alice.mood < 0.7 and alice.cash >(toys_cost + pet_cost + petfood_cost) and
 		alice.pet.pet_alive == false) {
 		alice.pet.pet_alive = true;
 		alice.cash -= pet_cost;
@@ -677,19 +685,19 @@ void alice_pet(const int year, const int month) {
 		alice.mood += 0.02;
 		alice.pet.pet_YO += 1;
 	}
-	else if (alice.pet.pet_alive == true and alice.cash < toys_cost + petfood_cost and 
+	else if (alice.pet.pet_alive == true and alice.cash < toys_cost + petfood_cost and
 		alice.bank.Alfa_deposit + alice.bank.BSPB_deposit >= toys_cost + petfood_cost) {
 		alice_deposit_reserve(toys_cost + petfood_cost);
 		alice.mood += 0.02;
 		alice.pet.pet_YO += 1;
-	} 
+	}
 	else if (alice.pet.pet_alive == true and alice.cash < toys_cost + petfood_cost
 		and alice.car.Hudai == true and alice.car.car_price >= toys_cost + petfood_cost) {
 		alice_car_sold_reserve(toys_cost + petfood_cost);
 		alice.mood += 0.02;
 		alice.pet.pet_YO += 1;
 	}
-	else if (alice.pet.pet_alive == true and alice.cash < toys_cost + petfood_cost and 
+	else if (alice.pet.pet_alive == true and alice.cash < toys_cost + petfood_cost and
 		alice.bank.Alfa_deposit + alice.bank.BSPB_deposit < toys_cost + petfood_cost) {
 		alice.pet.pet_alive = false;
 		alice.mood -= 0.2;
@@ -852,7 +860,7 @@ void alice_beauty(const int year, const int month) {
 		alice.health += 0.01;
 		alice.mood += 0.01;
 	}
-	else if ((month == 3 || month == 9) and alice.bank.Alfa_deposit 
+	else if ((month == 3 || month == 9) and alice.bank.Alfa_deposit
 		+ alice.bank.BSPB_deposit >= boots_cost) {
 		alice_deposit_reserve(boots_cost);
 		total += boots_cost;
@@ -898,6 +906,11 @@ void alice_utilities(const int year, const int month) {
 		alice_deposit_reserve(total);
 		alice.home.utilities += total;
 	}
+	else if (alice.cash < total and alice.car.Hudai == true
+		and alice.car.car_price >= total) {
+		alice_car_sold_reserve(total);
+		alice.home.utilities += total;
+	}
 	else {
 		alice.mood -= 0.04;
 		alice.health -= 0.05;
@@ -939,16 +952,16 @@ void alice_relationship(const int year, const int month) {
 	}
 
 	// Вкусняшки Бобу
-	RUB cost = 2'000 * inflation.food;
+	RUB cookies = 2'000 * inflation.food;
 	if (chance(5)) {
-		cost = 5'000 * inflation.food;
+		cookies = 5'000 * inflation.food;
 	}
 	if (chance(1)) {
-		cost = 20'000 * inflation.food;
+		cookies = 20'000 * inflation.food;
 	}
 
-	if (alice.cash >= cost) {
-		alice.cash -= cost;
+	if (alice.cash >= cookies) {
+		alice.cash -= cookies;
 		alice.mood += 0.05;
 	}
 	else {
@@ -966,6 +979,63 @@ void alice_relationship(const int year, const int month) {
 		else {
 			alice.mood -= 0.05;
 			bob.mood -= 0.05;
+		}
+	}
+}
+
+void alice_travel(const int year, const int month) {
+
+	if (month == 7) {  // отпуск
+
+		if (alice.relationship == true) {
+			RUB travell_cost = 50'000;
+			if (alice.cash >= travell_cost and bob.cash >= travell_cost) {
+				alice.cash -= travell_cost;
+				bob.cash -= travell_cost;
+				alice.mood += 0.1;
+				bob.mood += 0.1;
+				printf("Alice and Bob went on a trip together\n");
+				russia.journey_together = true;
+			}
+			else if (alice.bank.Alfa_deposit + alice.bank.BSPB_deposit >= travell_cost
+				and bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= travell_cost) {
+				alice_deposit_reserve(travell_cost);
+				alice.mood += 0.1;
+				bob.mood += 0.1;
+				printf("Alice and Bob went on a trip together\n");
+				russia.journey_together = true;
+			}
+			else {
+				alice.mood -= 0.05;
+				bob.mood -= 0.05;
+				printf("Alice and Bob couldn't afford a trip\n");
+			}
+		}
+		else {
+
+			RUB travell_cost = 20'000;
+			int random = rand_rub(1, 3);
+
+			if (random == 2) {
+				travell_cost = 50'000;
+			}
+			else if (random == 3) {
+				travell_cost = 100'000;
+			}
+
+			if (alice.cash >= travell_cost) {
+				alice.cash -= travell_cost;
+				alice.mood += 0.05;
+				printf("Alice went on a trip, cost = %llu\n", travell_cost);
+			}
+			else if (alice.bank.Alfa_deposit + alice.bank.BSPB_deposit >= travell_cost) {
+				alice_deposit_reserve(travell_cost);
+				alice.mood += 0.05;
+				printf("Alice went on a trip, cost = %llu\n", travell_cost);
+			}
+			else {
+				alice.mood -= 0.05;
+			}
 		}
 	}
 }
@@ -1162,9 +1232,9 @@ void bob_bank_system(const int year, const int month) {
 
 void bob_deposit(const int year, const int month) {
 
-	bob.bank.Alfa_deposit = ((bob.bank.Alfa_deposit_rate * bob.bank.Alfa_deposit) / 12) 
+	bob.bank.Alfa_deposit = ((bob.bank.Alfa_deposit_rate * bob.bank.Alfa_deposit) / 12)
 		+ bob.bank.Alfa_deposit;
-	bob.bank.BSPB_deposit = ((bob.bank.BSPB_deposit_rate * bob.bank.BSPB_deposit) / 12) 
+	bob.bank.BSPB_deposit = ((bob.bank.BSPB_deposit_rate * bob.bank.BSPB_deposit) / 12)
 		+ bob.bank.BSPB_deposit;
 
 	if (bob.cash > 0) {
@@ -1180,7 +1250,6 @@ void bob_deposit(const int year, const int month) {
 		}
 	}
 }
-
 
 void bob_deposit_reserve(RUB total) {
 
@@ -1200,9 +1269,16 @@ void bob_deposit_reserve(RUB total) {
 		bob.bank.BSPB_deposit = 0;
 		bob.bank.Alfa_deposit -= total;
 	}
-	else {
-		bob_sell_car();
-	}
+}
+
+void bob_car_sold_reserve(RUB total) {
+
+	bob.cash += bob.car.car_price;
+	bob.car.BMW = false;
+	bob.mood -= 0.2;
+	printf("Bob sold the BMW for %llu\n", bob.car.car_price);
+
+	bob.cash -= total;
 }
 
 void bob_utilities(const int year, const int month) {
@@ -1238,21 +1314,16 @@ void bob_utilities(const int year, const int month) {
 		bob_deposit_reserve(total);
 		bob.home.utilities += total;
 	}
+	else if (bob.cash < total and bob.car.BMW == true
+		and bob.car.car_price >= total) {
+		bob_car_sold_reserve(total);
+		bob.home.utilities += total;
+	}
 	else {
 		bob.mood -= 0.04;
 		bob.health -= 0.05;
 		printf("bob sveta i tepla nema\n");
 		return;
-	}
-}
-
-void bob_sell_car() {
-
-	if (bob.car.Hudai == true) {
-		bob.cash += bob.car.car_price;
-		bob.car.Hudai = false;
-		bob.mood -= 0.19;
-		printf("Bob sold the BMW for %llu\n", bob.car.car_price);
 	}
 }
 
@@ -1281,7 +1352,7 @@ void bob_car(const int year, const int month) {
 
 	RUB total = oil_cost;
 
-	if (bob.car.Hudai == 1) {
+	if (bob.car.BMW == true) {
 
 		if (month == 11 || month == 2) {
 			total += tires_cost;
@@ -1302,25 +1373,25 @@ void bob_car(const int year, const int month) {
 		if (bob.cash >= total) {
 			bob.cash -= total;
 			bob.car.car_spend += total;
-			bob.car.Hudai = true;
+			bob.car.BMW = true;
 			bob.mood += 0.1;
 		}
 		else if (bob.cash < total and bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= total) {
 			bob_deposit_reserve(total);
 			bob.car.car_spend += total;
-			bob.car.Hudai = true;
+			bob.car.BMW = true;
 			bob.mood += 0.1;
 		}
 		else {
-			bob.car.Hudai = false;
+			bob.car.BMW = false;
 		}
 	}
 
-	if (bob.cash > Metro and bob.car.Hudai == false) {
+	if (bob.cash > Metro and bob.car.BMW == false) {
 		bob.cash -= Metro;
 		bob.health -= 0.01;
 	}
-	else if (bob.cash < Metro and bob.car.Hudai == false) {
+	else if (bob.cash < Metro and bob.car.BMW == false) {
 		bob.mood -= 0.03;
 	}
 }
@@ -1329,7 +1400,7 @@ void bob_food(const int year, const int month) {
 
 	RUB food_cost = 20'000 * inflation.food;
 	RUB coffee_cost = 1'000 * inflation.food;
-	RUB shaurma_cost = 4'000 * inflation.food;
+	RUB shaverma_cost = 4'000 * inflation.food;
 	RUB delivery_cost = 5'000 * inflation.food;
 
 	if (chance(20)) {
@@ -1352,6 +1423,11 @@ void bob_food(const int year, const int month) {
 		bob_deposit_reserve(food_cost);
 		total += food_cost;
 	}
+	else if (bob.cash < food_cost and bob.car.BMW == true
+		and bob.car.car_price >= food_cost) {
+		bob_car_sold_reserve(food_cost);
+		total += food_cost;
+	}
 	else {
 		bob.mood -= 0.09;
 		bob.health -= 0.05;
@@ -1366,14 +1442,14 @@ void bob_food(const int year, const int month) {
 		total += coffee_cost;
 	}
 
-	if (bob.cash >= shaurma_cost) {
-		bob.cash -= shaurma_cost;
-		total += shaurma_cost;
+	if (bob.cash >= shaverma_cost) {
+		bob.cash -= shaverma_cost;
+		total += shaverma_cost;
 		bob.mood += 0.01;
 	}
-	else if (bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= shaurma_cost) {
-		bob_deposit_reserve(shaurma_cost);
-		total += shaurma_cost;
+	else if (bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= shaverma_cost) {
+		bob_deposit_reserve(shaverma_cost);
+		total += shaverma_cost;
 	}
 
 	if (month % 2 == 0 and bob.cash >= delivery_cost) {
@@ -1515,11 +1591,10 @@ void bob_relationship(const int year, const int month) {
 		return;
 	}
 
-	// Цветы Алисе
-	RUB cost = 3'000 * inflation.beauty;
+	RUB flowers = 3'000 * inflation.beauty;
 
-	if (bob.cash >= cost) {
-		bob.cash -= cost;
+	if (bob.cash >= flowers) {
+		bob.cash -= flowers;
 		alice.mood += 0.02;
 		bob.mood += 0.02;
 
@@ -1540,6 +1615,62 @@ void bob_relationship(const int year, const int month) {
 	if (chance(5)) {
 		alice.mood -= 0.05;
 		bob.mood -= 0.05;
+	}
+}
+
+void bob_travel(const int year, const int month) {
+
+	if (month == 7) {  // отпуск
+
+		if (bob.relationship == true and russia.journey_together == false) {
+			RUB travell_cost = 50'000;
+			if (bob.cash >= travell_cost and alice.cash >= travell_cost) {
+				bob.cash -= travell_cost;
+				alice.cash -= travell_cost;
+				bob.mood += 0.1;
+				alice.mood += 0.1;
+				printf("Bob and Alice went on a trip together\n");
+			}
+			else if (bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= travell_cost
+				and alice.bank.Alfa_deposit + alice.bank.BSPB_deposit >= travell_cost) {
+				bob_deposit_reserve(travell_cost);
+				alice_deposit_reserve(travell_cost);
+				bob.mood += 0.1;
+				alice.mood += 0.1;
+				printf("Bob and Alice went on a trip together\n");
+			}
+			else {
+				bob.mood -= 0.05;
+				alice.mood -= 0.05;
+				printf("Bob and Alice couldn't afford a trip\n");
+			}
+		}
+		else if (bob.relationship == false or russia.journey_together == false)  {
+
+			RUB travell_cost = 20'000;
+			int random = rand_rub(1, 3);
+
+			if (random == 2) {
+				travell_cost = 50'000;
+			}
+			else if (random == 3) {
+				travell_cost = 100'000;
+			}
+
+			if (bob.cash >= travell_cost) {
+				bob.cash -= travell_cost;
+				bob.mood += 0.05;
+				printf("Bob went on a trip, cost = %llu\n", travell_cost);
+			}
+			else if (bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= travell_cost) {
+				bob_deposit_reserve(travell_cost);
+				bob.mood += 0.05;
+				printf("Bob went on a trip, cost = %llu\n", travell_cost);
+			}
+			else {
+				bob.mood -= 0.05;
+			}
+		}
 	}
 }
 
@@ -1573,6 +1704,13 @@ void bob_health(const int year, const int month) {
 			bob.health += 0.03;
 			bob.mood += 0.01;
 		}
+		else if (bob.cash < total and bob.car.BMW == true
+			and bob.car.car_price >= total) {
+			bob_car_sold_reserve(total);
+			bob.tax.deduction += total;
+			bob.health += 0.03;
+			bob.mood += 0.01;
+		}
 		else {
 			bob.mood -= 0.04;
 		}
@@ -1590,6 +1728,12 @@ void bob_health(const int year, const int month) {
 		else if (bob.cash < hospital and bob.bank.Alfa_deposit + bob.bank.BSPB_deposit >= hospital) {
 			bob_deposit_reserve(hospital);
 			bob.cash -= hospital;
+			bob.tax.deduction += hospital;
+			bob.health += 0.15;
+		}
+		else if (bob.cash < hospital and bob.car.BMW == true
+			and bob.car.car_price >= hospital) {
+			bob_car_sold_reserve(hospital);
 			bob.tax.deduction += hospital;
 			bob.health += 0.15;
 		}
@@ -1611,6 +1755,13 @@ void bob_health(const int year, const int month) {
 			bob.tax.deduction += total;
 			bob.health += 0.10;
 			bob.mood += 0.02;
+		}
+		else if (bob.cash < total and bob.car.BMW == true
+			and bob.car.car_price >= total) {
+			bob_car_sold_reserve(total);
+			bob.tax.deduction += total;
+			bob.health += 0.10;
+			bob.mood += 0.01;
 		}
 		else {
 			bob.health -= 0.05;
@@ -1645,6 +1796,85 @@ void bob_health(const int year, const int month) {
 	}
 }
 
+void random_events(const int year, const int month) {
+
+	if (chance(5)) { // Лотерея — Алиса
+		if (alice.cash >= 150) {
+			alice.cash -= 150;
+			if (chance(1)) {
+				RUB win = rand_rub(10'000, 100'000);
+				alice.cash += win;
+				alice.mood += 0.1;
+				printf("Alice won lottery: %llu\n", win);
+			}
+		}
+	}
+
+	if (chance(5)) { // Лотерея — Боб
+		if (bob.cash >= 150) {
+			bob.cash -= 150;
+			if (chance(1)) {
+				RUB win = rand_rub(10'000, 100'000);
+				bob.cash += win;
+				bob.mood += 0.1;
+				printf("Bob won lottery: %llu\n", win);
+			}
+		}
+	}
+
+	if (chance(3)) { 	// Найти деньги — Алиса
+		RUB found = rand_rub(100, 5'000);
+		alice.cash += found;
+		alice.mood += 0.01;
+		printf("Alice found money: %llu\n", found);
+	}
+
+	if (chance(3)) { 	// Найти деньги — Боб
+		RUB found = rand_rub(100, 5'000);
+		bob.cash += found;
+		bob.mood += 0.01;
+		printf("Bob found money: %llu\n", found);
+	}
+
+	if (chance(1)) { // Стихийные бедствия
+		russia.inflation += 0.01;
+		printf("Natural disaster! Inflation up\n");
+
+		if (chance(50) and alice.car.Hudai == true) {
+			alice.car.Hudai = false;
+			alice.mood -= 0.2;
+			printf("Alice lost car in disaster\n");
+		}
+
+		if (chance(50) and bob.car.BMW == true) {
+			bob.car.BMW = false;
+			bob.mood -= 0.2;
+			printf("Bob lost BMW in disaster\n");
+		}
+	}
+
+	// Апокалипсис
+	if (chance(1) and chance(1)) {
+		alice.dead = true;
+		bob.dead = true;
+		printf("Astrologers have proclaimed...\n"); 
+	}
+
+	if (chance(5)) {
+		if (alice.cash >= 1'000) { // Вкусняшки для себя
+			alice.cash -= 1'000;
+			alice.mood += 0.01;
+		}
+	}
+
+	if (chance(5)) {
+		if (bob.cash >= 1'000) { // Вкусняшки для себя
+			bob.cash -= 1'000;
+			bob.mood += 0.01;
+		}
+	}
+}
+
 void simulation() {
 
 	int year = 2026;
@@ -1671,6 +1901,8 @@ void simulation() {
 			printf("Bob DEPRESSION at %d/%d\n", year, month);
 			break;
 		}
+
+		relationships(year, month);
 
 		alice_pvz_open();
 
@@ -1706,6 +1938,8 @@ void simulation() {
 
 		alice_relationship(year, month);
 		bob_relationship(year, month);
+
+		random_events(year, month);
 
 		printf("Alice mood = %f\n", alice.mood);
 		printf("Bob mood = %f\n", bob.mood);
