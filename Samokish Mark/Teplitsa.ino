@@ -1,10 +1,10 @@
 #include <DHT.h>
 
 //  Пины 
-#define PIN_DHT          12
-#define PIN_SOILHUMIDITY A1
-#define PIN_PHOTO_SENSOR A0
-#define RELAY_HEATER     4
+#define PIN_DHT          8
+#define PIN_SOILHUMIDITY A0
+#define PIN_PHOTO_SENSOR A1
+#define RELAY_HEATER     3
 #define RELAY_PUMP       5
 #define RELAY_LIGHT      6
 #define RELAY_FAN        7
@@ -27,6 +27,15 @@ struct PlantProfile {
   int light_target;
   int light_tolerance;
 };
+
+//  Состояние
+struct Data_parameters {
+  float humidity;
+  float temperature;
+  int   soilhumidity;
+  int   illumination;
+};
+
 
 // Профили 
 const PlantProfile PROFILE_TEST = {
@@ -56,14 +65,6 @@ const PlantProfile PROFILE_TOMATO = {
 
 //  Активный профиль 
 const PlantProfile& profile = PROFILE_TEST;
-
-//  Состояние
-struct Data_parameters {
-  float humidity;
-  float temperature;
-  int   soilhumidity;
-  int   illumination;
-};
 
 Data_parameters Parameters;
 
@@ -121,27 +122,31 @@ void setup()
   Serial.print(F("Стартовое время: "));
   Serial.print(currentHour);
   Serial.print(F(":"));
-  if (currentMinute < 10) Serial.print(F("0"));
-  Serial.println(currentMinute);
+  if (currentMinute < 10){ 
+    Serial.print(F("0"));
+    Serial.println(currentMinute);
+  }
 }
 
 // ─── Часы ───────────────────────────────────────────────
 void update_clock()
 {
-  if (millis() - lastClockTick >= 60000UL) {
-    lastClockTick += 60000UL;
+  if (millis() - lastClockTick >= 60000) {
+    lastClockTick += 60000;
     currentMinute++;
     if (currentMinute >= 60) {
       currentMinute = 0;
       currentHour++;
-      if (currentHour >= 24) currentHour = 0;
+      if (currentHour >= 24){ 
+        currentHour = 0;
+      }
     }
   }
 }
 
 bool is_night()
 {
-  return (currentHour >= NIGHT_START_HOUR || currentHour < NIGHT_END_HOUR);
+  return (currentHour >= NIGHT_START_HOUR or currentHour < NIGHT_END_HOUR);
 }
 
 // Чтение датчиков 
@@ -150,26 +155,28 @@ void read_sensors()
   float h = dht.readHumidity();
   float t = dht.readTemperature();
 
-  if (isnan(h)) {
+  if (isnan(h) == true) {
     Serial.println(F("Ошибка: DHT11 не вернул влажность"));
-  } else {
+  } 
+  else {
     Parameters.humidity = h;
   }
 
-  if (isnan(t)) {
+  if (isnan(t) == true) {
     Serial.println(F("Ошибка: DHT11 не вернул температуру"));
-  } else {
+  } 
+  else {
     Parameters.temperature = t;
   }
 
   int soil = analogRead(PIN_SOILHUMIDITY);
-  if (soil == 0 || soil == 1023) {
+  if (soil == 0 or soil == 1023) {
     Serial.println(F("Предупреждение: датчик почвы на краю диапазона"));
   }
   Parameters.soilhumidity = soil;
 
   int light = analogRead(PIN_PHOTO_SENSOR);
-  if (light == 0 || light == 1023) {
+  if (light == 0 or light == 1023) {
     Serial.println(F("Предупреждение: фотосенсор на краю диапазона"));
   }
   Parameters.illumination = light;
@@ -178,9 +185,15 @@ void read_sensors()
 //точность данных для действий 
 int deviation_state(float value, float target, float tolerance)
 {
-  if (value < target - tolerance) return -1;
-  if (value > target + tolerance) return +1;
-  return 0;
+  if (value < target - tolerance){
+    return -1;
+  }
+  else if (value > target + tolerance){
+    return +1;
+  }
+  else {
+     return 0;
+  }
 }
 
 // Температура 
@@ -193,19 +206,22 @@ bool regulate_temperature()
 
   if (state < 0) {
     heater_on = true;
-  } else if (state > 0) {
+  } 
+  else if (state > 0) {
     heater_on = false;
   }
 
   if (heater_on) {
     digitalWrite(RELAY_HEATER, HIGH);
-  } else {
+  } 
+  else {
     digitalWrite(RELAY_HEATER, LOW);
   }
 
-  if (state > 0) {
+  if (state != 0 ) {
     return true;
-  } else {
+  } 
+  else {
     return false;
   }
 }
@@ -230,23 +246,28 @@ void regulate_fan(bool need_by_temperature, bool need_by_humidity)
 {
   // Проветривание по расписанию: раз в 2 часа, первые VENT_DURATION_MIN минут
   bool need_by_schedule = false;
-  if (!is_night() && (currentHour % VENT_PERIOD_HOURS == 0)
-      && (currentMinute < VENT_DURATION_MIN)
-      && (lastVentHour != currentHour)) {
+  if (!is_night() and (currentHour % VENT_PERIOD_HOURS == 0)
+      and (currentMinute < VENT_DURATION_MIN)
+      and (lastVentHour != currentHour)) {
     need_by_schedule = true;
   }
 
-  fan_on = need_by_temperature || need_by_humidity || need_by_schedule;
+  fan_on = need_by_temperature or need_by_humidity or need_by_schedule;
 
   if (fan_on) {
-    digitalWrite(RELAY_FAN, HIGH);
-    if (need_by_schedule && lastVentHour != currentHour) {
+    if (need_by_schedule and lastVentHour != currentHour) {
       lastVentHour = currentHour;
       Serial.println(F("Вентилятор ВКЛ (проветривание по расписанию)"));
+      digitalWrite(RELAY_FAN, HIGH);
     }
-  } else {
+    else if (need_by_temperature or need_by_humidity){
+      Serial.println(F("Вентилятор ВКЛ (проветривание по необходимости)"));
+      digitalWrite(RELAY_FAN, HIGH);
+    }
+    else {
     digitalWrite(RELAY_FAN, LOW);
-  }
+    }
+  } 
 }
 
 //Почва 
@@ -260,7 +281,7 @@ void regulate_soil()
       profile.soil_tolerance);
 
   // Включение помпы: сухо + прошла пауза
-  if (!pump_on && state < 0 && (now - lastPumpStop >= PUMP_COOLDOWN_MS)) {
+  if (!pump_on and state < 0 and (now - lastPumpStop >= PUMP_COOLDOWN_MS)) {
     pump_on = true;
     pumpStartTime = now;
     digitalWrite(RELAY_PUMP, HIGH);
@@ -269,16 +290,17 @@ void regulate_soil()
 
   // Выключение помпы
   if (pump_on) {
-    bool soil_wet = (state > 0);
+    bool soil_wet = (state >= 0);
     bool timeout  = (now - pumpStartTime >= PUMP_MAX_ON_MS);
 
-    if (soil_wet || timeout) {
+    if (soil_wet or timeout) {
       pump_on = false;
       lastPumpStop = now;
       digitalWrite(RELAY_PUMP, LOW);
       if (timeout) {
         Serial.println(F("Помпа ВЫКЛ (таймаут 20 сек)"));
-      } else {
+      } 
+      else {
         Serial.println(F("Помпа ВЫКЛ (почва мокрая)"));
       }
     }
@@ -304,13 +326,15 @@ void regulate_light()
 
   if (state < 0) {
     light_on = true;
-  } else if (state > 0) {
+  } 
+  else if (state >= 0) {
     light_on = false;
   }
 
   if (light_on) {
     digitalWrite(RELAY_LIGHT, HIGH);
-  } else {
+  } 
+  else {
     digitalWrite(RELAY_LIGHT, LOW);
   }
 }
@@ -321,9 +345,7 @@ void loop()
   update_clock();
   read_sensors();
 
-  bool need_fan_temp = regulate_temperature();
-  bool need_fan_hum  = regulate_humidity();
-  regulate_fan(need_fan_temp, need_fan_hum);
+  regulate_fan(regulate_temperature(), regulate_humidity());
 
   regulate_soil();
   regulate_light();
