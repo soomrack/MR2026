@@ -5,6 +5,21 @@
 #define RELAY_ON  LOW
 #define RELAY_OFF HIGH
 
+#define DHT_PIN   9
+#define DHT_TYPE  DHT11
+DHT dht(DHT_PIN, DHT_TYPE);
+
+const int RELAY_PUMP   = 2;   
+const int RELAY_LED    = 3;   
+const int RELAY_FAN    = 4;   
+const int RELAY_HEATER = 5;   
+
+// Датчики
+const int SOIL_PIN = A0;      
+const int LDR_PIN  = A1;  
+const int LDR_PIN  = A2;
+const int LDR_PIN  = A3;
+
 
 struct Climate {
     float temp_min;      // ниже — обогрев + вентилятор
@@ -280,7 +295,9 @@ Clock clk;
 Thermometer temperature(dht);
 Humidity    humidity(dht);
 SoilMoisture soil(A0);
-Light       light(A1);
+Light       light1(LDR_PIN1);
+Light       light2(LDR_PIN2);
+Light       light3(LDR_PIN3);
 
 // актуаторы
 Pump   pump(2);
@@ -296,7 +313,7 @@ HeatingRegulator       heating_control(temperature, heater, fan, climate);
 HumidityRegulator      humidity_control(humidity, fan, climate);
 ScheduledVentRegulator vent_schedule_control(clk, fan, climate);
 
-Sensor*    sensors[]    = { &temperature, &humidity, &soil, &light };
+Sensor*    sensors[]    = { &temperature, &humidity, &soil, &light1, &light2, &light3 };
 Actuator*  actuators[]  = { &pump, &lamp, &fan, &heater };
 Regulator* regulators[] = { &light_control, &irrigation_control, &overheat_control,
                             &heating_control, &humidity_control, &vent_schedule_control };
