@@ -53,34 +53,11 @@ const PlantProfile PROFILE_TOMATO = {
   /* light_tolerance */ 100
 };
 
-const PlantProfile PROFILE_CUCUMBER = {
-  "Огурец",
-  /* temp_target     */ 25.0,
-  /* temp_tolerance  */  2.0,
-  /* hum_target      */ 75.0,
-  /* hum_tolerance   */  5.0,
-  /* soil_target     */ 375,
-  /* soil_tolerance  */ 100,
-  /* light_target    */ 300,
-  /* light_tolerance */ 100
-};
 
-const PlantProfile PROFILE_LETTUCE = {
-  "Салат",
-  /* temp_target     */ 18.0,
-  /* temp_tolerance  */  2.0,
-  /* hum_target      */ 55.0,
-  /* hum_tolerance   */  5.0,
-  /* soil_target     */ 300,
-  /* soil_tolerance  */ 100,
-  /* light_target    */ 375,
-  /* light_tolerance */ 100
-};
-
-// ─── Активный профиль ───────────────────────────────────
+// ─── Активный профиль 
 const PlantProfile& profile = PROFILE_TEST;
 
-// ─── Состояние ──────────────────────────────────────────
+// ─── Состояние
 struct Data_parameters {
   float humidity;
   float temperature;
