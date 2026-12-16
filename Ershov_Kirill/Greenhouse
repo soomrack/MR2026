@@ -1,376 +1,344 @@
 #include <DHT.h>
 
-#define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
-
-#define RELAY_ON  LOW
-#define RELAY_OFF HIGH
-
-#define DHT_PIN   9
-#define DHT_TYPE  DHT11
-DHT dht(DHT_PIN, DHT_TYPE);
-
-const int RELAY_PUMP   = 2;   
-const int RELAY_LED    = 3;   
-const int RELAY_FAN    = 4;   
-const int RELAY_HEATER = 5;   
-
-// Датчики
-const int SOIL_PIN = A0;      
-const int LDR_PIN  = A1;  
-const int LDR_PIN  = A2;
-const int LDR_PIN  = A3;
+#define HEATER_PIN 6
+#define PUMP_PIN   8
+#define LAMP_PIN   7
+#define FAN_PIN    5
+#define DHT_PIN    3
+#define SOIL_PIN   A0
+#define LIGHT_PIN1 A1
+#define LIGHT_PIN2 A2
+#define LIGHT_PIN3 A3
+#define DHT_TYPE   DHT11
 
 
-struct Climate {
-    float temp_min;      // ниже — обогрев + вентилятор
-    float temp_max;      // выше — проветривание
-    float temp_hyst;     // гистерезис нагревателя
-    float hum_max;       // выше — проветривание
-    int   soil_dry;      // ниже — почва сухая (АЦП)
-    int   soil_wet;      // выше — почва мокрая (АЦП)
-    int   light_dark;    // ниже — темно, включить лампу
-    int   light_bright;  // выше — светло, выключить лампу
-    int   vent_hour_1;   // проветривание по расписанию
-    int   vent_hour_2;
-    int   vent_minutes;  // длительность проветривания
-};
-
-const Climate CLIMATE_DEFAULT = { 18.0, 30.0, 2.0, 75.0, 600, 400, 300, 500, 12, 15, 10 };
-const Climate CLIMATE_TOMATO  = { 20.0, 28.0, 2.0, 70.0, 550, 400, 350, 550,  9, 14, 15 };
-
-Climate climate = CLIMATE_DEFAULT;  
+const float TEMP_MIN = 20.0;
+const float TEMP_MAX = 30.0;
+const int   HUM_AIR_MAX = 26;
+const int   SOIL_DRY    = 950;
+const int   LIGHT_LOW   = 300;
 
 
-class Sensor {
+const unsigned long VENT_WORK_MS    = 5UL * 60 * 1000;
+const unsigned long VENT_PAUSE_MS   = 60UL * 60 * 1000;
+const unsigned long LOG_INTERVAL_MS = 2000;
+
+const unsigned long PUMP_MAX_ON_MS   = 5000;
+const unsigned long PUMP_COOLDOWN_MS = 5000;
+const int           PUMP_MAX_ATTEMPTS = 3;
+
+
+class Thermometer {
 public:
-    const __FlashStringHelper* name;
-    float value;
-public:
-    Sensor(const __FlashStringHelper* name) : name(name), value(0) {}
-    virtual ~Sensor() {}
-    virtual bool read() = 0;          
-};
-
-
-class Thermometer : public Sensor {
-private:
-    DHT& dht;
-public:
-    Thermometer(DHT& dht) : Sensor(F("T")), dht(dht) {}
-    bool read() {
-        float v = dht.readTemperature();
-        if (isnan(v)) return false;
-        value = v;
-        return true;
+    Thermometer(int pin, int type) : dht(pin, type), t(NAN) { dht.begin(); }
+    void get_temperature() {
+        float nt = dht.readTemperature();
+        if (!isnan(nt)) t = nt;
     }
-};
-
-
-class Humidity : public Sensor {
+    float temp() const { return t; }
 private:
-    DHT& dht;
+    DHT   dht;
+    float t;
+};
+
+class Humidity {
 public:
-    Humidity(DHT& dht) : Sensor(F("H")), dht(dht) {}
-    bool read() {
-        float v = dht.readHumidity();
-        if (isnan(v)) return false;
-        value = v;
-        return true;
+    Humidity(int pin, int type) : dht(pin, type), h(NAN) { dht.begin(); }
+    void get_humidity() {
+        float nh = dht.readHumidity();
+        if (!isnan(nh)) h = nh;
     }
+    float hum() const { return h; }
+private:
+    DHT   dht;
+    float h;
 };
 
-
-class AnalogSensor : public Sensor {
-protected:
-    int pin;
+class Light {
 public:
-    AnalogSensor(const __FlashStringHelper* name, int pin) : Sensor(name), pin(pin) {}
-    bool read() { value = analogRead(pin); return true; }
+    Light(int p1, int p2, int p3) : pin1(p1), pin2(p2), pin3(p3), v(0) {
+        pinMode(pin1, INPUT);
+        pinMode(pin2, INPUT);
+        pinMode(pin3, INPUT);
+    }
+    void get_light() {
+        int a = analogRead(pin1);
+        int b = analogRead(pin2);
+        int c = analogRead(pin3);
+        v = min(a, min(b, c));   
+    }
+    float light() const { return v; }
+private:
+    int pin1, pin2, pin3;
+    int v;
 };
 
-
-class SoilMoisture : public AnalogSensor {
+class Soil {
 public:
-    SoilMoisture(int pin) : AnalogSensor(F("Soil"), pin) {}
-};
-
-
-class Light : public Sensor {
+    Soil(int p) : pin(p), v(0) { pinMode(pin, INPUT); }
+    void get_soil() { v = analogRead(pin); }
+    float read() const { return v; }
 private:
     int pin;
-public:
-    Light(int pin) : Sensor(F("Light")), pin(pin) {}
-    bool read() {
-        value = analogRead(pin);
-        return true;
-    }
+    int v;
 };
 
-
-class Clock {
-private:
-    int hour_, minute_;
-    unsigned long last_tick;
+class Lamp {
 public:
-    Clock() : hour_(12), minute_(0), last_tick(0) {}
-
-    int  hour()   const { return hour_; }
-    int  minute() const { return minute_; }
-    bool is_night() const { return hour_ >= 22 || hour_ < 6; }   // 22:00 – 06:00
-
-    void update() {
-        if (millis() - last_tick >= 60000UL) {
-            last_tick += 60000UL;
-            if (++minute_ >= 60) {
-                minute_ = 0;
-                if (++hour_ >= 24) hour_ = 0;
-            }
-        }
+    Lamp(int p) : pin(p), on_light(false) {
+        pinMode(pin, OUTPUT);
+        digitalWrite(pin, HIGH);
     }
-
-    void handle_serial() {
-        if (!Serial.available()) return;
-        String cmd = Serial.readStringUntil('\n');
-        cmd.trim();
-
-        if (cmd.length() == 7 && cmd.charAt(4) == ':') {
-            int h = cmd.substring(2, 4).toInt();
-            int m = cmd.substring(5, 7).toInt();
-            if (h >= 0 && h < 24 && m >= 0 && m < 60) {
-                hour_ = h; minute_ = m; last_tick = millis();
-                Serial.print(F("Время установлено: "));
-                Serial.print(hour_); Serial.print(':');
-                if (minute_ < 10) Serial.print('0');
-                Serial.println(minute_);
-                return;
-            }
-        }
-        Serial.println(F("Неправильный ввод! Введите как в примере: T=14:32"));
-    }
-};
-
-
-class Actuator {
-private:
-    const __FlashStringHelper* name;
-    int  pin;
-    bool on;
-protected:
-    bool wanted;
-    void apply(bool state) {
-        if (state == on) return;
-        on = state;
-        digitalWrite(pin, on ? RELAY_ON : RELAY_OFF);
-        Serial.print(name);
-        Serial.println(on ? F(" ВКЛ") : F(" ВЫКЛ"));
-    }
-public:
-    Actuator(const __FlashStringHelper* name, int pin)
-        : name(name), pin(pin), on(false), wanted(false) {}
-    virtual ~Actuator() {}
-
-    void begin() { pinMode(pin, OUTPUT); digitalWrite(pin, RELAY_OFF); }
-    void clear_request() { wanted = false; }
-    void request()       { wanted = true; }
-    bool is_on() const   { return on; }
-    virtual void power() { apply(wanted); }
-};
-
-
-class Fan    : public Actuator { public: Fan(int pin)    : Actuator(F("Вентилятор"),  pin) {} };
-class Heater : public Actuator { public: Heater(int pin) : Actuator(F("Нагреватель"), pin) {} };
-class Lamp   : public Actuator { public: Lamp(int pin)   : Actuator(F("Лампа"),       pin) {} };
-
-
-// Помпа: защита от работы всухую (максимум включения + пауза между поливами)
-class Pump : public Actuator {
-private:
-    static const unsigned long MAX_ON_MS   = 20000;
-    static const unsigned long COOLDOWN_MS = 10000;
-    unsigned long start_time, stop_time;
-    bool stopped_once;
-public:
-    Pump(int pin) : Actuator(F("Помпа"), pin), start_time(0), stop_time(0), stopped_once(false) {}
-
+    void set(bool s) { on_light = s; }
     void power() {
+        digitalWrite(pin, on_light ? LOW : HIGH);
+    }
+    bool is_on() const { return on_light; }
+private:
+    int  pin;
+    bool on_light;
+};
+
+class Heater {
+public:
+    Heater(int p) : pin(p), on_heater(false) {
+        pinMode(pin, OUTPUT);
+        digitalWrite(pin, HIGH);
+    }
+    void set(bool s) { on_heater = s; }
+    void power() {
+        digitalWrite(pin, on_heater ? LOW : HIGH);
+    }
+    bool is_on() const { return on_heater; }
+private:
+    int  pin;
+    bool on_heater;
+};
+
+class Fan {
+public:
+    Fan(int p) : pin(p), on_fan(false) {
+        pinMode(pin, OUTPUT);
+        digitalWrite(pin, HIGH);
+    }
+    void set(bool s) { on_fan = s; }
+    void power() {
+        digitalWrite(pin, on_fan ? LOW : HIGH);
+    }
+    bool is_on() const { return on_fan; }
+private:
+    int  pin;
+    bool on_fan;
+};
+
+class Pump {
+public:
+    Pump(int p) : pin(p), on_pump(false) {
+        pinMode(pin, OUTPUT);
+        digitalWrite(pin, HIGH);
+    }
+    void set(bool s) { on_pump = s; }
+    void power() {
+        digitalWrite(pin, on_pump ? LOW : HIGH);
+    }
+    bool is_on() const { return on_pump; }
+private:
+    int  pin;
+    bool on_pump;
+};
+
+
+// ВРЕМЯ
+class Scheduler {
+public:
+    Scheduler() : lastSwitch(0), ventOn(false), lastCallMs(0), cachedVent(false) {}
+
+    bool night() const {
+        return (millis() % 15000) > 10000;
+    }
+
+    bool ventDue() {
         unsigned long now = millis();
-        bool want = wanted;
+        if (now == lastCallMs) return cachedVent;
+        lastCallMs = now;
 
-        if (!is_on() && want && stopped_once && now - stop_time < COOLDOWN_MS) want = false;
-        if (is_on() && now - start_time > MAX_ON_MS) want = false;
-
-        if (want && !is_on())  start_time = now;
-        if (!want && is_on()) { stop_time = now; stopped_once = true; }
-
-        apply(want);
+        if (night()) {
+            ventOn = false;
+            lastSwitch = now;
+            cachedVent = false;
+            return false;
+        }
+        unsigned long dt = now - lastSwitch;
+        if (ventOn && dt >= VENT_WORK_MS) {
+            ventOn = false;
+            lastSwitch = now;
+        } else if (!ventOn && dt >= VENT_PAUSE_MS) {
+            ventOn = true;
+            lastSwitch = now;
+        }
+        cachedVent = ventOn;
+        return ventOn;
     }
+
+    bool lastVentDue() const { return cachedVent; }
+
+private:
+    unsigned long lastSwitch;
+    bool ventOn;
+    unsigned long lastCallMs;
+    bool cachedVent;
 };
 
 
-class Regulator {
+// ЗАЩИТА ПОМПЫ
+class PumpGuard {
 public:
-    virtual ~Regulator() {}
-    virtual void control() = 0;
-};
+    PumpGuard(unsigned long max_on_ms, unsigned long cooldown_ms, int max_attempts)
+        : maxOn(max_on_ms), cooldown(cooldown_ms), maxAttempts(max_attempts),
+          attempts(0), onSince(0), lastStop(0), alarmed(false) {}
 
+    void update(const Soil& soil, Pump& pump) {
+        unsigned long now = millis();
+        bool dry = soil.read() < SOIL_DRY;
 
-// 1. Недостаток света - лампа (кроме ночи)
-class LightRegulator : public Regulator {
-    const Sensor& light; Lamp& lamp; const Clock& clock; const Climate& c;
-public:
-    LightRegulator(const Sensor& light, Lamp& lamp, const Clock& clock, const Climate& c)
-        : light(light), lamp(lamp), clock(clock), c(c) {}
-    void control() {
-        if (clock.is_night()) return;
-        if (light.value < c.light_dark) lamp.request();
-        else if (lamp.is_on() && light.value <= c.light_bright) lamp.request();   
-    }
-};
+        if (!pump.is_on() && dry && now - lastStop > cooldown && attempts < maxAttempts) {
+            pump.set(true);
+            onSince = now;
+        } else if (pump.is_on() && (!dry || now - onSince > maxOn)) {
+            pump.set(false);
+            lastStop = now;
+            attempts = (!dry) ? 0 : attempts + 1;
+        }
 
-
-// 2. Сухая почва - полив
-class IrrigationRegulator : public Regulator {
-    const Sensor& soil; Pump& pump; const Climate& c;
-public:
-    IrrigationRegulator(const Sensor& soil, Pump& pump, const Climate& c)
-        : soil(soil), pump(pump), c(c) {}
-    void control() {
-        if (soil.value < c.soil_dry) pump.request();
-        else if (pump.is_on() && soil.value <= c.soil_wet) pump.request();
-    }
-};
-
-
-// 3. Повышенная температура - проветривание
-class OverheatRegulator : public Regulator {
-    const Sensor& temp; Fan& fan; const Climate& c;
-public:
-    OverheatRegulator(const Sensor& temp, Fan& fan, const Climate& c)
-        : temp(temp), fan(fan), c(c) {}
-    void control() { if (temp.value > c.temp_max) fan.request(); }
-};
-
-
-// 4. Пониженная температура - нагреватель + вентилятор
-class HeatingRegulator : public Regulator {
-    const Sensor& temp; Heater& heater; Fan& fan; const Climate& c;
-public:
-    HeatingRegulator(const Sensor& temp, Heater& heater, Fan& fan, const Climate& c)
-        : temp(temp), heater(heater), fan(fan), c(c) {}
-    void control() {
-        if (temp.value < c.temp_min) { heater.request(); fan.request(); }
-        else if (heater.is_on() && temp.value <= c.temp_min + c.temp_hyst) heater.request();
-    }
-};
-
-
-// 5. Повышенная влажность - проветривание
-class HumidityRegulator : public Regulator {
-    const Sensor& hum; Fan& fan; const Climate& c;
-public:
-    HumidityRegulator(const Sensor& hum, Fan& fan, const Climate& c)
-        : hum(hum), fan(fan), c(c) {}
-    void control() { if (hum.value > c.hum_max) fan.request(); }
-};
-
-
-// 6. Проветривание по расписанию (кроме ночи)
-class ScheduledVentRegulator : public Regulator {
-    const Clock& clock; Fan& fan; const Climate& c;
-public:
-    ScheduledVentRegulator(const Clock& clock, Fan& fan, const Climate& c)
-        : clock(clock), fan(fan), c(c) {}
-    void control() {
-        if (clock.is_night()) return;
-        bool vent_hour = (clock.hour() == c.vent_hour_1 || clock.hour() == c.vent_hour_2);
-        if (vent_hour && clock.minute() < c.vent_minutes) fan.request();
-    }
-};
-
-
-DHT dht(9, DHT11);
-Clock clk;
-
-// датчики
-Thermometer temperature(dht);
-Humidity    humidity(dht);
-SoilMoisture soil(A0);
-Light       light1(LDR_PIN1);
-Light       light2(LDR_PIN2);
-Light       light3(LDR_PIN3);
-
-// актуаторы
-Pump   pump(2);
-Lamp   lamp(3);
-Fan    fan(4);
-Heater heater(5);
-
-// алгоритмы
-LightRegulator         light_control(light, lamp, clk, climate);
-IrrigationRegulator    irrigation_control(soil, pump, climate);
-OverheatRegulator      overheat_control(temperature, fan, climate);
-HeatingRegulator       heating_control(temperature, heater, fan, climate);
-HumidityRegulator      humidity_control(humidity, fan, climate);
-ScheduledVentRegulator vent_schedule_control(clk, fan, climate);
-
-Sensor*    sensors[]    = { &temperature, &humidity, &soil, &light1, &light2, &light3 };
-Actuator*  actuators[]  = { &pump, &lamp, &fan, &heater };
-Regulator* regulators[] = { &light_control, &irrigation_control, &overheat_control,
-                            &heating_control, &humidity_control, &vent_schedule_control };
-
-
-const unsigned long SENSOR_INTERVAL = 2000;   // опрос датчиков каждые 2 сек
-
-bool read_sensors()
-{
-    bool ok = true;
-    for (size_t i = 0; i < ARRAY_SIZE(sensors); ++i)
-        ok = sensors[i]->read() && ok;
-    return ok;
-}
-
-void log_state()
-{
-    for (size_t i = 0; i < ARRAY_SIZE(sensors); ++i) {
-        Serial.print(sensors[i]->name); Serial.print('=');
-        Serial.print(sensors[i]->value); Serial.print(' ');
-    }
-    Serial.print(F("Time=")); Serial.print(clk.hour()); Serial.print(':');
-    if (clk.minute() < 10) Serial.print('0');
-    Serial.print(clk.minute());
-    Serial.print(F(" Night=")); Serial.println(clk.is_night() ? F("да") : F("нет"));
-}
-
-
-void setup()
-{
-    Serial.begin(9600);
-    dht.begin();
-    for (size_t i = 0; i < ARRAY_SIZE(actuators); ++i) actuators[i]->begin();
-
-    Serial.println(F("Теплица запущена (без RTC, время из Serial)"));
-    Serial.println(F("Для установки времени отправьте: T=ЧЧ:ММ (например T=14:32)"));
-}
-
-
-void loop()
-{
-    static unsigned long last_read = 0;
-
-    clk.handle_serial();
-    clk.update();
-
-    if (millis() - last_read >= SENSOR_INTERVAL) {
-        last_read = millis();
-
-        if (read_sensors()) {
-            log_state();
-            for (size_t i = 0; i < ARRAY_SIZE(actuators); ++i)  actuators[i]->clear_request();
-            for (size_t i = 0; i < ARRAY_SIZE(regulators); ++i) regulators[i]->control();
-        } else {
-            Serial.println(F("Ошибка DHT11!"));
+        if (attempts >= maxAttempts) {
+            pump.set(false);
+            if (!alarmed) {
+                Serial.println("АВАРИЯ: помпа не поливает! Проверьте шланг/насос.");
+                alarmed = true;
+            }
         }
     }
 
-    for (size_t i = 0; i < ARRAY_SIZE(actuators); ++i) actuators[i]->power();
+private:
+    unsigned long maxOn, cooldown;
+    int maxAttempts, attempts;
+    unsigned long onSince, lastStop;
+    bool alarmed;
+};
+
+
+class Logger {
+public:
+    Logger(Stream& out, unsigned long period_ms)
+        : out(out), period(period_ms), last(0) {}
+
+    void line(const Thermometer& th,
+              const Humidity& hu,
+              const Soil& soil,
+              const Light& light,
+              const Heater& heater,
+              const Fan& fan,
+              const Lamp& lamp,
+              const Pump& pump,
+              Scheduler& sched,
+              bool force = false) {
+        unsigned long now = millis();
+        if (!force && now - last < period) return;
+        last = now;
+
+        bool night   = sched.night();
+        bool ventDue = sched.lastVentDue();
+
+        out.print("T=");    out.print(th.temp());
+        out.print(" H=");   out.print(hu.hum());
+        out.print(" S=");   out.print(soil.read());
+        out.print(" L=");   out.print(light.light());
+        out.print(" N=");   out.print(night ? "Y" : "N");
+        out.print(" V=");   out.print(ventDue ? "Y" : "N");
+        out.print(" | ");
+        out.print(heater.is_on() ? "HT+ " : "ht- ");
+        out.print(fan.is_on()    ? "FN+ " : "fn- ");
+        out.print(lamp.is_on()   ? "LM+ " : "lm- ");
+        out.println(pump.is_on() ? "PM+" : "pm-");
+    }
+
+    void note(const char* s) { out.println(s); }
+
+private:
+    Stream& out;
+    unsigned long period;
+    unsigned long last;
+};
+
+ 
+void control_temperature(const Thermometer& th, Heater& heater, Fan& fan, Scheduler& sched) {
+    float t = th.temp();
+
+    heater.set(t < TEMP_MIN);
+
+    bool f = false;
+    if (t > TEMP_MAX)      f = true;
+    else if (t < TEMP_MIN) f = true;
+    if (sched.ventDue())   f = true;
+
+    fan.set(f);
+}
+
+void control_humidity(const Humidity& hu, Fan& fan, Scheduler& sched) {
+    if (hu.hum() > HUM_AIR_MAX || sched.ventDue()) fan.set(true);
+}
+
+void control_light(const Light& light, Lamp& lamp, bool night) {
+    lamp.set(!night && light.light() < LIGHT_LOW);
+}
+
+void control_water(const Soil& soil, Pump& pump, PumpGuard& guard) {
+    guard.update(soil, pump);
+}
+
+
+Thermometer thermometer(DHT_PIN, DHT_TYPE);
+Humidity    humidity(DHT_PIN, DHT_TYPE);
+Light       light(LIGHT_PIN1, LIGHT_PIN2, LIGHT_PIN3);
+Soil        soil(SOIL_PIN);
+
+Lamp   lamp(LAMP_PIN);
+Heater heater(HEATER_PIN);
+Fan    fan(FAN_PIN);
+Pump   pump(PUMP_PIN);
+
+Scheduler sched;
+PumpGuard pumpGuard(PUMP_MAX_ON_MS, PUMP_COOLDOWN_MS, PUMP_MAX_ATTEMPTS);
+Logger    log(Serial, LOG_INTERVAL_MS);
+
+
+void setup() {
+    Serial.begin(9600);
+    log.note("System Started");
+}
+
+
+void loop() {
+    // чтение датчиков
+    thermometer.get_temperature();
+    humidity.get_humidity();
+    light.get_light();
+    soil.get_soil();
+
+  
+    control_temperature(thermometer, heater, fan, sched);
+    control_humidity(humidity, fan, sched);
+    control_light(light, lamp, sched.night());
+    control_water(soil, pump, pumpGuard);
+
+   
+    heater.power();
+    fan.power();
+    lamp.power();
+    pump.power();
+
+  
+    log.line(thermometer, humidity, soil, light, heater, fan, lamp, pump, sched);
+
+    delay(2000);
 }
