@@ -1,16 +1,14 @@
 
 #include <DHT.h>
 
-// ==================================================
-// 1. ОБОРУДОВАНИЕ
-// ==================================================
+// 1. Подключение оборудования
 
-// Датчик температуры и влажности
+// Датчик температуры и влажности воздуха
 #define DHTPIN 7
 #define DHTTYPE DHT11
 DHT dht(DHTPIN, DHTTYPE);
 
-// Датчики
+// Аналоговые датчики
 const int SOIL_PIN = A0;
 const int LDR_PIN = A1;
 
@@ -23,48 +21,44 @@ const int heater1 = 5;
 const int heater2 = 6;
 const int heater3 = 8;
 
-// Логика реле
+// Реле работают с активным низким уровнем
 #define RELAY_ON LOW
 #define RELAY_OFF HIGH
 
 
-// ==================================================
-// 2. НАСТРОЙКИ
-// ==================================================
+// 2. Основные настройки программы
 
 // Температура и влажность воздуха
 const float TEMP_MIN = 18.0;
 const float TEMP_MAX = 30.0;
 const float HUM_MAX = 75.0;
 
-// Влажность почвы
+// Пороговые значения влажности почвы
 const int SOIL_DRY = 600;
 const int SOIL_WET = 400;
 
-// Освещённость
+// Пороговые значения освещённости
 const int LDR_DARK = 300;
 const int LDR_LIGHT = 500;
 
-// Ночное время
+// Время начала и окончания ночного режима
 const int NIGHT_START_HOUR = 22;
 const int NIGHT_END_HOUR = 6;
 
-// Расписание проветривания
+// Время планового проветривания
 const int VENT_HOUR_1 = 12;
 const int VENT_HOUR_2 = 15;
 const int VENT_DURATION_MIN = 10;
 
-// Ограничения работы насоса
+// Ограничения времени работы насоса
 const unsigned long PUMP_MAX_ON_MS = 20000UL;
 const unsigned long PUMP_COOLDOWN_MS = 10000UL;
 
-// Интервал опроса датчиков
+// Интервал между опросами датчиков
 const unsigned long SENSOR_INTERVAL = 2000UL;
 
 
-// ==================================================
-// 3. ПЕРЕМЕННЫЕ И СОСТОЯНИЯ
-// ==================================================
+// 3. Переменные и состояния устройств
 
 // Показания датчиков
 float temp = 0.0;
@@ -73,7 +67,7 @@ float hum = 0.0;
 int soil = 0;
 int light = 0;
 
-// Состояния устройств
+// Состояния исполнительных устройств
 bool pumpOn = false;
 bool lampOn = false;
 bool fanOn = false;
@@ -82,25 +76,24 @@ bool heater1On = false;
 bool heater2On = false;
 bool heater3On = false;
 
-// Время
+// Текущее время
 int currentHour = 12;
 int currentMinute = 0;
 
 unsigned long lastTimeTick = 0;
 unsigned long lastSensorRead = 0;
 
-// Таймеры насоса
+// Время включения и последнего выключения насоса
 unsigned long pumpStartTime = 0;
 unsigned long lastPumpStop = 0;
 
-// Расписание вентиляции
+// Состояние планового проветривания
 bool scheduledVentActive = false;
 
 
-// ==================================================
-// 4. РАБОТА СО ВРЕМЕНЕМ
-// ==================================================
+// 4. Работа с внутренними часами
 
+// Проверка ночного режима
 bool isNightTime(int hour) {
 
   return (hour >= NIGHT_START_HOUR ||
@@ -108,7 +101,7 @@ bool isNightTime(int hour) {
 }
 
 
-// Обновление часов
+// Обновление времени каждую минуту
 void updateClock() {
 
   while (millis() - lastTimeTick >= 60000UL) {
@@ -129,7 +122,7 @@ void updateClock() {
 }
 
 
-// Установка времени
+// Установка времени через монитор порта
 void parseTimeCommand(String cmd) {
 
   cmd.trim();
@@ -166,7 +159,7 @@ void parseTimeCommand(String cmd) {
 }
 
 
-// Чтение команд пользователя
+// Получение команды от пользователя
 void readSerialCommands() {
 
   if (Serial.available()) {
@@ -176,10 +169,9 @@ void readSerialCommands() {
 }
 
 
-// ==================================================
-// 5. РАСПИСАНИЕ ПРОВЕТРИВАНИЯ
-// ==================================================
+// 5. Расписание проветривания
 
+// Проверка времени планового проветривания
 void updateVentSchedule() {
 
   scheduledVentActive = false;
@@ -194,10 +186,9 @@ void updateVentSchedule() {
 }
 
 
-// ==================================================
-// 6. ЧТЕНИЕ ДАТЧИКОВ
-// ==================================================
+// 6. Получение данных с датчиков
 
+// Опрос датчиков с заданным интервалом
 bool readSensors(unsigned long now) {
 
   if (now - lastSensorRead < SENSOR_INTERVAL) {
@@ -221,7 +212,7 @@ bool readSensors(unsigned long now) {
 }
 
 
-// Вывод показаний
+// Вывод показаний датчиков в монитор порта
 void printSensorData() {
 
   Serial.print("T=");
@@ -249,10 +240,9 @@ void printSensorData() {
 }
 
 
-// ==================================================
-// 7. УПРАВЛЕНИЕ ОСВЕЩЁННОСТЬЮ
-// ==================================================
+// 7. Управление освещением
 
+// Включение и выключение светодиодной ленты
 void control_light(int light, int lamp) {
 
   if (!isNightTime(currentHour) &&
@@ -277,10 +267,9 @@ void control_light(int light, int lamp) {
 }
 
 
-// ==================================================
-// 8. УПРАВЛЕНИЕ ВЛАЖНОСТЬЮ ПОЧВЫ
-// ==================================================
+// 8. Управление влажностью почвы
 
+// Управление насосом с учётом времени его работы
 void control_soil_moisture(int soil, int pump,
                            unsigned long now) {
 
@@ -297,7 +286,7 @@ void control_soil_moisture(int soil, int pump,
     Serial.println("Помпа ВКЛ");
   }
 
-  // Проверка условий выключения
+  // Проверка условий выключения насоса
   if (pumpOn) {
 
     bool soilWet = soil < SOIL_WET;
@@ -322,16 +311,15 @@ void control_soil_moisture(int soil, int pump,
 }
 
 
-// ==================================================
-// 9. УПРАВЛЕНИЕ ТЕМПЕРАТУРОЙ
-// ==================================================
+// 9. Управление температурой
 
+// Управление тремя нагревателями по отдельным порогам
 void control_temperature(float temp,
                           int heater1,
                           int heater2,
                           int heater3) {
 
-  // Нагреватель 1
+  // Первый нагреватель
   if (temp < 18.0 && !heater1On) {
 
     heater1On = true;
@@ -348,7 +336,7 @@ void control_temperature(float temp,
   }
 
 
-  // Нагреватель 2
+  // Второй нагреватель
   if (temp < 15.0 && !heater2On) {
 
     heater2On = true;
@@ -365,7 +353,7 @@ void control_temperature(float temp,
   }
 
 
-  // Нагреватель 3
+  // Третий нагреватель
   if (temp < 10.0 && !heater3On) {
 
     heater3On = true;
@@ -383,10 +371,9 @@ void control_temperature(float temp,
 }
 
 
-// ==================================================
-// 10. УПРАВЛЕНИЕ ВЛАЖНОСТЬЮ И ПРОВЕТРИВАНИЕМ
-// ==================================================
+// 10. Управление влажностью воздуха и проветриванием
 
+// Управление вентилятором по температуре, влажности и расписанию
 void control_humidity(float hum, int fan) {
 
   bool needVentTemp =
@@ -425,9 +412,7 @@ void control_humidity(float hum, int fan) {
 }
 
 
-// ==================================================
-// 11. НАСТРОЙКА ОБОРУДОВАНИЯ
-// ==================================================
+// 11. Инициализация оборудования
 
 void setup() {
 
@@ -456,36 +441,34 @@ void setup() {
 }
 
 
-// ==================================================
-// 12. ГЛАВНЫЙ ЦИКЛ
-// ==================================================
+// 12. Главный цикл программы
 
 void loop() {
 
   unsigned long now = millis();
 
-  // Обновление времени и команд
+  // Обновление времени и получение команд
   readSerialCommands();
   updateClock();
 
   // Проверка расписания проветривания
   updateVentSchedule();
 
-  // Опрос датчиков каждые 2 секунды
+  // Опрос датчиков каждые две секунды
   if (readSensors(now)) {
 
     printSensorData();
 
-    // Влажность почвы -> насос
+    // Управление насосом по влажности почвы
     control_soil_moisture(soil, pump, now);
 
-    // Освещённость -> светодиодная лента
+    // Управление освещением
     control_light(light, lamp);
 
-    // Температура воздуха -> три нагревателя
+    // Управление нагревателями по температуре
     control_temperature(temp, heater1, heater2, heater3);
 
-    // Влажность воздуха и температура -> вентилятор
+    // Управление вентилятором по влажности воздуха
     control_humidity(hum, fan);
   }
 }
