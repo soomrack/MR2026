@@ -1,0 +1,1905 @@
+// ============================================================================
+//  ход кода:
+// стрк  что там
+// 22     константы
+// 179    структуры данных
+// 340 глобальные данные
+// 408 математика, случайность, календарь
+// 507 инфляция
+// 
+// ============================================================================
+
+#include <cstdio>
+#include <cstdlib>
+#include <cmath>
+#include <string>
+
+#ifdef _WIN32
+#include <windows.h>    
+#endif
+
+
+
+using RUB = long long;
+
+
+// ============================================================================
+//  1. КОНСТАНТЫ (никаких "магических чисел" внутри функций)
+// ============================================================================
+
+// ---- календарь ----
+const int START_YEAR       = 2026;
+const int START_MONTH      = 9;
+const int SIM_MONTHS       = 120;     // 10 лет = срок ипотеки
+const int MONTHS_IN_YEAR   = 12;
+const int YEARS_IN_TABLE   = 11;      // 2026 ... 2036 включительно
+const int RANDOM_SEED      = 18;      // поменяй - получишь другую "жизнь"
+const bool PRINT_EVENTS    = true;    // false - печатать только итоги месяцев
+
+// ---- сюжет (даты событий) ----
+const int SHOP_OPEN_YEAR     = 2027;  // Алиса открывает магазин
+const int SHOP_OPEN_MONTH    = 2;
+const int WB_OPEN_YEAR       = 2026;  // Боб открывает ПВЗ Wildberries
+const int WB_OPEN_MONTH      = 12;
+const int SCAM_YEAR          = 2028;  // Алису обманывают мошенники
+const int SCAM_MONTH         = 5;
+const int DONATION_YEAR      = 2028;  // Боб делает "благотворительный" перевод
+const int DONATION_MONTH     = 2;
+const int FREEZE_YEAR        = 2028;  // счета Боба блокируют
+const int FREEZE_MONTH       = 4;
+const int UNFREEZE_YEAR      = 2028;  // следствие закончено, счета разблокированы
+const int UNFREEZE_MONTH     = 12;
+const int CHILD_BIRTH_YEAR   = 2029;  // у Алисы рождается ребёнок
+const int CHILD_BIRTH_MONTH  = 3;
+const int BOB_CAR_YEAR       = 2027;  // Боб покупает машину в кредит
+const int BOB_CAR_MONTH      = 6;
+const int COMPETITOR_YEAR    = 2028;  // рядом с магазином Алисы открылся конкурент
+const int COMPETITOR_MONTH   = 9;
+
+// ---- налоги ----
+const RUB NDFL_LIMIT_1        =  2'400'000;   // шкала НДФЛ (с 2025 года)
+const RUB NDFL_LIMIT_2        =  5'000'000;
+const RUB NDFL_LIMIT_3        = 20'000'000;
+const RUB NDFL_LIMIT_4        = 50'000'000;
+const RUB NDFL_BASE_PERCENT   = 13;           // ставка, по которой считается вычет
+const RUB DEDUCTION_BASE      = 5'000'000;    // 2 млн за квартиру + 3 млн проценты
+const int TAX_REFUND_MONTH    = 3;            // деньги за вычет приходят весной
+const RUB TRANSPORT_TAX_PER_HP = 30;          // руб. за 1 л.с. в год
+const RUB PROPERTY_TAX_PERMILLE = 1;          // 0,1% от кадастровой стоимости
+const RUB USN_PERCENT         = 6;            // УСН "доходы"
+const RUB ENTREPRENEUR_FIXED_CONTRIBUTION = 57'390;  // фикс. взносы ИП за год
+const RUB CONTRIBUTION_EXTRA_PERCENT      = 1;       // 1% с дохода сверх порога
+const RUB CONTRIBUTION_EXTRA_THRESHOLD    = 300'000;
+const RUB PAYROLL_CONTRIBUTIONS_PERCENT   = 30;      // взносы с зарплат сотрудников
+
+// ---- банк ----
+const double OVERDRAFT_RATE      = 0.30;      // кредитка / овердрафт, годовых
+const RUB CASH_BUFFER            = 30'000;    // сколько держим наличными
+const int RESERVE_MONTHS         = 3;         // "подушка безопасности" в месяцах
+const RUB MIN_PREPAYMENT         = 50'000;    // досрочка мельче этого не делается
+const int LATE_PENALTY_PERCENT   = 3;         // пеня за просрочку, % от платежа
+const int RESTRUCTURING_AFTER_MISSED = 2;     // после скольких просрочек подряд реструктуризация
+const int RESTRUCTURING_EXTRA_MONTHS = 24;
+const int FORECLOSURE_AFTER_MISSED   = 6;     // банк забирает квартиру
+const int FORCED_SALE_PERCENT    = 80;        // квартира с торгов уходит за 80% цены
+const int MAX_MORTGAGE_MONTHS    = 600;       // защита от бесконечного цикла (было "1200")
+const RUB RENT_BASE              = 45'000;    // аренда жилья, если квартиру забрали
+
+// ---- семья ----
+const RUB MATERNITY_CAPITAL      = 700'000;
+const RUB MATERNITY_BENEFIT_CAP  = 150'000;   // пособие по беременности и родам, в месяц
+const RUB CHILDCARE_BENEFIT_CAP  = 80'000;    // пособие до 1,5 лет, потолок
+const int CHILDCARE_PERCENT      = 40;        // 40% среднего заработка
+const int CHILDCARE_MONTHS       = 18;
+const RUB CHILD_BIRTH_COST       = 120'000;   // роды в платной клинике + приданое
+const RUB CHILD_MONTHLY_BASE     = 9'000;     // еда, подгузники, одежда
+const RUB KINDERGARTEN_BASE      = 8'000;
+const int KINDERGARTEN_AGE_MONTHS = 36;
+const double CHILD_ILLNESS_CHANCE = 8.0;      // % в месяц
+const RUB CHILD_ILLNESS_COST     = 5'000;
+
+// ---- питомцы ----
+const RUB PET_ADOPTION_COST      = 15'000;
+const RUB PET_FUNERAL_COST       = 5'000;
+
+// ---- машина ----
+const int CAR_INSURANCE_MONTH    = 3;         // ОСАГО оформляем в марте
+const int CAR_SERVICE_MONTH_1    = 4;         // ТО весной и осенью
+const int CAR_SERVICE_MONTH_2    = 10;
+const RUB BOB_CAR_PRICE          = 600'000;
+const RUB BOB_CAR_DOWN_PAYMENT   = 150'000;
+const double CAR_LOAN_RATE       = 0.18;
+const int CAR_LOAN_MONTHS        = 36;
+
+// ---- мошенники у Алисы ----
+const int SCAM_SHARE_PERCENT     = 60;        // сколько своих денег она "спасает" на "безопасный счёт"
+const RUB SCAM_MAX_LOSS          = 500'000;
+const RUB SCAM_LOAN_AMOUNT       = 250'000;   // кредит "по указанию службы безопасности"
+const double SCAM_LOAN_RATE      = 0.28;
+const int SCAM_LOAN_MONTHS       = 36;
+
+// ---- дело Боба (перевод организации, признанной экстремистской) ----
+const RUB DONATION_AMOUNT        = 15'000;
+const RUB FROZEN_ALLOWANCE       = 10'000;    // в месяц можно снять с блокированных счетов
+const RUB LAWYER_COST            = 150'000;
+const RUB COURT_FINE             = 200'000;
+
+// ---- бизнесы: общее ----
+const double BUSINESS_LOAN_RATE  = 0.18;
+const int BUSINESS_LOAN_MONTHS   = 48;
+const int EQUIPMENT_SHARE_PERCENT = 60;       // какая часть расходов на открытие - оборудование
+const int EQUIPMENT_RESALE_PERCENT = 50;      // за сколько оборудование продаётся при закрытии
+
+// ---- магазин Алисы "Своя полка" (аренда полок мастерам + комиссия) ----
+const RUB SHOP_WORKING_CAPITAL   = 300'000;   // запас на первые убыточные месяцы
+const RUB SHELF_PRICE            = 2'500;     // аренда одной полки в месяц
+const RUB SALES_PER_SHELF        = 5'000;     // продажи мастера с одной полки в месяц
+const RUB SHOP_COMMISSION_PERCENT = 20;
+const double SHOP_FILL_GROWTH    = 0.05;      // рост заполняемости в месяц
+const int SHOP_MAX_LOSING_MONTHS = 8;
+const double SHOP_THEFT_CHANCE   = 7.0;       // % в месяц
+const RUB SHOP_THEFT_LOSS        = 12'000;
+const double SHOP_BREAKDOWN_CHANCE = 3.0;
+const RUB SHOP_BREAKDOWN_COST    = 40'000;
+const double SHOP_INSPECTION_CHANCE = 1.0;
+const RUB SHOP_INSPECTION_FINE   = 30'000;
+const double SHOP_EXODUS_CHANCE  = 3.0;       // часть мастеров уходит
+const double SHOP_EXODUS_SIZE    = 0.10;
+const double SHOP_COMPETITOR_HIT = 0.10;      // насколько падает потолок заполняемости
+const double EXPANSION_FILL_THRESHOLD = 0.85;
+const int EXPANSION_FULL_MONTHS  = 3;
+const RUB EXPANSION_COST         = 500'000;
+const int EXPANSION_SHELVES      = 40;
+const RUB EXPANSION_RENT         = 50'000;
+const RUB SHOP_OWNER_RESERVE     = 200'000;   // сколько должно остаться у Алисы после расширения
+
+// ---- ПВЗ Wildberries у Боба ----
+const int WB_ORDERS_FULL         = 4'500;     // заказов в месяц при полной загрузке
+const RUB WB_AVERAGE_ORDER       = 1'200;     // средний чек
+const int WB_REWARD_PERMILLE     = 35;        // 3,5% от стоимости выданного
+const int WB_REWARD_PERMILLE_NEW = 30;        // 3,0% после снижения тарифа
+const int WB_TARIFF_CUT_YEAR     = 2029;
+const double WB_FILL_GROWTH      = 0.05;
+const double WB_GOOD_RATING      = 4.7;       // ниже - WB платит меньше
+const double WB_MIN_RATING       = 4.5;       // ниже 3 месяца подряд - расторгают договор
+const int WB_MAX_BAD_RATING_MONTHS = 3;
+const int WB_MAX_LOSING_MONTHS   = 6;
+const double WB_LOST_PARCEL_CHANCE = 6.0;
+const RUB WB_LOST_PARCEL_FINE    = 15'000;
+const double WB_COMPLAINT_CHANCE = 10.0;
+const double WB_ROBBERY_CHANCE   = 1.0;
+const RUB WB_ROBBERY_LOSS        = 60'000;
+const double WB_INSPECTION_CHANCE = 1.5;
+const RUB WB_INSPECTION_FINE     = 25'000;
+
+// сезонность (январь ... декабрь)
+const double SHOP_SEASON[12] = { 0.70, 0.80, 0.95, 0.95, 1.00, 0.85,
+                                 0.80, 0.85, 1.00, 1.05, 1.25, 1.60 };
+const double WB_SEASON[12]   = { 0.85, 0.85, 0.95, 0.95, 0.95, 0.90,
+                                 0.90, 0.95, 1.00, 1.10, 1.30, 1.35 };
+// Хобби Алисы
+const int ALICE_HOBBY_START_YEAR = 2027;
+const int ALICE_HOBBY_START_MONTH = 5;
+
+const int ALICE_HOBBY_END_YEAR = 2027;
+const int ALICE_HOBBY_END_MONTH = 10;
+
+// Хобби Боба
+const int BOB_HOBBY_START_YEAR = 2028;
+const int BOB_HOBBY_START_MONTH = 5;
+
+
+// ============================================================================
+//  2. ГЛОБАЛЬНЫЕ ДАННЫЕ
+// ============================================================================
+
+
+// На что тратятся деньги (для итоговой статистики)
+enum Category {
+    CAT_FOOD, CAT_UTILITY, CAT_MORTGAGE, CAT_RENT, CAT_LOAN, CAT_CAR,
+    CAT_PET, CAT_CHILD, CAT_TAX, CAT_MEDICINE, CAT_LEISURE, CAT_BUSINESS,
+    CAT_EVENTS, ALICE_HOBBY, BOB_HOBBY, CAT_COUNT
+};
+
+std::string CATEGORY_NAMES[CAT_COUNT] = {
+    "еда", "коммуналка", "ипотека", "аренда жилья", "кредиты и проценты",
+    "машина", "питомец", "ребёнок", "налоги", "лекарства и врачи",
+    "развлечения", "убытки бизнеса", "происшествия и штрафы", "хобби Алисы", "хобби Боба"
+};
+
+struct Person {
+    std::string name;
+    RUB cash;                 // наличные / карта (может быть < 0 - овердрафт)
+    RUB deposit;              // вклад
+    RUB frozen;               // деньги на заблокированных счетах
+    bool accounts_frozen;
+    RUB salary;               // зарплата ДО налога, в месяц
+    RUB gross_year;           // начислено с начала года
+    RUB ndfl_year;            // НДФЛ с начала года
+    RUB ndfl_last_year;       // НДФЛ за прошлый год (от него считается возврат)
+    RUB deduction_left;       // сколько ещё можно получить вычета (база)
+    RUB refund_total;         // всего возвращено налога
+    RUB food_base;            // базовые месячные расходы (в рублях 2026 года)
+    RUB utility_base;
+    RUB leisure_base;
+    RUB medicine_base;
+    RUB earned_total;         // все поступления
+    RUB interest_earned;      // проценты по вкладу
+    RUB spent[CAT_COUNT];     // траты по категориям
+    int overdraft_months;     // сколько месяцев был в минусе
+};
+
+struct Loan {
+    RUB balance;
+    double annual_rate;
+    RUB payment;
+    RUB paid_total;
+};
+
+struct Mortgage {
+    RUB principal;            // остаток долга (включая начисленные проценты)
+    double annual_rate;
+    RUB payment;
+    int months_left;
+    RUB overdue;              // сумма пропущенных платежей
+    RUB penalty;              // накопленные пени
+    int missed_in_row;
+    int missed_total;
+    bool restructured;
+    bool closed;
+    bool flat_lost;
+    RUB paid_total;
+    RUB interest_paid_total;
+    RUB prepaid_total;
+    RUB penalty_paid_total;
+    RUB flat_value;           // рыночная стоимость квартиры
+    RUB cadastral;            // кадастровая стоимость (для налога)
+};
+
+struct Car {
+    bool owned;
+    int horsepower;
+    RUB fuel_base;            // бензин в месяц
+    RUB insurance_base;       // ОСАГО в год
+    RUB service_base;         // одно ТО
+    RUB repair_base;          // случайный ремонт
+    double repair_chance;     // % в месяц
+    Loan loan;
+};
+
+struct Pet {
+    std::string kind;
+    bool owned;
+    bool alive;
+    int start_year;
+    int start_month;
+    int lifespan_months;
+    int age_months;
+    RUB food_base;
+    RUB vet_base;             // прививки раз в год
+    int vet_month;
+    double illness_chance;
+    RUB illness_base;
+};
+
+struct Child {
+    bool born;
+    int age_months;
+};
+
+struct Hobby {
+    std::string kind;
+    bool active = false;
+    bool selected = false;
+
+    int start_year = 2027;
+    int start_month = 5;
+
+    int finish_year = 2030;
+    int finish_month = 10;
+
+    RUB monthly_cost = 10000;
+};
+
+struct Business {
+    std::string name;
+    bool opened;
+    bool closed;
+    RUB open_cost;
+    RUB invested_total;
+    RUB equipment_value;
+    Loan loan;
+    RUB rent;                 // аренда помещения в месяц (растёт каждый январь)
+    RUB utilities;
+    RUB staff;                // зарплата сотрудников ДО взносов
+    RUB advertising;
+    RUB other;
+    int capacity;             // полок (магазин)
+    double fill;              // заполняемость 0...1
+    double max_fill;          // потолок заполняемости
+    double rating;            // рейтинг ПВЗ
+    RUB revenue_total;
+    RUB revenue_year;
+    RUB profit_total;
+    RUB usn_accrued;
+    RUB usn_paid_total;
+    RUB insurance_paid_total;
+    RUB risk_losses_total;
+    int losing_months;
+    int full_months;
+    int bad_rating_months;
+    int months_open;
+    bool expanded;
+};
+
+struct YearRates {            // индивидуальная инфляция по статьям
+    double food, utility, fuel, medicine, services;
+    double salary;            // рост зарплат
+    double flat_price;        // рост цен на жильё
+    double deposit;           // ставка по вкладам
+};
+
+struct PriceIndex {           // во сколько раз всё подорожало с 2026 года
+    double food = 1.0;
+    double utility = 1.0;
+    double fuel = 1.0;
+    double medicine = 1.0;
+    double services = 1.0;
+};
+
+struct LifeEvent {
+    std::string title;
+    double chance;            // % в месяц
+    RUB amount;               // в рублях 2026 года
+    bool is_income;
+    Category category;
+};
+
+struct CaseState {            // дело Боба
+    bool donated;
+    bool frozen;
+    bool closed;
+    RUB lawyer_and_fine;
+};
+// ============================================================================
+//  3. СТРУКТУРЫ ДАННЫХ
+// ============================================================================
+
+// Годовые ставки по годам 2026 ... 2036 (инфляция, зарплаты, вклады)
+const YearRates RATES[YEARS_IN_TABLE] = {
+    //  еда   ЖКХ   бенз  мед   услуги зарпл  жильё вклад
+    { 0.10, 0.10, 0.07, 0.11, 0.09, 0.09, 0.07, 0.15 },   // 2026
+    { 0.09, 0.09, 0.06, 0.10, 0.08, 0.08, 0.07, 0.13 },   // 2027
+    { 0.08, 0.08, 0.06, 0.09, 0.08, 0.08, 0.06, 0.11 },   // 2028
+    { 0.07, 0.07, 0.05, 0.08, 0.07, 0.07, 0.06, 0.10 },   // 2029
+    { 0.07, 0.07, 0.05, 0.08, 0.07, 0.07, 0.06, 0.09 },   // 2030
+    { 0.06, 0.06, 0.05, 0.07, 0.06, 0.06, 0.05, 0.09 },   // 2031
+    { 0.06, 0.06, 0.05, 0.07, 0.06, 0.06, 0.05, 0.08 },   // 2032
+    { 0.06, 0.06, 0.05, 0.07, 0.06, 0.06, 0.05, 0.08 },   // 2033
+    { 0.05, 0.05, 0.04, 0.06, 0.05, 0.05, 0.05, 0.08 },   // 2034
+    { 0.05, 0.05, 0.04, 0.06, 0.05, 0.05, 0.05, 0.08 },   // 2035
+    { 0.05, 0.05, 0.04, 0.06, 0.05, 0.05, 0.05, 0.08 }    // 2036
+};
+
+PriceIndex price;
+
+Person alice;
+Person bob;
+
+Mortgage alice_mortgage;
+Mortgage bob_mortgage;
+
+Car alice_car;
+Car bob_car;
+
+Pet alice_cat;
+Pet bob_dog;
+
+Child alice_baby;
+
+Business alice_shop;
+Business bob_wb;
+
+Loan alice_scam_loan;
+CaseState bob_case;
+
+// Случайные события (шанс в % за месяц, сумма в рублях 2026 года)
+const LifeEvent alice_events[] = {
+    { "простуда, лекарства",       14.0,   6'000, false, CAT_MEDICINE },
+    { "сломан зуб",                 4.0,  25'000, false, CAT_MEDICINE },
+    { "прорыв трубы, ремонт",       2.0,  70'000, false, CAT_EVENTS   },
+    { "сгорел телевизор",           2.0,  35'000, false, CAT_EVENTS   },
+    { "штраф ГИБДД",                6.0,   5'000, false, CAT_EVENTS   },
+    { "поход в ресторан",          12.0,   8'000, false, CAT_LEISURE  },
+    { "премия на работе",           6.0,  60'000, true,  CAT_EVENTS   },
+    { "подработка на фрилансе",     8.0,  30'000, true,  CAT_EVENTS   }
+};
+
+const LifeEvent bob_events[] = {
+    { "простуда, лекарства",       15.0,   6'500, false, CAT_MEDICINE },
+    { "травма на боксе, врач",      4.0,  45'000, false, CAT_MEDICINE },
+    { "сломалась стиральная машина",6.0,  32'000, false, CAT_EVENTS   },
+    { "штраф ГИБДД",                8.0,   5'000, false, CAT_EVENTS   },
+    { "поход в бар",               16.0,   10'000, false, CAT_LEISURE  },
+    { "премия на работе",           5.0,  55'000, true,  CAT_EVENTS   },
+    { "подработка грузчиком",      10.0,  25'000, true,  CAT_EVENTS   }
+};
+
+const int ALICE_EVENTS_COUNT = sizeof(alice_events) / sizeof(alice_events[0]);
+const int BOB_EVENTS_COUNT   = sizeof(bob_events) / sizeof(bob_events[0]);
+
+
+
+
+
+// ============================================================================
+//  4. математика, случайность, календарь
+// ============================================================================
+
+RUB min_rub(RUB a, RUB b)
+{
+    return (a < b) ? a : b;
+}
+
+
+RUB max_rub(RUB a, RUB b)
+{
+    return (a > b) ? a : b;
+}
+
+
+double min_double(double a, double b)
+{
+    return (a < b) ? a : b;
+}
+
+
+// Номер месяца от нулевого года: удобно сравнивать даты одним числом
+int month_number(int year, int month)
+{
+    return year * MONTHS_IN_YEAR + month;
+}
+
+
+// Индекс года в таблице RATES (не выходим за границы массива)
+int year_index(int year)
+{
+    int index = year - START_YEAR;
+    if (index < 0) index = 0;
+    if (index > YEARS_IN_TABLE - 1) index = YEARS_IN_TABLE - 1;
+    return index;
+}
+
+
+// Случайное число от 0 до 1 (приём с cppreference: rand() / (RAND_MAX + 1.0))
+double rand01()
+{
+    return rand() / (RAND_MAX + 1.0);
+}
+
+
+// Случилось ли событие, у которого шанс percent % за месяц
+bool happens(double percent)
+{
+    return rand01() * 100.0 < percent;
+}
+
+
+// Годовую ставку превращаем в месячный множитель: (1+год)^(1/12)
+double monthly_factor(double annual_rate)
+{
+    return pow(1.0 + annual_rate, 1.0 / MONTHS_IN_YEAR);
+}
+
+
+// base * индекс цен, с округлением до рубля
+RUB scaled(RUB base, double index)
+{
+    return (RUB)((double)base * index + 0.5);
+}
+
+
+// Аннуитетный платёж 
+RUB annuity_payment(RUB amount, double annual_rate, int months)
+{
+    if (months <= 0) return amount;
+    double r = annual_rate / MONTHS_IN_YEAR;
+    if (r == 0.0) return amount / months;
+    double growth = pow(1.0 + r, months);
+    double payment = (double)amount * r * growth / (growth - 1.0);
+    return (RUB)(payment + 0.5);
+}
+
+
+void log_event(const Person& chel, const std::string& txtx, RUB amount)
+{
+    if (!PRINT_EVENTS) return;
+
+    if (amount != 0)
+        printf("    %s: %s (%lld руб.)\n",
+               chel.name.c_str(), txtx.c_str(), amount);
+    else
+        printf("    %s: %s\n",
+               chel.name.c_str(), txtx.c_str());
+}
+
+
+std::string month_name(int month)
+{
+    std::string names[] = {
+        "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+        "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"
+    };
+    if (month < 1 or month > 12) return "?";
+    return names[month - 1];
+}
+
+struct HobbyOption {
+    std::string name;
+    RUB monthly_cost;
+};
+
+const LifeEvent alice_hobby[] = {
+    {"бачата", 15.0, 6500, false, ALICE_HOBBY},
+    {"думскроллинг", 4.0, 45000, false, ALICE_HOBBY},
+    {"рисование", 6.0, 32000, true, ALICE_HOBBY},
+    {"занятия бегом", 8.0, 5000, false, ALICE_HOBBY},
+    {"гитара", 16.0, 7000, true, ALICE_HOBBY},
+    {"макраме", 5.0, 45000, true, ALICE_HOBBY},
+    {"алкогольная зависимость из-за депрессии",
+     10.0, 55000, false, ALICE_HOBBY}
+};
+
+const LifeEvent bob_hobby[] = {
+    {"каякинг", 15.0, 6500, false, BOB_HOBBY},
+    {"вебкам", 4.0, 45000, true, BOB_HOBBY},
+    {"рисование", 6.0, 32000, true, BOB_HOBBY},
+    {"занятия бегом", 8.0, 5000, false, BOB_HOBBY},
+    {"гитара", 16.0, 7000, true, BOB_HOBBY},
+    {"макраме", 5.0, 45000, true, BOB_HOBBY},
+    {"алкогольная зависимость из-за депрессии",
+     10.0, 55000, false, BOB_HOBBY}
+};
+
+const int ALICE_HOBBY_COUNT =
+    sizeof(alice_hobby) / sizeof(alice_hobby[0]);
+
+const int BOB_HOBBY_COUNT =
+    sizeof(bob_hobby) / sizeof(bob_hobby[0]);
+
+
+// ============================================================================
+//  5. ИНФЛЯЦИЯ
+// ============================================================================
+
+// Каждый месяц цены растут по СВОЕЙ ставке для каждой статьи.
+// Коммунальные тарифы растут не плавно, а раз в год - 1 июля.
+void inflation_update(int year, int month)
+{
+    const YearRates& r = RATES[year_index(year)];
+
+    price.food     *= monthly_factor(r.food);
+    price.fuel     *= monthly_factor(r.fuel);
+    price.medicine *= monthly_factor(r.medicine);
+    price.services *= monthly_factor(r.services);
+
+    if (month == 7) price.utility *= 1.0 + r.utility;
+
+    // квартиры дорожают плавно
+    alice_mortgage.flat_value = scaled(alice_mortgage.flat_value, monthly_factor(r.flat_price));
+    bob_mortgage.flat_value   = scaled(bob_mortgage.flat_value,   monthly_factor(r.flat_price));
+}
+
+
+// ============================================================================
+//  6. ДЕНЬГИ: поступления и траты (все деньги ходят только через эти две функции)
+// ============================================================================
+
+// Поступление денег. Если счета заблокированы - деньги уходят на замороженный счёт.
+void income(Person& chel, RUB amount, const std::string& arest = "")
+{
+    if (amount <= 0) return;
+
+    if (chel.accounts_frozen)
+        chel.frozen += amount;
+    else
+        chel.cash += amount;
+
+    chel.earned_total += amount;
+
+    if (!arest.empty())
+        log_event(chel, arest, amount);
+}
+
+// Трата денег. Сначала берём из наличных; если не хватает - добираем с вклада;
+// если и там нет - наличные уходят в минус.
+void spend(Person& chel, RUB amount, Category naceto,
+           const std::string& arest = "")
+{
+    if (amount <= 0) return;
+
+    chel.cash -= amount;
+    chel.spent[naceto] += amount;
+
+    if (chel.cash < 0 && chel.deposit > 0) {
+        RUB pull = min_rub(-chel.cash, chel.deposit);
+        chel.deposit -= pull;
+        chel.cash += pull;
+    }
+
+    if (!arest.empty())
+        log_event(chel, arest, -amount);
+}
+
+
+// Сколько денег человек реально может потратить сейчас
+RUB money_available(const Person& chel)
+{
+    return chel.cash + chel.deposit;
+}
+
+
+// Банки разрешают платить по кредитам с заблокированных счетов - упрощение,
+// в жизни это зависит от решения банка и Росфинмониторинга.
+void unlock_for_payment(Person& chel, RUB amount)
+{
+    RUB need = amount - chel.cash;
+    if (need <= 0) return;
+
+    RUB part = min_rub(need, chel.frozen);
+    chel.frozen -= part;
+    chel.cash += part;
+}
+
+
+// ============================================================================
+//  7. НАЛОГИ ФИЗЛИЦА
+// ============================================================================
+
+// Прогрессивный НДФЛ за год (Налоговый кодекс, ст. 224)
+RUB ndfl_progressive(RUB annual)
+{
+    const RUB limits[4] = { NDFL_LIMIT_1, NDFL_LIMIT_2, NDFL_LIMIT_3, NDFL_LIMIT_4 };
+    const int percents[5] = { 13, 15, 18, 20, 22 };
+
+    RUB tax = 0;
+    RUB from = 0;
+    for (int i = 0; i < 5; ++i) {
+        if (annual <= from) break;
+        RUB to = (i < 4) ? limits[i] : annual;
+        RUB part = min_rub(annual, to) - from;
+        tax += part * percents[i] / 100;
+        from = to;
+    }
+    return tax;
+}
+
+
+// Обычная зарплата: из начисленной суммы удерживается НДФЛ, на руки - остальное
+void pay_salary(Person& chel)
+{
+    chel.gross_year += chel.salary;
+
+    RUB tax_for_year = ndfl_progressive(chel.gross_year);
+    RUB tax_this_month = tax_for_year - chel.ndfl_year;
+
+    chel.ndfl_year += tax_this_month;
+    chel.spent[CAT_TAX] += tax_this_month;     // налог удержан работодателем, до карты не дошёл
+
+    income(chel, chel.salary - tax_this_month);
+}
+
+
+// Ежегодная индексация зарплаты в январе
+void salary_indexation(Person& chel, int year, int month)
+{
+    if (month != 1 or year == START_YEAR) return;
+    chel.salary = scaled(chel.salary, 1.0 + RATES[year_index(year)].salary);
+}
+
+
+// Возврат 13% по имущественному вычету за квартиру в ипотеку
+void tax_refund(Person& chel, int month)
+{
+    if (month != TAX_REFUND_MONTH) return;
+    if (chel.deduction_left <= 0 or chel.ndfl_last_year <= 0) return;
+
+    RUB refund = chel.deduction_left * NDFL_BASE_PERCENT / 100;
+    refund = min_rub(refund, chel.ndfl_last_year);   // нельзя вернуть больше, чем уплачено
+
+    chel.deduction_left -= refund * 100 / NDFL_BASE_PERCENT;
+    chel.refund_total += refund;
+
+    income(chel, refund, "вернули НДФЛ (имущественный вычет по ипотеке)");
+}
+
+
+// Налоги, которые приходят раз в год (платим в декабре)
+void year_end_taxes(Person& chel, const Car& car, const Mortgage& mor)
+{
+    RUB transport = 0;
+    if (car.owned) transport = car.horsepower * TRANSPORT_TAX_PER_HP;
+
+    RUB property = 0;
+    if (not mor.flat_lost) property = mor.cadastral * PROPERTY_TAX_PERMILLE / 1000;
+
+    spend(chel, transport, CAT_TAX, "транспортный налог");
+    spend(chel, property, CAT_TAX, "налог на имущество");
+}
+
+
+// Начало месяца: январь - новый налоговый год; блокировка - выдача "прожиточных"
+void start_of_month(Person& chel, int month)
+{
+    if (month == 1) {
+        chel.ndfl_last_year = chel.ndfl_year;
+        chel.ndfl_year = 0;
+        chel.gross_year = 0;
+    }
+
+    if (chel.accounts_frozen) {
+        RUB part = min_rub(chel.frozen, FROZEN_ALLOWANCE);
+        chel.frozen -= part;
+        chel.cash += part;
+    }
+}
+
+
+// ============================================================================
+//  8. КРЕДИТЫ (потребительские, автокредит, бизнес-кредиты)
+// ============================================================================
+
+void loan_take(Loan& loan, RUB amount, double annual_rate, int months)
+{
+    loan.balance += amount;
+    loan.annual_rate = annual_rate;
+    loan.payment = annuity_payment(loan.balance, annual_rate, months);
+}
+
+
+// Месячный платёж по кредиту: начисляем проценты и возвращаем сумму к оплате.
+// Саму оплату делает вызывающая функция через spend().
+RUB loan_charge(Loan& loan)
+{
+    if (loan.balance <= 0) return 0;
+
+    loan.balance += (RUB)((double)loan.balance * loan.annual_rate / MONTHS_IN_YEAR);
+
+    RUB pay = min_rub(loan.payment, loan.balance);
+    loan.balance -= pay;
+    loan.paid_total += pay;
+    return pay;
+}
+
+
+// ============================================================================
+//  9. ИПОТЕКА
+// ============================================================================
+
+// Сколько месяцев осталось платить при текущем платеже
+int calc_months_left(RUB principal, double annual_rate, RUB payment)
+{
+    double balance = (double)principal;
+    double r = annual_rate / MONTHS_IN_YEAR;
+    int months = 0;
+
+    while (balance > 0.5 and months < MAX_MORTGAGE_MONTHS) {
+        double interest = balance * r;
+        if ((double)payment <= interest) return MAX_MORTGAGE_MONTHS;
+        balance = balance + interest - (double)payment;
+        ++months;
+    }
+    return months;
+}
+
+
+void mortgage_init(Mortgage& mor, RUB amount, double annual_rate, int months, RUB flat_value)
+{
+    mor.principal = amount;
+    mor.annual_rate = annual_rate;
+    mor.months_left = months;
+    mor.payment = annuity_payment(amount, annual_rate, months);
+    mor.flat_value = flat_value;
+    mor.cadastral = flat_value * 70 / 100;     // кадастровая обычно ниже рыночной
+}
+
+
+// Реструктуризация: банк уменьшает платёж и растягивает срок
+void mortgage_restructure(Person& chel, Mortgage& mor)
+{
+    mor.restructured = true;
+    mor.overdue = 0;          // просрочка уже входит в остаток долга
+    mor.penalty = 0;          // банк списал пени
+    mor.months_left += RESTRUCTURING_EXTRA_MONTHS;
+    mor.payment = annuity_payment(mor.principal, mor.annual_rate, mor.months_left);
+
+    log_event(chel, "банк согласовал реструктуризацию ипотеки: платёж снижен, срок увеличен", mor.payment);
+}
+
+
+// Банк забирает квартиру и продаёт её с торгов
+void mortgage_foreclosure(Person& chel, Mortgage& mor)
+{
+    RUB sale = mor.flat_value * FORCED_SALE_PERCENT / 100;
+    RUB debt = mor.principal + mor.penalty;
+    RUB rest = sale - debt;
+
+    mor.flat_lost = true;
+    mor.principal = 0;
+    mor.overdue = 0;
+    mor.penalty = 0;
+
+    log_event(chel, "БАНК ЗАБРАЛ КВАРТИРУ за долги по ипотеке", 0);
+
+    if (rest > 0) income(chel, rest, "остаток после продажи квартиры с торгов");
+    else          spend(chel, -rest, CAT_MORTGAGE, "долг, который остался после торгов");
+}
+
+
+// Ежемесячный платёж по ипотеке (со всеми последствиями просрочки)
+void mortgage_pay(Person& chel, Mortgage& mor)
+{
+    if (mor.closed or mor.flat_lost) return;
+
+    // 1. банк начисляет проценты за месяц
+    RUB interest = (RUB)((double)mor.principal * mor.annual_rate / MONTHS_IN_YEAR);
+    mor.principal += interest;
+
+    // 2. сколько нужно заплатить
+    RUB regular = min_rub(mor.payment, mor.principal);
+    RUB total = regular + mor.overdue + mor.penalty;
+
+    if (chel.accounts_frozen) unlock_for_payment(chel, total);
+
+    // 3. денег хватает - платим
+    if (money_available(chel) >= total) {
+        spend(chel, total, CAT_MORTGAGE);
+
+        mor.principal -= regular + mor.overdue;
+        mor.penalty_paid_total += mor.penalty;
+        mor.overdue = 0;
+        mor.penalty = 0;
+        mor.missed_in_row = 0;
+        mor.paid_total += total;
+        mor.interest_paid_total += interest;
+        if (mor.months_left > 0) --mor.months_left;
+
+        if (mor.principal <= 0) {
+            mor.principal = 0;
+            mor.closed = true;
+            log_event(chel, "ИПОТЕКА ПОЛНОСТЬЮ ПОГАШЕНА!", 0);
+        }
+        return;
+    }
+
+    // 4. денег не хватает - просрочка
+    mor.overdue += regular;
+    mor.penalty += regular * LATE_PENALTY_PERCENT / 100;
+    ++mor.missed_in_row;
+    ++mor.missed_total;
+
+    log_event(chel, "ПРОСРОЧКА по ипотеке, платёж не прошёл", regular);
+
+    if (mor.missed_in_row >= RESTRUCTURING_AFTER_MISSED and not mor.restructured) {
+        mortgage_restructure(chel, mor);
+    }
+    if (mor.missed_in_row >= FORECLOSURE_AFTER_MISSED) {
+        mortgage_foreclosure(chel, mor);
+    }
+}
+
+
+// Минимальные месячные траты - от них считается подушка безопасности
+RUB monthly_basic_needs(const Person& chel, const Mortgage& mor)
+{
+    return mor.payment + scaled(chel.food_base, price.food) + scaled(chel.utility_base, price.utility);
+}
+
+
+// Досрочное погашение: выгодно только если ставка по вкладу НИЖЕ ставки ипотеки
+void mortgage_prepay(Person& chel, Mortgage& mor, int year)
+{
+    if (mor.closed or mor.flat_lost or chel.accounts_frozen) return;
+    if (mor.overdue > 0) return;
+    if (RATES[year_index(year)].deposit >= mor.annual_rate) return;
+
+    RUB reserve = RESERVE_MONTHS * monthly_basic_needs(chel, mor);
+    RUB extra = chel.deposit - reserve;
+    if (extra < MIN_PREPAYMENT) return;
+    extra = min_rub(extra, mor.principal);
+
+    chel.deposit -= extra;
+    mor.principal -= extra;
+    mor.prepaid_total += extra;
+
+    if (mor.principal <= 0) {
+        mor.principal = 0;
+        mor.closed = true;
+        log_event(chel, "ипотека закрыта досрочным платежом", extra);
+        return;
+    }
+    // платёж остаётся прежним, поэтому срок сокращается
+    mor.months_left = calc_months_left(mor.principal, mor.annual_rate, mor.payment);
+    log_event(chel, "досрочное погашение ипотеки", extra);
+}
+
+
+// ============================================================================
+//  10. БАНК: вклад, овердрафт, подушка
+// ============================================================================
+
+void bank_month(Person& chel, Mortgage& mor, int year)
+{
+    // проценты по минусу на карте
+    if (chel.cash < 0) {
+        RUB fee = (RUB)((double)(-chel.cash) * OVERDRAFT_RATE / MONTHS_IN_YEAR);
+        spend(chel, fee, CAT_LOAN);
+        ++chel.overdraft_months;
+    }
+
+    // проценты по вкладу
+    if (chel.deposit > 0) {
+        RUB gain = (RUB)((double)chel.deposit * RATES[year_index(year)].deposit / MONTHS_IN_YEAR);
+        chel.deposit += gain;
+        chel.interest_earned += gain;
+        chel.earned_total += gain;
+    }
+
+    // излишки наличных - на вклад
+    if (chel.cash > CASH_BUFFER and not chel.accounts_frozen) {
+        chel.deposit += chel.cash - CASH_BUFFER;
+        chel.cash = CASH_BUFFER;
+    }
+
+    mortgage_prepay(chel, mor, year);
+}
+
+
+// ============================================================================
+//  11. ЖИЗНЬ: еда, коммуналка, аренда, лекарства, развлечения
+// ============================================================================
+
+void food_costs(Person& chel)
+{
+    spend(chel, scaled(chel.food_base, price.food), CAT_FOOD );
+}
+
+
+void utility_costs(Person& chel)
+{
+    spend(chel, scaled(chel.utility_base, price.utility), CAT_UTILITY);
+}
+
+
+// Если квартиру забрал банк - люди снимают жильё
+void rent_costs(Person& chel, const Mortgage& mor)
+{
+    if (not mor.flat_lost) return;
+    spend(chel, scaled(RENT_BASE, price.services), CAT_RENT);
+}
+
+
+void medicine_costs(Person& chel)
+{
+    spend(chel, scaled(chel.medicine_base, price.medicine), CAT_MEDICINE);
+}
+
+
+void leisure_costs(Person& chel)
+{
+    spend(chel, scaled(chel.leisure_base, price.services), CAT_LEISURE, "развлечения");
+}
+
+
+// Бросаем кубик по каждому событию из таблицы
+void random_events(Person& chel, const LifeEvent* party, int count)
+{
+    for (int i = 0; i < count; ++i) {
+        if (not happens(party[i].chance)) continue;
+
+        RUB amount = scaled(party[i].amount, price.services);
+        if (party[i].is_income) income(chel, amount, party[i].title);
+        else                     spend(chel, amount, party[i].category, party[i].title);
+    }
+}
+
+// Случайные хобби Алисы
+void alice_hobbies_month(int year, int month)
+{
+    int current_month = month_number(year, month);
+
+    int start_month = month_number(2027, 5);
+    int finish_month = month_number(2027, 10);
+
+    if (current_month < start_month ||
+        current_month > finish_month)
+    {
+        return;
+    }
+
+    random_events(
+        alice,
+        alice_hobby,
+        ALICE_HOBBY_COUNT
+    );
+}
+
+
+// Случайные хобби Боба
+void bob_hobbies_month(int year, int month)
+{
+    int current_month = month_number(year, month);
+
+    int start_month = month_number(2028, 5);
+
+    if (current_month < start_month)
+        return;
+
+    random_events(
+        bob,
+        bob_hobby,
+        BOB_HOBBY_COUNT
+    );
+}
+// ============================================================================
+//  12. МАШИНА
+// ============================================================================
+
+void car_costs(Person& chel, Car& car, int month)
+{
+    if (not car.owned) return;
+
+    spend(chel, scaled(car.fuel_base, price.fuel), CAT_CAR, "бензин");
+
+    if (month == CAR_INSURANCE_MONTH) {
+        spend(chel, scaled(car.insurance_base, price.services), CAT_CAR, "ОСАГО на год");
+    }
+    if (month == CAR_SERVICE_MONTH_1 or month == CAR_SERVICE_MONTH_2) {
+        spend(chel, scaled(car.service_base, price.services), CAT_CAR, "техобслуживание");
+    }
+    if (happens(car.repair_chance)) {
+        spend(chel, scaled(car.repair_base, price.services), CAT_CAR, "поломка машины, ремонт");
+    }
+
+    spend(chel, loan_charge(car.loan), CAT_LOAN);
+}
+
+
+// Боб покупает подержанную машину: часть своими, остальное в автокредит
+void bob_buy_car(int year, int month)
+{
+    if (bob_car.owned) return;
+    if (month_number(year, month) < month_number(BOB_CAR_YEAR, BOB_CAR_MONTH)) return;
+    if (money_available(bob) < BOB_CAR_DOWN_PAYMENT) return;   // ждём, пока накопится первый взнос
+
+    RUB car_price = scaled(BOB_CAR_PRICE, price.services);
+    RUB down = BOB_CAR_DOWN_PAYMENT;
+    RUB credit = car_price - down;
+
+    spend(bob, down, CAT_CAR, "купил подержанную машину, первый взнос");
+    loan_take(bob_car.loan, credit, CAR_LOAN_RATE, CAR_LOAN_MONTHS);
+    bob_car.owned = true;
+
+    log_event(bob, "оформлен автокредит", credit);
+}
+
+
+// ============================================================================
+//  13. ПИТОМЕЦ (расходы только пока он жив)
+// ============================================================================
+
+void pet_costs(Person& chel, Pet& pet, int year, int month)
+{
+    int now = month_number(year, month);
+
+    if (not pet.owned and now == month_number(pet.start_year, pet.start_month)) {
+        pet.owned = true;
+        pet.alive = true;
+        spend(chel, scaled(PET_ADOPTION_COST, price.services), CAT_PET, "завели питомца");
+    }
+    if (not pet.owned or not pet.alive) return;
+
+    ++pet.age_months;
+
+    spend(chel, scaled(pet.food_base, price.food), CAT_PET);
+
+    if (month == pet.vet_month) {
+        spend(chel, scaled(pet.vet_base, price.medicine), CAT_PET, "прививки питомца");
+    }
+    if (happens(pet.illness_chance)) {
+        spend(chel, scaled(pet.illness_base, price.medicine), CAT_PET, "питомец заболел, ветеринар");
+    }
+
+    if (pet.age_months >= pet.lifespan_months) {
+        pet.alive = false;
+        spend(chel, scaled(PET_FUNERAL_COST, price.services), CAT_PET, "питомец умер (грустно)");
+    }
+}
+
+//
+//ХОББИ: Алиса и Боб могут завести хобби, которое будет приносить им доход (или убытки)
+//
+
+// ============================================================================
+//  14. РЕБЁНОК АЛИСЫ: декрет, пособия, материнский капитал, садик
+// ============================================================================
+
+// Зарплата Алисы с учётом декрета
+void alice_salary(int year, int month)
+{
+    if (year == 2026 and month == 12) alice.salary = 120'000;   // повышение (из задания)
+    salary_indexation(alice, year, month);
+
+    int now = month_number(year, month);
+    int birth = month_number(CHILD_BIRTH_YEAR, CHILD_BIRTH_MONTH);
+
+    // отпуск по беременности и родам: 2 месяца до родов и 2 после
+    if (now >= birth - 2 and now <= birth + 2) {
+        if (now == birth - 2) log_event(alice, "ушла в декрет, пособие по беременности и родам", 0);
+        income(alice, min_rub(alice.salary, MATERNITY_BENEFIT_CAP), "пособие по беременности и родам");
+        return;
+    }
+
+    // отпуск по уходу за ребёнком до 1,5 лет: 40% зарплаты, но не больше потолка
+    if (now > birth + 2 and now <= birth + CHILDCARE_MONTHS) {
+        RUB benefit = alice.salary * CHILDCARE_PERCENT / 100;
+        income(alice, min_rub(benefit, CHILDCARE_BENEFIT_CAP), "пособие по уходу за ребёнком");
+        return;
+    }
+
+    if (now == birth + CHILDCARE_MONTHS + 1) log_event(alice, "вышла из декрета на работу", 0);
+    pay_salary(alice);
+}
+
+
+void alice_child(int year, int month)
+{
+    int now = month_number(year, month);
+    int birth = month_number(CHILD_BIRTH_YEAR, CHILD_BIRTH_MONTH);
+
+    if (now == birth) {
+        alice_baby.born = true;
+        spend(alice, scaled(CHILD_BIRTH_COST, price.services), CAT_CHILD, "родился ребёнок! роды и приданое");
+
+        // материнский капитал уходит на ипотеку
+        Mortgage& mor = alice_mortgage;
+        if (not mor.closed and not mor.flat_lost) {
+            RUB capital = min_rub(MATERNITY_CAPITAL, mor.principal);
+            mor.principal -= capital;
+            mor.prepaid_total += capital;
+            if (mor.principal <= 0) {
+                mor.principal = 0;
+                mor.closed = true;
+            } else {
+                mor.months_left = calc_months_left(mor.principal, mor.annual_rate, mor.payment);
+            }
+            log_event(alice, "материнский капитал направлен на погашение ипотеки", capital);
+        }
+    }
+    if (not alice_baby.born) return;
+
+    alice_baby.age_months = now - birth;
+
+    spend(alice, scaled(CHILD_MONTHLY_BASE, price.services), CAT_CHILD, "ежемесячные расходы на ребёнка");
+
+    if (alice_baby.age_months >= KINDERGARTEN_AGE_MONTHS) {
+        spend(alice, scaled(KINDERGARTEN_BASE, price.services), CAT_CHILD, "садик");
+    }
+    if (happens(CHILD_ILLNESS_CHANCE)) {
+        spend(alice, scaled(CHILD_ILLNESS_COST, price.medicine), CAT_CHILD, "ребёнок заболел, лекарства");
+    }
+}
+
+
+// ============================================================================
+//  15. ПРОИСШЕСТВИЯ: мошенники у Алисы, "дело" у Боба
+// ============================================================================
+
+// Алисе звонят "из службы безопасности банка": просят перевести деньги на
+// "безопасный счёт" и оформить кредит. Деньги потеряны, кредит остаётся.
+void alice_scam(int year, int month)
+{
+    if (year != SCAM_YEAR or month != SCAM_MONTH) return;
+
+    log_event(alice, "звонок 'из службы безопасности банка'...", 0);
+
+    RUB stolen = max_rub(0, money_available(alice)) * SCAM_SHARE_PERCENT / 100;
+    stolen = min_rub(stolen, SCAM_MAX_LOSS);
+    spend(alice, stolen, CAT_EVENTS, "перевела свои деньги на 'безопасный счёт' (мошенникам)");
+
+    loan_take(alice_scam_loan, SCAM_LOAN_AMOUNT, SCAM_LOAN_RATE, SCAM_LOAN_MONTHS);
+    spend(alice, SCAM_LOAN_AMOUNT, CAT_EVENTS, "взяла кредит по указанию 'сотрудника банка' и отдала мошенникам");
+}
+
+
+// Боб в порыве чувств перевёл деньги девушке, которая собирала их для
+// организации, признанной экстремистской. Его внесли в перечень: счета
+// заблокированы (можно снимать 10 000 руб. в месяц), потом адвокат и штраф.
+void bob_extremism_case(int year, int month)
+{
+    int now = month_number(year, month);
+
+    if (now == month_number(DONATION_YEAR, DONATION_MONTH)) {
+        bob_case.donated = true;
+        spend(bob, DONATION_AMOUNT, CAT_EVENTS, "перевёл деньги девушке 'на благое дело'");
+    }
+
+    if (bob_case.donated and not bob_case.frozen and not bob_case.closed
+        and now == month_number(FREEZE_YEAR, FREEZE_MONTH)) {
+        bob_case.frozen = true;
+        bob.accounts_frozen = true;
+        bob.frozen += max_rub(0, bob.cash) + bob.deposit;
+        bob.cash = min_rub(0, bob.cash);
+        bob.deposit = 0;
+        log_event(bob, "ПРИЗНАН СОУЧАСТНИКОМ: счета заблокированы, снимать можно 10 000 руб. в месяц", bob.frozen);
+    }
+
+    if (bob_case.frozen and now == month_number(UNFREEZE_YEAR, UNFREEZE_MONTH)) {
+        bob_case.frozen = false;
+        bob_case.closed = true;
+        bob.accounts_frozen = false;
+        bob.cash += bob.frozen;
+        bob.frozen = 0;
+        log_event(bob, "дело закрыто, счета разблокированы", 0);
+
+        spend(bob, LAWYER_COST, CAT_EVENTS, "адвокат");
+        spend(bob, COURT_FINE, CAT_EVENTS, "судебный штраф");
+        bob_case.lawyer_and_fine = LAWYER_COST + COURT_FINE;
+    }
+}
+
+
+// ============================================================================
+//  16. БИЗНЕС АЛИСЫ - магазин "Своя полка" (аренда полок мастерам + комиссия)
+//      ВСЁ, что касается этого бизнеса, лежит в ОДНОЙ функции:
+//      открытие -> доход -> расходы -> налоги -> риски -> расширение -> закрытие
+// ============================================================================
+
+void alice_business(int year, int month)
+{
+    Business& bus = alice_shop;
+    int now = month_number(year, month);
+
+    // ---------- 0. магазин уже закрыт: остаётся только долг по кредиту ----------
+    if (bus.closed) {
+        spend(alice, loan_charge(bus.loan), CAT_LOAN);
+        return;
+    }
+
+    // ---------- 1. ОТКРЫТИЕ ----------
+    if (not bus.opened) {
+        if (now != month_number(SHOP_OPEN_YEAR, SHOP_OPEN_MONTH)) return;
+
+        // половину своих денег вкладываем, остальное берём в кредит
+        RUB own_money = max_rub(0, money_available(alice)) / 2;
+        RUB loan_sum = bus.open_cost + SHOP_WORKING_CAPITAL - own_money;
+        loan_sum = max_rub(0, loan_sum);
+
+        loan_take(bus.loan, loan_sum, BUSINESS_LOAN_RATE, BUSINESS_LOAN_MONTHS);
+        income(alice, loan_sum, "кредит на открытие магазина");
+        spend(alice, bus.open_cost, CAT_BUSINESS, "открытие магазина: ремонт, стеллажи, реклама");
+
+        bus.opened = true;
+        bus.invested_total = bus.open_cost;
+        bus.equipment_value = bus.open_cost * EQUIPMENT_SHARE_PERCENT / 100;
+        return;
+    }
+    ++bus.months_open;
+
+    // ---------- 2. ДОХОД ----------
+    if (month == 1) {
+        // каждый январь аренда дорожает, зарплаты индексируются
+        const YearRates& rat = RATES[year_index(year)];
+        bus.rent = scaled(bus.rent, 1.0 + rat.services);
+        bus.staff = scaled(bus.staff, 1.0 + rat.salary);
+        bus.revenue_year = 0;
+    }
+
+    // заполняемость полок растёт, но упирается в потолок
+    bus.fill = min_double(bus.fill + SHOP_FILL_GROWTH, bus.max_fill);
+
+    double season = SHOP_SEASON[month - 1];
+    double occupied = bus.capacity * bus.fill;               // сколько полок занято
+    double luck = 0.85 + 0.30 * rand01();                // случайный разброс спроса
+
+    RUB shelf_income = scaled((RUB)(occupied * SHELF_PRICE), price.services);
+    RUB masters_sales = scaled((RUB)(occupied * SALES_PER_SHELF * season * luck), price.services);
+    RUB commission = masters_sales * SHOP_COMMISSION_PERCENT / 100;
+    RUB revenue = shelf_income + commission;
+
+    bus.revenue_total += revenue;
+    bus.revenue_year += revenue;
+
+    // ---------- 3. РАСХОДЫ ----------
+    RUB payroll = bus.staff * (100 + PAYROLL_CONTRIBUTIONS_PERCENT) / 100;
+    RUB costs = bus.rent
+              + scaled(bus.utilities, price.utility)
+              + payroll
+              + scaled(bus.advertising, price.services)
+              + scaled(bus.other, price.services);
+    RUB loan_payment = loan_charge(bus.loan);
+
+    // ---------- 4. НАЛОГИ (УСН 6% с доходов + взносы ИП) ----------
+    bus.usn_accrued += revenue * USN_PERCENT / 100;
+    RUB taxes_paid = 0;
+
+    bool quarter_payment = (month == 1 or month == 4 or month == 7 or month == 10);
+    if (quarter_payment) {
+        taxes_paid += bus.usn_accrued;
+        bus.usn_paid_total += bus.usn_accrued;
+        bus.usn_accrued = 0;
+    }
+    if (month == 12) {
+        RUB extra = 0;
+        if (bus.revenue_year > CONTRIBUTION_EXTRA_THRESHOLD) {
+            extra = (bus.revenue_year - CONTRIBUTION_EXTRA_THRESHOLD) * CONTRIBUTION_EXTRA_PERCENT / 100;
+        }
+        RUB insurance = ENTREPRENEUR_FIXED_CONTRIBUTION + extra;
+        taxes_paid += insurance;
+        bus.insurance_paid_total += insurance;
+    }
+
+    // ---------- 5. РИСКИ ----------
+    RUB risk_loss = 0;
+
+    if (happens(SHOP_THEFT_CHANCE)) {
+        // украли товар мастеров - магазин возмещает
+        RUB loss = scaled(SHOP_THEFT_LOSS, price.services);
+        risk_loss += loss;
+        log_event(alice, "кража в магазине, возмещаем мастерам", -loss);
+    }
+    if (happens(SHOP_BREAKDOWN_CHANCE)) {
+        RUB loss = scaled(SHOP_BREAKDOWN_COST, price.services);
+        risk_loss += loss;
+        log_event(alice, "сломалась касса / сигнализация", -loss);
+    }
+    if (happens(SHOP_INSPECTION_CHANCE)) {
+        RUB loss = scaled(SHOP_INSPECTION_FINE, price.services);
+        risk_loss += loss;
+        log_event(alice, "проверка, штраф для магазина", -loss);
+    }
+    if (happens(SHOP_EXODUS_CHANCE)) {
+        bus.fill = bus.fill - SHOP_EXODUS_SIZE;
+        if (bus.fill < 0.0) bus.fill = 0.0;
+        log_event(alice, "часть мастеров ушла в другое место", 0);
+    }
+    if (year == COMPETITOR_YEAR and month == COMPETITOR_MONTH) {
+        bus.max_fill -= SHOP_COMPETITOR_HIT;
+        bus.fill = min_double(bus.fill, bus.max_fill);
+        log_event(alice, "рядом открылся конкурент, мастеров стало меньше", 0);
+    }
+    bus.risk_losses_total += risk_loss;
+
+    // ---------- 6. РЕЗУЛЬТАТ МЕСЯЦА: прибыль уходит владельцу ----------
+    RUB net = revenue - costs - loan_payment - taxes_paid - risk_loss;
+    bus.profit_total += net;
+
+    if (net >= 0) income(alice, net);
+    else          spend(alice, -net, CAT_BUSINESS);
+
+    if (net < 0) ++bus.losing_months;
+    else         bus.losing_months = 0;
+
+    // ---------- 7. РАСШИРЕНИЕ: второй этаж ----------
+    if (not bus.expanded) {
+        if (bus.fill >= EXPANSION_FILL_THRESHOLD) ++bus.full_months;
+        else                                    bus.full_months = 0;
+
+        bool enough_money = money_available(alice) >= EXPANSION_COST + SHOP_OWNER_RESERVE;
+        if (bus.full_months >= EXPANSION_FULL_MONTHS and enough_money) {
+            spend(alice, EXPANSION_COST, CAT_BUSINESS, "открыла второй этаж магазина");
+            bus.expanded = true;
+            bus.capacity += EXPANSION_SHELVES;
+            bus.rent += EXPANSION_RENT;
+            bus.invested_total += EXPANSION_COST;
+            bus.equipment_value += EXPANSION_COST * EQUIPMENT_SHARE_PERCENT / 100;
+        }
+    }
+
+    // ---------- 8. ЗАКРЫТИЕ ----------
+    if (bus.losing_months >= SHOP_MAX_LOSING_MONTHS) {
+        bus.closed = true;
+
+        income(alice, bus.equipment_value * EQUIPMENT_RESALE_PERCENT / 100,
+               "МАГАЗИН ЗАКРЫТ: продала оборудование");
+        spend(alice, bus.rent * 2, CAT_BUSINESS, "неустойка арендодателю за досрочный выход");
+        bus.equipment_value = 0;
+    }
+}
+
+
+// ============================================================================
+//  17. БИЗНЕС БОБА - пункт выдачи заказов Wildberries
+// ============================================================================
+
+void bob_business(int year, int month)
+{
+    Business& bus = bob_wb;
+    int now = month_number(year, month);
+
+    // ---------- 0. ПВЗ уже закрыт: остаётся только долг ----------
+    if (bus.closed) {
+        spend(bob, loan_charge(bus.loan), CAT_LOAN);
+        return;
+    }
+
+    // ---------- 1. ОТКРЫТИЕ ----------
+    if (not bus.opened) {
+        if (now != month_number(WB_OPEN_YEAR, WB_OPEN_MONTH)) return;
+
+        RUB own_money = max_rub(0, money_available(bob)) / 2;
+        RUB loan_sum = max_rub(0, bus.open_cost - own_money);
+
+        loan_take(bus.loan, loan_sum, BUSINESS_LOAN_RATE, BUSINESS_LOAN_MONTHS);
+        income(bob, loan_sum, "кредит на открытие ПВЗ");
+        spend(bob, bus.open_cost, CAT_BUSINESS, "открытие ПВЗ Wildberries: ремонт, стеллажи, депозит");
+
+        bus.opened = true;
+        bus.invested_total = bus.open_cost;
+        bus.equipment_value = bus.open_cost * EQUIPMENT_SHARE_PERCENT / 100;
+        return;
+    }
+    ++bus.months_open;
+
+    // ---------- 2. ДОХОД ----------
+    if (month == 1) {
+        const YearRates& r = RATES[year_index(year)];
+        bus.rent = scaled(bus.rent, 1.0 + r.services);
+        bus.staff = scaled(bus.staff, 1.0 + r.salary);
+        bus.revenue_year = 0;
+    }
+
+    bus.fill = min_double(bus.fill + WB_FILL_GROWTH, bus.max_fill);
+
+    double luck = 0.85 + 0.30 * rand01();
+    int orders = (int)(WB_ORDERS_FULL * bus.fill * WB_SEASON[month - 1] * luck);
+    RUB turnover = scaled((RUB)orders * WB_AVERAGE_ORDER, price.services);
+
+    int reward_permille = WB_REWARD_PERMILLE;
+    if (year >= WB_TARIFF_CUT_YEAR) reward_permille = WB_REWARD_PERMILLE_NEW;
+
+    RUB revenue = turnover * reward_permille / 1000;
+    if (bus.rating < WB_GOOD_RATING) revenue = revenue * 90 / 100;   // за низкий рейтинг платят меньше
+
+    bus.revenue_total += revenue;
+    bus.revenue_year += revenue;
+
+    // ---------- 3. РАСХОДЫ ----------
+    RUB payroll = bus.staff * (100 + PAYROLL_CONTRIBUTIONS_PERCENT) / 100;
+    RUB costs = bus.rent
+              + scaled(bus.utilities, price.utility)
+              + payroll
+              + scaled(bus.other, price.services);
+    RUB loan_payment = loan_charge(bus.loan);
+
+    // ---------- 4. НАЛОГИ (УСН 6% + взносы ИП) ----------
+    bus.usn_accrued += revenue * USN_PERCENT / 100;
+    RUB taxes_paid = 0;
+
+    bool quarter_payment = (month == 1 or month == 4 or month == 7 or month == 10);
+    if (quarter_payment) {
+        taxes_paid += bus.usn_accrued;
+        bus.usn_paid_total += bus.usn_accrued;
+        bus.usn_accrued = 0;
+    }
+    if (month == 12) {
+        RUB extra = 0;
+        if (bus.revenue_year > CONTRIBUTION_EXTRA_THRESHOLD) {
+            extra = (bus.revenue_year - CONTRIBUTION_EXTRA_THRESHOLD) * CONTRIBUTION_EXTRA_PERCENT / 100;
+        }
+        RUB insurance = ENTREPRENEUR_FIXED_CONTRIBUTION + extra;
+        taxes_paid += insurance;
+        bus.insurance_paid_total += insurance;
+    }
+
+    // ---------- 5. РИСКИ ----------
+    RUB risk_loss = 0;
+
+    if (happens(WB_LOST_PARCEL_CHANCE)) {
+        RUB loss = scaled(WB_LOST_PARCEL_FINE, price.services);
+        risk_loss += loss;
+        log_event(bob, "потерялась посылка, штраф от WB", -loss);
+    }
+    if (happens(WB_ROBBERY_CHANCE)) {
+        RUB loss = scaled(WB_ROBBERY_LOSS, price.services);
+        risk_loss += loss;
+        log_event(bob, "кража товара из ПВЗ", -loss);
+    }
+    if (happens(WB_INSPECTION_CHANCE)) {
+        RUB loss = scaled(WB_INSPECTION_FINE, price.services);
+        risk_loss += loss;
+        log_event(bob, "проверка ПВЗ, штраф", -loss);
+    }
+    if (happens(WB_COMPLAINT_CHANCE)) {
+        bus.rating -= 0.1;
+        log_event(bob, "жалоба покупателя, рейтинг ПВЗ снизился", 0);
+    } else if (bus.rating < 5.0) {
+        bus.rating = min_double(5.0, bus.rating + 0.03);               // рейтинг медленно восстанавливается
+    }
+    bus.risk_losses_total += risk_loss;
+
+    // ---------- 6. РЕЗУЛЬТАТ МЕСЯЦА ----------
+    RUB net = revenue - costs - loan_payment - taxes_paid - risk_loss;
+    bus.profit_total += net;
+
+    if (net >= 0) income(bob, net);
+    else          spend(bob, -net, CAT_BUSINESS);
+
+    if (net < 0) ++bus.losing_months;
+    else         bus.losing_months = 0;
+
+    if (bus.rating < WB_MIN_RATING) ++bus.bad_rating_months;
+    else                          bus.bad_rating_months = 0;
+
+    // ---------- 7. ЗАКРЫТИЕ ----------
+    bool wb_terminated = bus.bad_rating_months >= WB_MAX_BAD_RATING_MONTHS;
+    bool unprofitable = bus.losing_months >= WB_MAX_LOSING_MONTHS;
+
+    if (wb_terminated or unprofitable) {
+        bus.closed = true;
+
+        if (wb_terminated) log_event(bob, "WB расторг договор из-за низкого рейтинга", 0);
+        income(bob, bus.equipment_value * EQUIPMENT_RESALE_PERCENT / 100,
+               "ПВЗ ЗАКРЫТ: продал оборудование");
+        spend(bob, bus.rent * 2, CAT_BUSINESS, "неустойка арендодателю за досрочный выход");
+        bus.equipment_value = 0;
+    }
+}
+
+
+// ============================================================================
+//  18. МЕСЯЦ ЖИЗНИ ЧЕЛОВЕКА (порядок важен: сначала доходы, потом обязательные платежи)
+// ============================================================================
+
+void alice_month(int year, int month)
+{
+    start_of_month(alice, month);
+
+    // --- доходы ---
+    alice_salary(year, month);
+    tax_refund(alice, month);
+
+    // --- обязательные платежи ---
+    mortgage_pay(alice, alice_mortgage);
+    spend(alice, loan_charge(alice_scam_loan), CAT_LOAN);
+
+    // --- жизнь ---
+    food_costs(alice);
+    utility_costs(alice);
+    rent_costs(alice, alice_mortgage);
+    medicine_costs(alice);
+    leisure_costs(alice);
+    car_costs(alice, alice_car, month);
+    pet_costs(alice, alice_cat, year, month);
+    alice_child(year, month);
+    alice_hobbies_month(year, month);
+
+    // --- бизнес и происшествия ---
+    alice_business(year, month);
+    alice_scam(year, month);
+    random_events(alice, alice_events, ALICE_EVENTS_COUNT);
+
+    // --- конец периода ---
+    if (month == 12) year_end_taxes(alice, alice_car, alice_mortgage);
+    bank_month(alice, alice_mortgage, year);
+}
+
+
+void bob_salary(int year, int month)
+{
+    if (year == 2026 and month == 12) bob.salary = 100'000;     // повышение
+    salary_indexation(bob, year, month);
+    pay_salary(bob);
+}
+
+
+void bob_month(int year, int month)
+{
+    start_of_month(bob, month);
+
+    // --- доходы ---
+    bob_salary(year, month);
+    tax_refund(bob, month);
+
+    // --- обязательные платежи ---
+    mortgage_pay(bob, bob_mortgage);
+
+    // --- жизнь ---
+    food_costs(bob);
+    utility_costs(bob);
+    rent_costs(bob, bob_mortgage);
+    medicine_costs(bob);
+    leisure_costs(bob);
+    bob_buy_car(year, month);
+    car_costs(bob, bob_car, month);
+    pet_costs(bob, bob_dog, year, month);
+    bob_hobbies_month(year, month);
+
+    // --- бизнес и происшествия ---
+    bob_business(year, month);
+    bob_extremism_case(year, month);
+    random_events(bob, bob_events, BOB_EVENTS_COUNT);
+
+    // --- конец периода ---
+    if (month == 12) year_end_taxes(bob, bob_car, bob_mortgage);
+    bank_month(bob, bob_mortgage, year);
+}
+
+
+// ============================================================================
+//  19. НАЧАЛЬНЫЕ ДАННЫЕ
+// ============================================================================
+
+void alice_init()
+{
+    alice.name = "Алиса";
+    alice.cash = 20'000;                 // из шаблона задания
+    alice.salary = 80'000;               // из шаблона задания
+    alice.deduction_left = DEDUCTION_BASE;
+    alice.food_base = 15'000;
+    alice.utility_base = 5'000;
+    alice.leisure_base = 5'000;
+    alice.medicine_base = 1'000;
+
+    mortgage_init(alice_mortgage, 2'400'000, 0.12, 120, 3'200'000);
+
+    alice_car.owned = true;
+    alice_car.horsepower = 150;
+    alice_car.fuel_base = 5'000;
+    alice_car.insurance_base = 20'000;
+    alice_car.service_base = 10'000;
+    alice_car.repair_base = 40'000;
+    alice_car.repair_chance = 2.0;
+
+    alice_cat.kind = "кошка";
+    alice_cat.start_year = START_YEAR;
+    alice_cat.start_month = START_MONTH;
+    alice_cat.lifespan_months = 180;     // 15 лет
+    alice_cat.food_base = 2'000;
+    alice_cat.vet_base = 4'000;
+    alice_cat.vet_month = 4;
+    alice_cat.illness_chance = 2.0;
+    alice_cat.illness_base = 15'000;
+
+    alice_shop.name = "магазин 'Своя полка'";
+    alice_shop.open_cost = 520'000;
+    alice_shop.capacity = 80;
+    alice_shop.fill = 0.45;
+    alice_shop.max_fill = 0.92;
+    alice_shop.rent = 85'000;
+    alice_shop.utilities = 12'000;
+    alice_shop.staff = 50'000;
+    alice_shop.advertising = 15'000;
+    alice_shop.other = 10'000;
+}
+
+
+void bob_init()
+{
+    bob.name = "Боб";
+    bob.cash = 10'000;
+    bob.salary = 70'000;
+    bob.deduction_left = DEDUCTION_BASE;
+    bob.food_base = 14'000;
+    bob.utility_base = 4'500;
+    bob.leisure_base = 4'000;
+    bob.medicine_base = 1'000;
+
+    mortgage_init(bob_mortgage, 2'000'000, 0.12, 120, 2'800'000);
+
+    bob_car.horsepower = 110;            // машину купит позже (bob_buy_car)
+    bob_car.fuel_base = 5'000;
+    bob_car.insurance_base = 15'000;
+    bob_car.service_base = 9'000;
+    bob_car.repair_base = 35'000;
+    bob_car.repair_chance = 3.0;
+
+    bob_dog.kind = "собака";
+    bob_dog.start_year = 2027;
+    bob_dog.start_month = 4;
+    bob_dog.lifespan_months = 96;        // взрослая собака, ещё 8 лет
+    bob_dog.food_base = 3'500;
+    bob_dog.vet_base = 5'000;
+    bob_dog.vet_month = 5;
+    bob_dog.illness_chance = 3.0;
+    bob_dog.illness_base = 20'000;
+
+    bob_wb.name = "ПВЗ Wildberries";
+    bob_wb.open_cost = 400'000;
+    bob_wb.fill = 0.55;
+    bob_wb.max_fill = 1.0;
+    bob_wb.rating = 5.0;
+    bob_wb.rent = 45'000;
+    bob_wb.utilities = 8'000;
+    bob_wb.staff = 60'000;
+    bob_wb.other = 8'000;
+}
+
+
+// ============================================================================
+//  20. ИТОГИ
+// ============================================================================
+
+// Чистая стоимость квартиры = цена - долг банку - пени
+RUB flat_equity(const Mortgage& mor)
+{
+    if (mor.flat_lost) return 0;
+    return mor.flat_value - mor.principal - mor.penalty;
+}
+
+
+// Бизнес "стоит" столько, за сколько можно продать оборудование
+RUB business_value(const Business& bus)
+{
+    if (not bus.opened or bus.closed) return 0;
+    return bus.equipment_value * EQUIPMENT_RESALE_PERCENT / 100;
+}
+
+
+RUB alice_net_worth()
+{
+    return alice.cash + alice.deposit + alice.frozen
+         + flat_equity(alice_mortgage)
+         + business_value(alice_shop)
+         - alice_shop.loan.balance
+         - alice_scam_loan.balance;
+}
+
+
+RUB bob_net_worth()
+{
+    return bob.cash + bob.deposit + bob.frozen
+         + flat_equity(bob_mortgage)
+         + business_value(bob_wb)
+         - bob_wb.loan.balance
+         - bob_car.loan.balance;
+}
+
+
+void print_person_report(const Person& chel, const Mortgage& mor, RUB net_worth)
+{
+    printf("\n------------------------------------------------------------\n");
+    printf("%s\n", chel.name.c_str());
+    printf("------------------------------------------------------------\n");
+    printf("  Наличные:                 %12lld руб.\n", chel.cash);
+    printf("  Вклад:                    %12lld руб.\n", chel.deposit);
+    printf("  Проценты по вкладу:       %12lld руб.\n", chel.interest_earned);
+    printf("  Всего заработано:         %12lld руб.\n", chel.earned_total);
+    printf("  Возвращено налогов:       %12lld руб.\n", chel.refund_total);
+    printf("  Месяцев в минусе:         %12d\n", chel.overdraft_months);
+
+    printf("  Ипотека: %s\n", mor.flat_lost ? "КВАРТИРА ПОТЕРЯНА" : (mor.closed ? "погашена" : "платится"));
+    printf("    остаток долга:          %12lld руб.\n", mor.principal);
+    printf("    выплачено всего:        %12lld руб.\n", mor.paid_total);
+    printf("    из них проценты:        %12lld руб.\n", mor.interest_paid_total);
+    printf("    досрочно погашено:      %12lld руб.\n", mor.prepaid_total);
+    printf("    уплачено пеней:         %12lld руб.\n", mor.penalty_paid_total);
+    printf("    пропущено платежей:     %12d\n", mor.missed_total);
+    printf("    стоимость квартиры:     %12lld руб.\n", mor.flat_value);
+
+    printf("  Куда ушли деньги:\n");
+    for (int i = 0; i < CAT_COUNT; ++i) {
+        printf("    %-24s %12lld руб.\n", CATEGORY_NAMES[i], chel.spent[i]);
+    }
+    printf("  ЧИСТЫЙ КАПИТАЛ:           %12lld руб.\n", net_worth);
+}
+
+
+void print_business_report(const Business& bus)
+{
+    std::string state = "не открывался";
+    if (bus.opened and not bus.closed) state = "работает";
+    if (bus.closed) state = "ЗАКРЫТ";
+
+    printf("\n  Бизнес: %s (%s)\n", bus.name.c_str(), state.c_str());
+    printf("    вложено при открытии:   %12lld руб.\n", bus.invested_total);
+    printf("    выручка за всё время:   %12lld руб.\n", bus.revenue_total);
+    printf("    прибыль (убыток):       %12lld руб.\n", bus.profit_total);
+    printf("    налог УСН:              %12lld руб.\n", bus.usn_paid_total);
+    printf("    взносы ИП:              %12lld руб.\n", bus.insurance_paid_total);
+    printf("    потери от рисков:       %12lld руб.\n", bus.risk_losses_total);
+    printf("    долг по кредиту:        %12lld руб.\n", bus.loan.balance);
+}
+
+
+// ВЫВОД ПРОГРАММЫ: чья модель жизни получилась лучше
+void print_verdict()
+{
+    RUB alice_total = alice_net_worth();
+    RUB bob_total = bob_net_worth();
+
+    printf("\n============================================================\n");
+    printf("  ВЫВОД: чья модель жизни лучше?\n");
+    printf("============================================================\n");
+    printf("  Чистый капитал Алисы: %lld руб.\n", alice_total);
+    printf("  Чистый капитал Боба:  %lld руб.\n", bob_total);
+
+    if (alice_total > bob_total) {
+        printf("  -> Модель жизни Алисы оказалась лучше на %lld руб.\n", alice_total - bob_total);
+    } else if (bob_total > alice_total) {
+        printf("  -> Модель жизни Боба оказалась лучше на %lld руб.\n", bob_total - alice_total);
+    } else {
+        printf("  -> Ничья.\n");
+    }
+
+    printf("\n  Показатели стресса (чем меньше, тем спокойнее жизнь):\n");
+    printf("    Алиса: просрочек по ипотеке %d, месяцев в минусе %d\n",
+           alice_mortgage.missed_total, alice.overdraft_months);
+    printf("    Боб:   просрочек по ипотеке %d, месяцев в минусе %d\n",
+           bob_mortgage.missed_total, bob.overdraft_months);
+
+    if (alice_mortgage.flat_lost) printf("    У Алисы банк забрал квартиру.\n");
+    if (bob_mortgage.flat_lost)   printf("    У Боба банк забрал квартиру.\n");
+    if (alice_shop.closed)        printf("    Магазин Алисы закрылся.\n");
+    if (bob_wb.closed)            printf("    ПВЗ Боба закрылся.\n");
+}
+
+
+// ============================================================================
+//  21. ГЛАВНЫЙ ЦИКЛ
+// ============================================================================
+
+void print_month_summary(int year, int month)
+{
+    printf("  итого: Алиса нал=%lld вклад=%lld ипотека=%lld | Боб нал=%lld вклад=%lld ипотека=%lld\n",
+           alice.cash, alice.deposit, alice_mortgage.principal,
+           bob.cash, bob.deposit, bob_mortgage.principal);
+    (void)year;
+    (void)month;
+}
+
+
+void simulation()
+{
+    int year = START_YEAR;
+    int month = START_MONTH;
+    int months_passed = 0;
+
+    while (months_passed < SIM_MONTHS) {
+        std::string current_month = month_name(month);
+printf("\n=== %s %d ===\n", current_month.c_str(), year);
+
+        inflation_update(year, month);
+
+        alice_month(year, month);
+        bob_month(year, month);
+
+        print_month_summary(year, month);
+
+        ++months_passed;
+        ++month;
+        if (month == 13) {
+            ++year;
+            month = 1;
+        }
+    }
+}
+
+
+int main()
+{
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);      // русские буквы в консоли Windows
+#endif
+
+    srand(RANDOM_SEED);
+
+    alice_init();
+    bob_init();
+
+    simulation();
+
+    printf("\n\n############################################################\n");
+    printf("  ИТОГИ ЧЕРЕЗ 10 ЛЕТ\n");
+    printf("############################################################\n");
+
+    print_person_report(alice, alice_mortgage, alice_net_worth());
+    print_business_report(alice_shop);
+
+    print_person_report(bob, bob_mortgage, bob_net_worth());
+    print_business_report(bob_wb);
+
+    print_verdict();
+
+    return 0;
+}

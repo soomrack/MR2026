@@ -1,0 +1,2118 @@
+#include <iostream>
+#include <string>
+#include <iomanip>
+#include <windows.h>
+#include <random>
+#include <cmath>
+#include <vector>
+using namespace std;
+
+// Шаблон статьи расходов
+struct Expense
+{
+    double cost = 0;                  // сумма одного платежа
+    double inflation = 1.0;           // рост цены раз в год (1.08 = +8%)
+    int pay_month = 0;                // 0 - платится каждый месяц, 1..12 - раз в год в этом месяце
+    double total_spent = 0;           // сколько всего потрачено на эту статью
+    bool is_social_deductible = false;// входит ли в соц вычет (спорт, лечение, обучение)
+};
+
+// Шаблон работы
+struct Job
+{
+    string title;                     // название должности
+    double salary = 0;                // зарплата в месяц
+    double indexation = 1.0;          // индексация зарплаты раз в год (1.05 = +5%)
+    double bonus = 0;                 // премия в декабре
+};
+
+// Накопительный счёт в Тбанке (наверное)
+struct SavingsAccount
+{
+    double balance = 0;               // сколько лежит на счёте
+    double annual_rate = 0;           // ставка, % годовых
+    double card_reserve = 0;          // сколько оставлять на карте, остальное - на счёт
+    double total_interest = 0;        // сколько всего получено процентов
+};
+
+// Кредит (ипотека, автокредит): аннуитет - платёж каждый месяц одинаковый
+struct Loan
+{
+    string title;                     // название для сообщений ("ипотека", "автокредит")
+    double remaining = 0;             // сколько ещё должен банку
+    double annual_rate = 0;           // ставка, % годовых
+    int term_months = 0;              // срок кредита в месяцах
+    double monthly_payment = 0;       // ежемесячный платёж
+    double total_interest_paid = 0;   // сколько всего переплачено процентами
+};
+
+// Квартира
+struct Flat
+{
+    double price = 0;                 // рыночная цена квартиры сейчас
+    double price_growth = 1.0;        // рост цены раз в год (1.06 = +6%)
+    bool is_owned = false;            // куплена ли квартира
+};
+
+// Машина
+struct Car
+{
+    bool is_owned = false;            // есть ли машина
+    double target_price = 0;          // сколько стоит машина, которую хочет купить
+    double price_growth = 1.0;        // рост цен на машины раз в год, пока не купил
+    double value = 0;                 // сколько стоит своя машина сейчас (для продажи)
+    double depreciation = 1.0;        // во сколько раз дешевеет своя машина за год (0.9 = -10%)
+
+    bool buys_on_credit = false;      // true - автокредит, false - покупка за свои
+    double buy_threshold = 0;         // покупка за свои: сколько должно быть денег
+    double down_payment_percent = 0;  // автокредит: первый взнос, % от цены
+    double loan_rate = 0;             // автокредит: ставка, % годовых
+    int loan_years = 0;               // автокредит: срок в годах
+
+    Expense running;                  // бензин и обслуживание, каждый месяц
+    Expense insurance;                // ОСАГО, раз в год
+    Expense tax;                      // транспортный налог, раз в год
+
+    bool has_kasko = false;           // есть ли КАСКО (покрывает аварии своей машины)
+    double kasko_percent = 0;         // цена КАСКО в год, % от стоимости машины
+    Expense kasko;                    // КАСКО, раз в год (сумма пересчитывается от стоимости)
+
+    int age_months = 0;               // возраст своей машины
+    int keep_years = 0;               // через сколько лет продавать (0 - не продавать)
+    double breakdown_chance = 0;      // шанс поломки в месяц у новой машины, %
+    double accident_chance = 0;       // шанс аварии в месяц летом, %
+    double winter_risk = 1.0;         // во сколько раз зимой шансы выше
+
+    // Статистика по машине
+    int cars_bought = 0;              // сколько машин куплено
+    int breakdowns = 0;               // сколько было поломок
+    int accidents = 0;                // сколько было аварий
+    int total_losses = 0;             // сколько машин разбито полностью
+    double total_purchases = 0;       // полная цена всех купленных машин (и за свои, и в кредит)
+    double total_repairs = 0;         // потрачено на ремонт из своего кармана
+    double insurance_payouts = 0;     // сколько заплатила страховая
+};
+
+// Домашний питомец. Живёт ограниченный срок, с возрастом здоровье ухудшается,
+// поэтому чаще болеет; при плохом здоровье болезнь может закончиться смертью
+struct Pet
+{
+    string kind;                      // вид питомца ("кот", "собака")
+    bool wants_pet = false;           // хочет ли человек питомца
+    double adopt_chance = 0;          // шанс завести питомца при каждой проверке, %
+    double rent_chance_factor = 1.0;  // во сколько раз меньше шанс, пока снимает жильё
+    int pause_after_loss = 0;         // сколько месяцев не заводит нового после потери
+
+    bool is_alive = false;            // есть ли сейчас питомец
+    int age_months = 0;               // возраст питомца
+    int lifespan_months = 0;          // сколько проживёт (выбирается случайно при появлении)
+    double health = 100;              // здоровье 0-100
+    int months_until_ready = 0;       // сколько ещё месяцев до готовности завести нового
+
+    double adoption_cost = 0;         // разовые траты при появлении (покупка, прививки, лежанка)
+    Expense care;                     // корм, наполнитель, плановый ветеринар - каждый месяц
+    double illness_chance = 0;        // шанс заболеть в месяц у здорового питомца, %
+    double vet_cost_min = 0;          // лечение одной болезни: от
+    double vet_cost_max = 0;          //                        до
+
+    // Статистика
+    int pets_count = 0;               // сколько всего было питомцев
+    int illnesses = 0;                // сколько раз болели
+    int deaths_from_illness = 0;      // сколько умерло от болезни (а не от старости)
+    int months_with_pet = 0;          // сколько месяцев жил с питомцем
+    double total_adoption = 0;        // потрачено на появление питомцев
+    double total_vet = 0;             // потрачено на лечение
+};
+
+// Один 3D-принтер фермы
+struct Printer
+{
+    double hours_total = 0;             // сколько часов напечатал за всю жизнь
+    double hours_since_maintenance = 0; // сколько часов прошло с последнего ТО
+    int downtime_days = 0;              // сколько дней в следующем месяце простоит в ремонте
+};
+
+// Ферма 3D-принтеров (бизнес Боба). Заказы с Авито, принтеры в арендованном помещении.
+// Начинает как самозанятый, при превышении лимита дохода переходит на ИП (УСН 6%)
+struct PrinterFarm
+{
+    // Старт и оборудование
+    bool wants_farm = false;            // хочет ли человек открыть ферму
+    double start_money = 0;             // открывает, когда накопит столько
+    int start_printers = 0;             // сколько принтеров покупает на старте
+    double printer_price = 0;           // цена нового принтера
+    double printer_price_growth = 1.0;  // рост цены принтеров раз в год
+    double printer_life_hours = 0;      // через сколько часов печати принтер меняют
+    double resale_share_old = 0;        // за какую долю цены продаётся изношенный принтер
+    double resale_share_closing = 0;    // ... при закрытии фермы
+    Expense rent;                       // аренда помещения в месяц
+
+    // Заказы
+    int orders_min = 0;                 // обычное число заказов в месяц: от
+    int orders_max = 0;                 //                                до
+    double season_amplitude = 0;        // сезонность: летом больше на столько, зимой меньше (0.3 = 30%)
+    double order_hours_min = 0;         // один заказ (партия): часов печати от
+    double order_hours_max = 0;         //                                  до
+    double price_per_hour = 0;          // цена часа печати для клиента
+    double price_growth = 1.0;          // рост цен раз в год
+    double cost_share = 0;              // себестоимость (пластик + электричество), доля выручки
+    double ramp_start = 1.0;            // раскрутка: на старте заказов столько от обычного (0.3 = 30%)
+    int ramp_months = 0;                // за сколько месяцев набирается репутация (до 100% заказов)
+    double defect_percent = 0;          // брак, % - эти часы приходится печатать заново
+
+    // Реклама на Авито: подстраивается под число заказов
+    double ads_budget = 0;              // текущий бюджет на рекламу в месяц
+    double ads_min = 0;                 // бюджет не меньше
+    double ads_max = 0;                 // и не больше
+    double ads_step = 0;                // на сколько меняется бюджет за месяц
+    int ads_target_orders = 0;          // "норма" заказов: меньше - реклама растёт, больше - падает
+    double ads_effect_per_10k = 0;      // каждые 10 тыс. рекламы дают +столько заказов (0.1 = +10%)
+
+    // ТО и поломки
+    double maintenance_interval = 0;    // ТО каждые столько часов печати
+    Expense maintenance_kit;            // комплект для ТО одного принтера (хотэнд, ремни, шестерни)
+    double maintenance_discipline = 0;  // шанс, что ТО сделано вовремя, %
+    double breakdown_chance = 0;        // шанс поломки принтера в месяц при своевременном ТО, %
+    double repair_cost_min = 0;         // ремонт: от
+    double repair_cost_max = 0;         //         до
+    int repair_days_min = 0;            // простой в ремонте: дней от
+    int repair_days_max = 0;            //                         до
+
+    // Рост
+    double expand_utilization = 0;      // загрузка выше этого %...
+    int expand_months = 0;              // ...столько месяцев подряд - покупается новый принтер
+
+    // Случайные события, шанс в месяц, %
+    double big_order_chance = 0;        // очень крупный заказ
+    double big_order_profit_min = 0;    // чистая прибыль с него: от
+    double big_order_profit_max = 0;    //                        до
+    double no_orders_chance = 0;        // месяц вообще без заказов
+    double rush_chance = 0;             // аномально много заказов
+    int rush_orders_min = 0;            // заказов в такой месяц: от
+    int rush_orders_max = 0;            //                        до
+    double blackout_chance = 0;         // отключение электричества
+    int blackout_days_min = 0;          // на сколько дней: от
+    int blackout_days_max = 0;          //                  до
+
+    // --- Прогорание ---
+    int max_loss_months = 0;            // столько месяцев подряд в убытке - ферма закрывается
+
+    // --- Налоги ---
+    double npd_limit = 0;               // лимит дохода самозанятого в год
+    double npd_rate = 0;                // ставка НПД с физлиц, %
+    double npd_bonus_left = 0;          // налоговый бонус самозанятого (снижает ставку на 1%)
+    double usn_rate = 0;                // ставка УСН "Доходы" для ИП, %
+    double ip_fixed_contributions = 0;  // фиксированные страховые взносы ИП в год
+    double contributions_growth = 1.0;  // рост взносов раз в год
+
+    // --- Состояние ---
+    bool is_open = false;               // работает ли ферма
+    bool is_closed = false;             // закрылась (прогорела) - больше не открывается
+    bool is_ip = false;                 // false - самозанятый, true - ИП
+    vector<Printer> printers;           // принтеры
+    int overloaded_months = 0;          // сколько месяцев подряд загрузка выше порога
+    int loss_months = 0;                // сколько месяцев подряд убыток
+    double revenue_this_year = 0;       // выручка с начала года (для лимита и взносов)
+    double usn_paid_this_year = 0;      // УСН, уплаченный с начала года
+    double cash_flow = 0;               // все деньги фермы с открытия (для окупаемости)
+
+    // --- Статистика ---
+    int open_month = 0;                 // в каком месяце открылась
+    int payback_month = 0;              // в каком месяце окупилась (0 - ещё нет)
+    int close_month = 0;                // в каком месяце закрылась
+    int ip_month = 0;                   // в каком месяце перешёл на ИП
+    int printers_bought = 0;            // сколько принтеров куплено всего
+    int printers_replaced = 0;          // сколько заменено из-за износа
+    int orders_done = 0;                // выполнено заказов
+    int orders_lost = 0;                // потеряно (не хватило мощности)
+    int breakdowns = 0;                 // поломок
+    int maintenances_skipped = 0;       // пропущенных ТО
+    int big_orders = 0;                 // крупных заказов
+    int blackouts = 0;                  // отключений света
+    double hours_printed = 0;           // напечатано часов всего
+    double total_revenue = 0;           // выручка
+    double total_materials = 0;         // пластик и электричество
+    double total_printers = 0;          // покупка принтеров
+    double total_printers_sold = 0;     // продажа принтеров
+    double total_rent = 0;              // аренда помещения
+    double total_ads = 0;               // реклама
+    double total_maintenance = 0;       // ТО
+    double total_repairs = 0;           // ремонты
+    double total_npd = 0;               // налог самозанятого
+    double total_usn = 0;               // налог ИП (за вычетом уменьшения на взносы)
+    double total_contributions = 0;     // страховые взносы ИП
+};
+
+// Налоговый учёт человека.
+// "this_year" копится в течение года, в январе переезжает в "last_year",
+// а в мае по данным прошлого года подаётся декларация на вычеты
+struct TaxRecord
+{
+    double salary_this_year = 0;          // зарплата и премии за год (база НДФЛ)
+    double ndfl_this_year = 0;            // сколько НДФЛ удержал работодатель за год
+    double social_this_year = 0;          // расходы на спорт, лечение, обучение за год
+    double deposit_interest_this_year = 0;// проценты по вкладу за год
+
+    double salary_last_year = 0;          // то же самое за прошлый год - для декларации
+    double ndfl_last_year = 0;
+    double social_last_year = 0;
+
+    bool property_deduction_received = false; // вычет за покупку жилья даётся один раз в жизни
+    double property_left = 0;             // остаток вычета за покупку (до 2 млн)
+    double mortgage_interest_left = 0;    // накопленные проценты по ипотеке, ещё не заявленные
+    double mortgage_interest_limit = 0;   // сколько ещё процентов можно заявить (до 3 млн за жизнь)
+
+    double deposit_tax_due = 0;           // налог с процентов по вкладу к уплате в декабре
+
+    // Статистика
+    double total_ndfl = 0;                // всего НДФЛ с зарплаты
+    double total_deposit_tax = 0;         // всего налога с процентов по вкладу
+    double total_social_refund = 0;       // всего вернули за спорт и т.п.
+    double total_property_refund = 0;     // всего вернули за покупку жилья и проценты по ипотеке
+};
+
+// Разовое событие в заданный месяц: кто-то дал денег (подарок, помощь родственников)
+struct MoneyGift
+{
+    string from;                      // от кого ("Мама")
+    int month = 0;                    // номер месяца симуляции, когда это случится
+    double amount = 0;                // сколько денег
+    bool for_mortgage = false;        // true - деньги сразу идут на погашение ипотеки
+};
+
+// Человек
+struct Person
+{
+    string name;                      // имя
+    double money = 0;                 // текущие деньги
+
+    Job main_job;                     // основная работа
+    Job second_job;                   // подработка
+
+    SavingsAccount savings;           // накопления (для накопительного счёта)
+
+    Flat flat;                        // квартира, которую хочет купить / уже купил
+    Loan mortgage;                    // ипотека
+    bool wants_mortgage = false;      // true - берёт ипотеку, false - копит на квартиру
+    double down_payment_percent = 0;  // первый взнос по ипотеке, % от цены
+    double mortgage_rate = 0;         // ставка ипотеки, % годовых
+    int mortgage_years = 0;           // срок ипотеки в годах
+    Expense rent;                     // аренда, пока нет своей квартиры
+    bool makes_early_repayment = false;   // гасит ли ипотеку досрочно
+    double early_repayment_threshold = 0; // сколько оставлять на счёте, остальное - в погашение
+
+    vector<MoneyGift> gifts;          // разовые денежные события (подарки от родных)
+
+    Car car;                          // машина
+    Loan car_loan;                    // автокредит
+    Expense transport;                // общественный транспорт, пока нет машины
+
+    double income_this_year = 0;      // то что заработано с начала года
+    double bet_chance = 0;            // шанс на то, что сделает ставочку
+    double bet_win_chance = 0;        // шанс выиграть ставку (все мы понимаем, что это 0%)
+
+    Expense food;                     // еда в месяц
+    Expense utilities;                // коммуналка в месяц
+    Expense subscriptions;            // подписки в месяц
+    Expense gym;                      // спортзал в месяц
+    Pet pet;                          // домашний питомец (у Алисы кот, у Боба сабака бабака)
+    PrinterFarm farm;                 // ферма 3D-принтеров (только у Боба)
+    Expense internet;                 // интернетик за ГОД
+
+    TaxRecord taxes;                  // налоги и вычеты
+
+    double total_income = 0;          // сколько всего заработано за симуляцию
+    double total_expenses = 0;        // сколько всего потрачено за симуляцию
+};
+
+// Добавим случайности немного
+mt19937 random_generator(random_device{}());
+
+// Проверка удачливости
+bool check_chance(double chance_percent)
+{
+    uniform_real_distribution<double> distribution(0.0, 100.0);
+    return distribution(random_generator) < chance_percent;
+}
+
+// Случайное число от min_value до max_value
+double random_range(double min_value, double max_value)
+{
+    uniform_real_distribution<double> distribution(min_value, max_value);
+    return distribution(random_generator);
+}
+
+// НАЛОГОВЫЕ ПРАВИЛА
+
+// Прогрессивная шкала НДФЛ: 13% до 2.4 млн в год, 15% - до 5 млн, 18% - до 20 млн,
+// 20% - до 50 млн, 22% - свыше. Каждая ставка применяется только к своей части дохода
+const int NDFL_STEPS = 5;
+const double NDFL_UPPER_LIMITS[NDFL_STEPS] = { 2400000, 5000000, 20000000, 50000000, 1e18 };
+const double NDFL_RATES[NDFL_STEPS] = { 13, 15, 18, 20, 22 };
+
+const double SOCIAL_DEDUCTION_LIMIT = 150000;          // соц. вычет: до 150 тыс. расходов в год
+const double PROPERTY_DEDUCTION_LIMIT = 2000000;       // вычет за покупку жилья: до 2 млн
+const double MORTGAGE_INTEREST_DEDUCTION_LIMIT = 3000000; // вычет за проценты по ипотеке: до 3 млн
+const double DEPOSIT_TAX_FREE_BASE = 1000000;          // не облагается: 1 млн x ключевая ставка
+const double KEY_RATE = 16;                            // максимальная ключевая ставка ЦБ за год, %
+const double DEPOSIT_TAX_RATE = 13;                    // налог с процентов сверх лимита, %
+const int DECLARATION_MONTH = 5;                       // в мае приходит возврат по декларации
+
+// КАЛЕНДАРЬ
+bool is_december(int month)
+{
+    return month % 12 == 0;
+}
+
+bool is_new_year(int month)
+{
+    return month % 12 == 1 && month > 1;
+}
+
+int get_year(int month)
+{
+    return (month - 1) / 12 + 1;
+}
+
+// Номер месяца симуляции по году и месяцу:
+int to_simulation_month(int year, int month_of_year)
+{
+    return (year - 1) * 12 + month_of_year;
+}
+
+// Месяц года: 1 - январь, ..., 12 - декабрь
+int get_month_of_year(int month)
+{
+    return (month - 1) % 12 + 1;
+}
+
+// Зима: декабрь, январь, февраль
+bool is_winter(int month)
+{
+    int month_of_year = get_month_of_year(month);
+    return month_of_year == 12 || month_of_year <= 2;
+}
+
+// Ежегодные изменения цен и ставок
+
+void apply_inflation(Expense& expense, int month)
+{
+    if (is_new_year(month))
+    {
+        expense.cost *= expense.inflation;
+    }
+}
+
+void apply_salary_indexation(Job& job, int month)
+{
+    if (is_new_year(month))
+    {
+        job.salary *= job.indexation;
+    }
+}
+
+// Налоги
+
+// НДФЛ за год с дохода yearly_income по прогрессивной шкале
+double calculate_ndfl(double yearly_income)
+{
+    double tax = 0;
+    double lower_limit = 0;
+
+    for (int step = 0; step < NDFL_STEPS; step++)
+    {
+        if (yearly_income <= lower_limit) break;
+
+        double upper_limit = NDFL_UPPER_LIMITS[step];
+        double part = yearly_income;                 // часть дохода, попавшая в эту ступень
+        if (part > upper_limit) part = upper_limit;
+        part -= lower_limit;
+
+        tax += part * NDFL_RATES[step] / 100.0;
+        lower_limit = upper_limit;
+    }
+    return tax;
+}
+
+// Списывает налог: деньги + статистика
+void pay_tax(Person& person, double amount)
+{
+    person.money -= amount;
+    person.total_expenses += amount;
+}
+
+// Получает возврат налога: деньги + статистика
+void receive_tax_refund(Person& person, double amount)
+{
+    person.money += amount;
+    person.total_income += amount;
+}
+
+// Новый год: данные прошлого года откладываются для декларации,
+// считается налог с процентов по вкладу (платится в декабре)
+void close_tax_year(Person& person, int month)
+{
+    if (!is_new_year(month)) return;
+    TaxRecord& t = person.taxes;
+
+    t.salary_last_year = t.salary_this_year;
+    t.ndfl_last_year = t.ndfl_this_year;
+    t.social_last_year = t.social_this_year;
+
+    double tax_free = DEPOSIT_TAX_FREE_BASE * KEY_RATE / 100.0;
+    double taxable_interest = t.deposit_interest_this_year - tax_free;
+    if (taxable_interest > 0)
+    {
+        t.deposit_tax_due = taxable_interest * DEPOSIT_TAX_RATE / 100.0;
+    }
+
+    t.salary_this_year = 0;
+    t.ndfl_this_year = 0;
+    t.social_this_year = 0;
+    t.deposit_interest_this_year = 0;
+}
+
+// Налог с процентов по вкладу за прошлый год - платится в декабре
+void pay_deposit_tax(Person& person, int month)
+{
+    if (!is_december(month)) return;
+    if (person.taxes.deposit_tax_due <= 0) return;
+
+    double tax = person.taxes.deposit_tax_due;
+    pay_tax(person, tax);
+    person.taxes.total_deposit_tax += tax;
+    person.taxes.deposit_tax_due = 0;
+
+    cout << person.name << " заплатил(а) налог с процентов по вкладу: " << tax << " руб." << endl;
+}
+
+// При покупке жилья появляется право на вычет (один раз в жизни)
+void register_flat_purchase_for_tax(Person& person, double price)
+{
+    TaxRecord& t = person.taxes;
+    if (t.property_deduction_received) return;
+
+    t.property_deduction_received = true;
+    t.property_left = price;
+    if (t.property_left > PROPERTY_DEDUCTION_LIMIT) t.property_left = PROPERTY_DEDUCTION_LIMIT;
+    t.mortgage_interest_limit = MORTGAGE_INTEREST_DEDUCTION_LIMIT;
+}
+
+// Уплаченные проценты по ипотеке копятся для вычета (не больше 3 млн за жизнь)
+void register_mortgage_interest_for_tax(Person& person, double interest)
+{
+    TaxRecord& t = person.taxes;
+    if (interest > t.mortgage_interest_limit) interest = t.mortgage_interest_limit;
+
+    t.mortgage_interest_left += interest;
+    t.mortgage_interest_limit -= interest;
+}
+
+// Сколько из доступной суммы вычета можно использовать, если "места" в доходе осталось room
+double take_deduction(double& available, double& room)
+{
+    double used = available;
+    if (used > room) used = room;
+    available -= used;
+    room -= used;
+    return used;
+}
+
+// Декларация в мае: вычеты уменьшают налоговую базу прошлого года,
+// и разница в НДФЛ возвращается. Порядок: соц. вычет (не переносится на следующий год),
+// потом вычет за покупку жилья, потом за проценты по ипотеке (их остатки переносятся)
+void file_tax_declaration(Person& person, int month)
+{
+    if (get_month_of_year(month) != DECLARATION_MONTH) return;
+    if (month < 12) return;                          // в первый год декларировать нечего
+
+    TaxRecord& t = person.taxes;
+    if (t.salary_last_year <= 0) return;
+
+    double room = t.salary_last_year;                // вычет не может быть больше дохода
+
+    double social = t.social_last_year;
+    if (social > SOCIAL_DEDUCTION_LIMIT) social = SOCIAL_DEDUCTION_LIMIT;
+    double social_used = take_deduction(social, room);
+    double property_used = take_deduction(t.property_left, room);
+    double interest_used = take_deduction(t.mortgage_interest_left, room);
+
+    double total_used = social_used + property_used + interest_used;
+    if (total_used <= 0) return;
+
+    double refund = t.ndfl_last_year - calculate_ndfl(t.salary_last_year - total_used);
+    if (refund > t.ndfl_last_year) refund = t.ndfl_last_year;    // больше, чем заплатил, не вернут
+    if (refund <= 0) return;
+
+    receive_tax_refund(person, refund);
+
+    // делим возврат между видами вычетов пропорционально - для статистики
+    double social_share = refund * social_used / total_used;
+    t.total_social_refund += social_share;
+    t.total_property_refund += refund - social_share;
+
+    cout << person.name << " получил(а) налоговый вычет за прошлый год: " << refund << " руб." << endl;
+}
+
+// Доходы
+
+// Общий отсчёт для доходов
+void add_income(Person& person, double amount)
+{
+    person.money += amount;
+    person.income_this_year += amount;
+    person.total_income += amount;
+}
+
+// Доход, с которого работодатель удерживает НДФЛ (зарплата, премия).
+// Налог за месяц = налог с дохода с начала года после выплаты - налог до неё.
+// Так при переходе через 2.4 млн ставка сама меняется с 13% на 15%
+void receive_taxable_income(Person& person, double gross)
+{
+    if (gross <= 0) return;
+    TaxRecord& t = person.taxes;
+
+    double tax = calculate_ndfl(t.salary_this_year + gross) - calculate_ndfl(t.salary_this_year);
+    t.salary_this_year += gross;
+    t.ndfl_this_year += tax;
+    t.total_ndfl += tax;
+
+    add_income(person, gross);
+    pay_tax(person, tax);
+}
+
+void receive_salary(Person& person, const Job& job)  // зпшка
+{
+    receive_taxable_income(person, job.salary);
+}
+
+void receive_bonus(Person& person, const Job& job, int month)   // премия в декабре
+{
+    if (is_december(month))
+    {
+        receive_taxable_income(person, job.bonus);
+    }
+}
+
+void reset_year_income(Person& person, int month)       // обнуление годового дохода в январе
+{
+    if (is_new_year(month))
+    {
+        person.income_this_year = 0;
+    }
+}
+
+// Расходы
+
+// Нужно ли платить эту статью в этот месяц
+bool is_expense_due(const Expense& expense, int month)
+{
+    return expense.pay_month == 0 || expense.pay_month == get_month_of_year(month);
+}
+
+// Общий расчёт для расходов (с условием платы в определённый месяц)
+void pay_expense(Person& person, Expense& expense, int month)
+{
+    if (!is_expense_due(expense, month)) return;
+
+    person.money -= expense.cost;
+    expense.total_spent += expense.cost;
+    person.total_expenses += expense.cost;
+
+    if (expense.is_social_deductible)
+    {
+        person.taxes.social_this_year += expense.cost;
+    }
+}
+
+// Начисляет проценты за месяц (капитализация: проценты остаются на счёте)
+void accrue_interest(Person& person)
+{
+    double interest = person.savings.balance * person.savings.annual_rate / 100.0 / 12.0;
+    person.savings.balance += interest;
+    person.savings.total_interest += interest;
+    person.total_income += interest;
+    person.taxes.deposit_interest_this_year += interest;
+}
+
+// Ставки на спорт
+void try_sports_bet(Person& person, int month)
+{
+    if (!is_december(month)) return;
+    if (!check_chance(person.bet_chance)) return;
+
+    double stake = person.income_this_year;
+
+    if (check_chance(person.bet_win_chance))
+    {
+        person.money += stake * 2;
+        cout << person.name << " выиграл ставку: +" << stake * 2 << " руб." << endl;
+    }
+    else
+    {
+        person.money -= stake;
+        cout << person.name << " проиграл ставку: -" << stake << " руб." << endl;
+    }
+}
+
+// Манипуляции с денюшками (долги и тп)
+// Если на карте меньше резерва - добирает со счёта, сколько есть
+void balance_card_and_savings(Person& person)
+{
+    double extra = person.money - person.savings.card_reserve;
+
+    if (extra > 0)
+    {
+        person.money -= extra;
+        person.savings.balance += extra;
+    }
+    else
+    {
+        double take = -extra;                      // сколько не хватает до резерва
+        if (take > person.savings.balance)
+        {
+            take = person.savings.balance;         // больше, чем есть на счёте, не снять
+        }
+        person.savings.balance -= take;
+        person.money += take;
+    }
+}
+
+// Все деньги человека: карта + накопительный счёт
+double get_total_money(const Person& person)
+{
+    return person.money + person.savings.balance;
+}
+
+// Жильё
+
+// Ежемесячный платёж по аннуитетной формуле:
+// P = S * r * (1 + r)^n / ((1 + r)^n - 1), где r - месячная ставка, n - число месяцев
+double calculate_annuity_payment(double amount, double annual_rate, int months)
+{
+    double r = annual_rate / 100.0 / 12.0;
+    double growth = pow(1.0 + r, months);
+    return amount * r * growth / (growth - 1.0);
+}
+
+// Сколько человек уже платит по всем кредитам в месяц
+double get_loan_payments(const Person& person)
+{
+    double payments = 0;
+    if (person.mortgage.remaining > 0) payments += person.mortgage.monthly_payment;
+    if (person.car_loan.remaining > 0) payments += person.car_loan.monthly_payment;
+    return payments;
+}
+
+// Банк одобряет кредит, только если все платежи вместе не больше половины зарплаты
+bool bank_approves(const Person& person, double new_payment)
+{
+    double monthly_income = person.main_job.salary + person.second_job.salary;
+    return get_loan_payments(person) + new_payment <= monthly_income * 0.5;
+}
+
+// Цена квартиры растёт раз в год
+void apply_flat_price_growth(Flat& flat, int month)
+{
+    if (is_new_year(month))
+    {
+        flat.price *= flat.price_growth;
+    }
+}
+
+// Пытается взять ипотеку: нужен первый взнос (с запасом на резерв карты),
+// и банк одобрит, только если платёж не больше половины зарплаты
+void try_take_mortgage(Person& person)
+{
+    if (!person.wants_mortgage) return;
+    if (person.flat.is_owned) return;
+
+    double down_payment = person.flat.price * person.down_payment_percent / 100.0;
+    if (get_total_money(person) < down_payment + person.savings.card_reserve) return;
+
+    double loan_amount = person.flat.price - down_payment;
+    int months = person.mortgage_years * 12;
+    double payment = calculate_annuity_payment(loan_amount, person.mortgage_rate, months);
+
+    if (!bank_approves(person, payment)) return;
+
+    person.money -= down_payment;
+    person.total_expenses += down_payment;
+    person.flat.is_owned = true;
+    register_flat_purchase_for_tax(person, person.flat.price);
+
+    person.mortgage.title = "ипотека";
+    person.mortgage.remaining = loan_amount;
+    person.mortgage.annual_rate = person.mortgage_rate;
+    person.mortgage.term_months = months;
+    person.mortgage.monthly_payment = payment;
+
+    cout << person.name << " взяла ипотеку: квартира " << person.flat.price
+        << " руб., первый взнос " << down_payment
+        << " руб., платёж " << payment << " руб./мес." << endl;
+}
+
+// Покупка квартиры целиком на накопленные деньги
+void try_buy_flat_with_savings(Person& person)
+{
+    if (person.wants_mortgage) return;
+    if (person.flat.is_owned) return;
+    if (get_total_money(person) < person.flat.price + person.savings.card_reserve) return;
+
+    person.money -= person.flat.price;
+    person.total_expenses += person.flat.price;
+    person.flat.is_owned = true;
+    register_flat_purchase_for_tax(person, person.flat.price);
+
+    cout << person.name << " купил квартиру без ипотеки за "
+        << person.flat.price << " руб." << endl;
+}
+
+// Платёж по кредиту: сначала гасятся проценты за месяц, остаток - основной долг
+// Возвращает, сколько из платежа ушло на проценты (нужно для налогового вычета)
+double pay_loan(Person& person, Loan& loan)
+{
+    if (loan.remaining <= 0) return 0;
+
+    double interest = loan.remaining * loan.annual_rate / 100.0 / 12.0;
+    double payment = loan.monthly_payment;
+    if (payment > loan.remaining + interest)
+    {
+        payment = loan.remaining + interest;    // последний платёж меньше обычного
+    }
+
+    person.money -= payment;
+    person.total_expenses += payment;
+    loan.remaining -= payment - interest;
+    loan.total_interest_paid += interest;
+
+    if (loan.remaining < 0.01)
+    {
+        loan.remaining = 0;
+        cout << person.name << " полностью выплатил(а): " << loan.title << endl;
+    }
+    return interest;
+}
+
+// Досрочно гасит ипотеку на сумму не больше amount (и не больше остатка долга).
+// Возвращает, сколько реально ушло банку. Откуда взять деньги - решает вызывающая функция
+double repay_mortgage_early(Person& person, double amount)
+{
+    if (person.mortgage.remaining <= 0) return 0;
+    if (amount <= 0) return 0;
+
+    if (amount > person.mortgage.remaining)
+    {
+        amount = person.mortgage.remaining;     // больше, чем должен, отдавать нельзя
+    }
+
+    person.mortgage.remaining -= amount;
+    person.total_expenses += amount;
+
+    cout << person.name << " досрочно погасил(а) " << amount
+        << " руб. ипотеки, осталось " << person.mortgage.remaining << " руб." << endl;
+
+    if (person.mortgage.remaining < 0.01)
+    {
+        person.mortgage.remaining = 0;
+        cout << person.name << " полностью выплатил(а): " << person.mortgage.title << endl;
+    }
+    return amount;
+}
+
+// Досрочное погашение ипотеки раз в год (в декабре) с сокращением срока:
+// всё, что на счёте сверх порога, отдаётся банку. Платёж остаётся прежним,
+// поэтому долг заканчивается раньше, и pay_loan сам урежет последний платёж
+void make_early_repayment(Person& person, int month)
+{
+    if (!is_december(month)) return;
+    if (!person.makes_early_repayment) return;
+
+    double extra = person.savings.balance - person.early_repayment_threshold;
+    double repaid = repay_mortgage_early(person, extra);
+    person.savings.balance -= repaid;
+}
+
+// Разовые подарки: в нужный месяц деньги приходят на карту.
+// Если подарок на ипотеку - сразу уходят банку; что не понадобилось, остаётся у человека
+void receive_gifts(Person& person, int month)
+{
+    for (const MoneyGift& gift : person.gifts)
+    {
+        if (gift.month != month) continue;
+
+        add_income(person, gift.amount);
+        cout << person.name << " получил(а) " << gift.amount
+            << " руб. (от кого: " << gift.from << ")" << endl;
+
+        if (gift.for_mortgage)
+        {
+            double repaid = repay_mortgage_early(person, gift.amount);
+            person.money -= repaid;
+        }
+    }
+}
+
+// Аренда платится, только пока нет своей квартиры
+void pay_rent(Person& person, int month)
+{
+    if (person.flat.is_owned) return;
+    pay_expense(person, person.rent, month);
+}
+
+// Машина
+
+// Раз в год: новые машины дорожают, а своя - дешевеет (износ).
+// КАСКО считается от текущей стоимости своей машины, поэтому со временем дешевеет
+void apply_car_price_changes(Car& car, int month)
+{
+    if (!is_new_year(month)) return;
+
+    car.target_price *= car.price_growth;
+
+    if (car.is_owned)
+    {
+        car.value *= car.depreciation;
+        car.kasko.cost = car.value * car.kasko_percent / 100.0;
+    }
+}
+
+// Общие действия при покупке любой машины (за свои или в кредит)
+void register_car_purchase(Car& car)
+{
+    car.is_owned = true;
+    car.value = car.target_price;
+    car.age_months = 0;
+    car.kasko.cost = car.value * car.kasko_percent / 100.0;
+    car.cars_bought++;
+    car.total_purchases += car.target_price;
+}
+
+// Покупка машины за свои деньги, когда накоплено не меньше порога
+void try_buy_car_with_savings(Person& person)
+{
+    Car& car = person.car;
+    if (car.is_owned || car.buys_on_credit) return;
+    if (car.target_price <= 0) return;
+    if (get_total_money(person) < car.buy_threshold) return;
+
+    person.money -= car.target_price;
+    person.total_expenses += car.target_price;
+    register_car_purchase(car);
+
+    cout << person.name << " купил(а) машину за " << car.target_price << " руб." << endl;
+}
+
+// Покупка машины в автокредит: нужен первый взнос и одобрение банка
+void try_buy_car_on_credit(Person& person)
+{
+    Car& car = person.car;
+    if (car.is_owned || !car.buys_on_credit) return;
+    if (car.target_price <= 0) return;
+    if (person.car_loan.remaining > 0) return;   // пока старый кредит не выплачен, новый не дадут
+
+    double down_payment = car.target_price * car.down_payment_percent / 100.0;
+    if (get_total_money(person) < down_payment + person.savings.card_reserve) return;
+
+    double loan_amount = car.target_price - down_payment;
+    int months = car.loan_years * 12;
+    double payment = calculate_annuity_payment(loan_amount, car.loan_rate, months);
+    if (!bank_approves(person, payment)) return;
+
+    person.money -= down_payment;
+    person.total_expenses += down_payment;
+    register_car_purchase(car);
+    person.car_loan.title = "автокредит";
+    person.car_loan.remaining = loan_amount;
+    person.car_loan.annual_rate = car.loan_rate;
+    person.car_loan.term_months = months;
+    person.car_loan.monthly_payment = payment;
+
+    cout << person.name << " купил(а) машину в кредит: цена " << car.target_price
+        << " руб., первый взнос " << down_payment
+        << " руб., платёж " << payment << " руб./мес." << endl;
+}
+
+// Расходы на машину - только если она есть; иначе - общественный транспорт
+void pay_transport(Person& person, int month)
+{
+    if (person.car.is_owned)
+    {
+        pay_expense(person, person.car.running, month);
+        pay_expense(person, person.car.insurance, month);
+        pay_expense(person, person.car.tax, month);
+        if (person.car.has_kasko)
+        {
+            pay_expense(person, person.car.kasko, month);
+        }
+    }
+    else
+    {
+        pay_expense(person, person.transport, month);
+    }
+}
+
+// Ремонт за свой счёт
+void pay_car_repair(Person& person, double cost)
+{
+    person.money -= cost;
+    person.total_expenses += cost;
+    person.car.total_repairs += cost;
+}
+
+// Машина каждый месяц стареет; когда пора - продаётся по текущей стоимости.
+// Пока по ней не выплачен кредит, не продаём (иначе пришлось бы сначала гасить долг)
+void update_car_age(Person& person)
+{
+    Car& car = person.car;
+    if (!car.is_owned) return;
+
+    car.age_months++;
+
+    if (car.keep_years == 0) return;
+    if (car.age_months < car.keep_years * 12) return;
+    if (person.car_loan.remaining > 0) return;
+
+    person.money += car.value;
+    person.total_income += car.value;
+    car.is_owned = false;
+
+    cout << person.name << " продал(а) старую машину за " << car.value << " руб." << endl;
+}
+
+// Поломка: шанс растёт с возрастом (+50% за каждый год) и зимой.
+// Страховка поломки не покрывает - ремонт всегда за свой счёт
+void check_car_breakdown(Person& person, int month)
+{
+    Car& car = person.car;
+    if (!car.is_owned) return;
+
+    double age_years = car.age_months / 12.0;
+    double chance = car.breakdown_chance * (1.0 + 0.5 * age_years);
+    if (is_winter(month)) chance *= car.winter_risk;
+
+    if (!check_chance(chance)) return;
+
+    double repair_cost = car.target_price * random_range(1, 5) / 100.0;   // 1-5% цены новой машины
+    pay_car_repair(person, repair_cost);
+    car.breakdowns++;
+
+    cout << person.name << ": поломка машины, ремонт " << repair_cost << " руб." << endl;
+}
+
+// Авария: зимой чаще. Бывает лёгкая (70%), серьёзная (25%) и тотал (5%).
+// С КАСКО ремонт и тотал оплачивает страховая, без КАСКО - всё за свой счёт
+void check_car_accident(Person& person, int month)
+{
+    Car& car = person.car;
+    if (!car.is_owned) return;
+
+    double chance = car.accident_chance;
+    if (is_winter(month)) chance *= car.winter_risk;
+
+    if (!check_chance(chance)) return;
+
+    car.accidents++;
+    double roll = random_range(0, 100);
+
+    if (roll < 95)
+    {
+        string kind = "лёгкая";
+        double repair_cost = car.target_price * random_range(3, 10) / 100.0;
+        if (roll >= 70)
+        {
+            kind = "серьёзная";
+            repair_cost = car.target_price * random_range(15, 40) / 100.0;
+        }
+
+        if (car.has_kasko)
+        {
+            car.insurance_payouts += repair_cost;
+            cout << person.name << ": " << kind << " авария, ремонт " << repair_cost
+                << " руб. оплатило КАСКО" << endl;
+        }
+        else
+        {
+            pay_car_repair(person, repair_cost);
+            cout << person.name << ": " << kind << " авария, ремонт " << repair_cost
+                << " руб. за свой счёт" << endl;
+        }
+        return;
+    }
+
+    // Тотал: машины больше нет
+    car.total_losses++;
+    car.is_owned = false;
+
+    if (car.has_kasko)
+    {
+        person.money += car.value;
+        person.total_income += car.value;
+        car.insurance_payouts += car.value;
+        cout << person.name << ": машина разбита полностью, КАСКО выплатило "
+            << car.value << " руб." << endl;
+    }
+    else
+    {
+        cout << person.name << ": машина разбита полностью, без КАСКО ничего не возместят" << endl;
+    }
+
+    if (person.car_loan.remaining > 0)
+    {
+        cout << "   Долг по автокредиту остаётся: " << person.car_loan.remaining << " руб." << endl;
+    }
+    car.value = 0;
+}
+
+// Питомцы
+
+// Проверка готовности завести питомца - 3 раза в год: в январе, мае и сентябре
+bool is_pet_check_month(int month)
+{
+    int month_of_year = get_month_of_year(month);
+    return month_of_year == 1 || month_of_year == 5 || month_of_year == 9;
+}
+
+// Пытается завести питомца. Пока человек снимает жильё, шанс ниже:
+// многие арендодатели против животных
+void try_adopt_pet(Person& person, int month)
+{
+    Pet& pet = person.pet;
+    if (!pet.wants_pet || pet.is_alive) return;
+    if (pet.months_until_ready > 0) return;
+    if (!is_pet_check_month(month)) return;
+
+    double chance = pet.adopt_chance;
+    if (!person.flat.is_owned) chance *= pet.rent_chance_factor;
+    if (!check_chance(chance)) return;
+
+    pet.is_alive = true;
+    pet.age_months = (int)random_range(2, 24);                  // котёнок/щенок или из приюта
+    pet.lifespan_months = (int)random_range(10 * 12, 18 * 12);  // проживёт 10-18 лет
+    pet.health = 100;
+    pet.pets_count++;
+
+    person.money -= pet.adoption_cost;
+    person.total_expenses += pet.adoption_cost;
+    pet.total_adoption += pet.adoption_cost;
+
+    cout << person.name << " завел(а) питомца: " << pet.kind
+        << " (возраст " << pet.age_months << " мес.)" << endl;
+}
+
+// Питомца больше нет: дальше какое-то время человек не готов завести нового
+void lose_pet(Person& person, const string& reason)
+{
+    Pet& pet = person.pet;
+    pet.is_alive = false;
+    pet.months_until_ready = pet.pause_after_loss;
+
+    cout << person.name << ": питомец (" << pet.kind << ") умер " << reason
+        << " в возрасте " << pet.age_months / 12 << " лет" << endl;
+}
+
+// Каждый месяц питомец стареет. Здоровье падает тем быстрее, чем ближе конец жизни:
+// в молодости почти не меняется, в старости - заметно
+void update_pet_age(Person& person)
+{
+    Pet& pet = person.pet;
+    if (!pet.is_alive)
+    {
+        if (pet.months_until_ready > 0) pet.months_until_ready--;
+        return;
+    }
+
+    pet.age_months++;
+    pet.months_with_pet++;
+
+    double life_part = (double)pet.age_months / pet.lifespan_months;   // 0 - молодой, 1 - конец жизни
+    pet.health -= 0.1 + 0.9 * life_part * life_part;
+    if (pet.health < 0) pet.health = 0;
+
+    if (pet.age_months >= pet.lifespan_months)
+    {
+        lose_pet(person, "от старости");
+    }
+}
+
+// Болезнь: чем хуже здоровье, тем чаще болеет (до 4 раз чаще) и тем опаснее болезнь.
+// Лечение всегда за свой счёт; если здоровье совсем плохое, питомец может не выжить
+void check_pet_illness(Person& person)
+{
+    Pet& pet = person.pet;
+    if (!pet.is_alive) return;
+
+    double chance = pet.illness_chance * (1.0 + 3.0 * (100 - pet.health) / 100.0);
+    if (!check_chance(chance)) return;
+
+    pet.illnesses++;
+    double vet_cost = random_range(pet.vet_cost_min, pet.vet_cost_max);
+    person.money -= vet_cost;
+    person.total_expenses += vet_cost;
+    pet.total_vet += vet_cost;
+    pet.health -= random_range(5, 15);
+    if (pet.health < 0) pet.health = 0;
+
+    double death_chance = 0;
+    if (pet.health < 50) death_chance = (50 - pet.health) / 2;     // при здоровье 10 - 20%
+
+    if (check_chance(death_chance))
+    {
+        pet.deaths_from_illness++;
+        lose_pet(person, "от болезни");
+        return;
+    }
+
+    cout << person.name << ": питомец (" << pet.kind << ") заболел, лечение "
+        << vet_cost << " руб., здоровье " << pet.health << endl;
+}
+
+// Раз в год дорожают ветеринар и покупка нового питомца - так же, как уход
+void apply_pet_price_growth(Pet& pet, int month)
+{
+    if (!is_new_year(month)) return;
+
+    pet.vet_cost_min *= pet.care.inflation;
+    pet.vet_cost_max *= pet.care.inflation;
+    pet.adoption_cost *= pet.care.inflation;
+}
+
+// Ежемесячный уход - только пока питомец жив
+void pay_pet_care(Person& person, int month)
+{
+    if (!person.pet.is_alive) return;
+    pay_expense(person, person.pet.care, month);
+}
+
+// ФЕРМА 3D-ПРИНТЕРОВ
+
+const double HOURS_IN_MONTH = 24 * 30;   // принтер может печатать круглосуточно
+
+// Деньги, которые пришли от фермы. В income_this_year не попадают:
+// с деньгами бизнеса Боб на спорт не ставит
+void receive_farm_money(Person& person, double amount, double& stat)
+{
+    person.money += amount;
+    person.total_income += amount;
+    stat += amount;
+    person.farm.cash_flow += amount;
+}
+
+// Деньги, которые ушли на ферму
+void pay_farm_cost(Person& person, double amount, double& stat)
+{
+    person.money -= amount;
+    person.total_expenses += amount;
+    stat += amount;
+    person.farm.cash_flow -= amount;
+}
+
+// Сезонность: пик в июле, минимум в январе (плавно, по косинусу)
+double get_season_factor(const PrinterFarm& farm, int month)
+{
+    const double PI = 3.14159265358979;
+    int month_of_year = get_month_of_year(month);
+    return 1.0 + farm.season_amplitude * cos(2 * PI * (month_of_year - 7) / 12.0);
+}
+
+// Покупка одного нового принтера
+void buy_printer(Person& person)
+{
+    PrinterFarm& farm = person.farm;
+    pay_farm_cost(person, farm.printer_price, farm.total_printers);
+    farm.printers.push_back(Printer());
+    farm.printers_bought++;
+}
+
+// Раз в год дорожают принтеры, аренда, ТО, взносы ИП; растут и цены для клиентов
+void apply_farm_price_growth(PrinterFarm& farm, int month)
+{
+    if (!is_new_year(month)) return;
+
+    farm.printer_price *= farm.printer_price_growth;
+    farm.price_per_hour *= farm.price_growth;
+    farm.repair_cost_min *= farm.maintenance_kit.inflation;
+    farm.repair_cost_max *= farm.maintenance_kit.inflation;
+    farm.ip_fixed_contributions *= farm.contributions_growth;
+    apply_inflation(farm.rent, month);
+    apply_inflation(farm.maintenance_kit, month);
+}
+
+// Новый год: обнуляем годовые счётчики
+void close_farm_year(PrinterFarm& farm, int month)
+{
+    if (!is_new_year(month)) return;
+    farm.revenue_this_year = 0;
+    farm.usn_paid_this_year = 0;
+}
+
+// Открытие фермы: когда накоплено достаточно - покупает принтеры и снимает помещение
+void try_open_farm(Person& person, int month)
+{
+    PrinterFarm& farm = person.farm;
+    if (!farm.wants_farm || farm.is_open || farm.is_closed) return;
+    if (get_total_money(person) < farm.start_money) return;
+
+    farm.is_open = true;
+    farm.open_month = month;
+    for (int i = 0; i < farm.start_printers; i++)
+    {
+        buy_printer(person);
+    }
+
+    cout << person.name << " открыл ферму 3D-принтеров: " << farm.start_printers
+        << " принтеров по " << farm.printer_price << " руб. (самозанятый)" << endl;
+}
+
+// Сколько часов могут напечатать принтеры в этом месяце с учётом ремонтов и отключений света.
+// Дни простоя из прошлого месяца "сгорают" после подсчёта
+double calculate_capacity(PrinterFarm& farm, int blackout_days)
+{
+    double capacity = 0;
+    for (Printer& printer : farm.printers)
+    {
+        int idle_days = printer.downtime_days + blackout_days;
+        if (idle_days > 30) idle_days = 30;
+        capacity += HOURS_IN_MONTH * (30 - idle_days) / 30.0;
+        printer.downtime_days = 0;
+    }
+    return capacity;
+}
+
+// Раскрутка: у нового продавца без отзывов заказов мало, по мере набора
+// репутации поток растёт от ramp_start до 100% за ramp_months месяцев
+double get_ramp_factor(const PrinterFarm& farm, int month)
+{
+    if (farm.ramp_months <= 0) return 1.0;
+
+    double progress = (double)(month - farm.open_month) / farm.ramp_months;   // 0 - старт, 1 - раскрутился
+    if (progress > 1.0) progress = 1.0;
+    return farm.ramp_start + (1.0 - farm.ramp_start) * progress;
+}
+
+// Сколько заказов пришло в этом месяце: случайно, с учётом сезона, рекламы, раскрутки и событий
+int count_orders(PrinterFarm& farm, int month, string& event)
+{
+    if (check_chance(farm.no_orders_chance))
+    {
+        event = "месяц без заказов";
+        return 0;
+    }
+    if (check_chance(farm.rush_chance))
+    {
+        event = "аномально много заказов";
+        return (int)random_range(farm.rush_orders_min, farm.rush_orders_max + 1);
+    }
+
+    double orders = random_range(farm.orders_min, farm.orders_max + 1);
+    orders *= get_season_factor(farm, month);
+    orders *= 1.0 + farm.ads_effect_per_10k * farm.ads_budget / 10000.0;
+    orders *= get_ramp_factor(farm, month);
+    return (int)orders;
+}
+
+// Налог с выручки. Самозанятый платит НПД, пока выручка за год не превысила лимит;
+// при превышении переходит на ИП и дальше платит УСН 6%
+void pay_farm_tax(Person& person, double revenue, int month)
+{
+    PrinterFarm& farm = person.farm;
+
+    if (!farm.is_ip && farm.revenue_this_year + revenue > farm.npd_limit)
+    {
+        farm.is_ip = true;
+        farm.ip_month = month;
+        cout << person.name << ": выручка фермы превысила лимит самозанятого ("
+            << farm.npd_limit << " руб. в год) - переход на ИП, УСН 6%" << endl;
+    }
+    farm.revenue_this_year += revenue;
+
+    if (farm.is_ip)
+    {
+        double tax = revenue * farm.usn_rate / 100.0;
+        pay_farm_cost(person, tax, farm.total_usn);
+        farm.usn_paid_this_year += tax;
+        return;
+    }
+
+    // НПД: бонус 10 000 снижает ставку на 1 процентный пункт, пока не кончится
+    double tax = revenue * farm.npd_rate / 100.0;
+    double bonus = revenue * 1.0 / 100.0;
+    if (bonus > farm.npd_bonus_left) bonus = farm.npd_bonus_left;
+    farm.npd_bonus_left -= bonus;
+    pay_farm_cost(person, tax - bonus, farm.total_npd);
+}
+
+// Декабрь, ИП: страховые взносы (фиксированные + 1% с дохода свыше 300 тыс.).
+// ИП без работников на УСН "Доходы" уменьшает налог на взносы - часть УСН возвращается
+void pay_ip_contributions(Person& person, int month)
+{
+    PrinterFarm& farm = person.farm;
+    if (!farm.is_ip || !is_december(month)) return;
+
+    double contributions = farm.ip_fixed_contributions;
+    if (farm.revenue_this_year > 300000)
+    {
+        contributions += (farm.revenue_this_year - 300000) / 100.0;
+    }
+    pay_farm_cost(person, contributions, farm.total_contributions);
+
+    double reduction = contributions;
+    if (reduction > farm.usn_paid_this_year) reduction = farm.usn_paid_this_year;
+    double dummy = 0;
+    receive_farm_money(person, reduction, dummy);
+    farm.total_usn -= reduction;
+}
+
+// Распределяет напечатанные часы по работающим принтерам, делает (или пропускает) ТО
+// и проверяет поломки. Чем сильнее просрочено ТО, тем выше шанс поломки:
+// каждые лишние maintenance_interval часов удваивают шанс
+void wear_printers(Person& person, double hours_printed)
+{
+    PrinterFarm& farm = person.farm;
+    if (farm.printers.empty()) return;
+    double hours_each = hours_printed / farm.printers.size();
+
+    for (Printer& printer : farm.printers)
+    {
+        printer.hours_total += hours_each;
+        printer.hours_since_maintenance += hours_each;
+
+        if (printer.hours_since_maintenance >= farm.maintenance_interval)
+        {
+            if (check_chance(farm.maintenance_discipline))
+            {
+                pay_farm_cost(person, farm.maintenance_kit.cost, farm.total_maintenance);
+                printer.hours_since_maintenance = 0;
+            }
+            else
+            {
+                farm.maintenances_skipped++;
+            }
+        }
+
+        double overdue = printer.hours_since_maintenance - farm.maintenance_interval;
+        if (overdue < 0) overdue = 0;
+        double chance = farm.breakdown_chance * pow(2.0, overdue / farm.maintenance_interval);
+        if (!check_chance(chance)) continue;
+
+        double repair = random_range(farm.repair_cost_min, farm.repair_cost_max);
+        pay_farm_cost(person, repair, farm.total_repairs);
+        printer.downtime_days = (int)random_range(farm.repair_days_min, farm.repair_days_max + 1);
+        printer.hours_since_maintenance = 0;           // при ремонте заодно делают ТО
+        farm.breakdowns++;
+    }
+}
+
+// Изношенные принтеры (больше printer_life_hours) продаются за бесценок и меняются на новые
+void replace_worn_printers(Person& person)
+{
+    PrinterFarm& farm = person.farm;
+    for (Printer& printer : farm.printers)
+    {
+        if (printer.hours_total < farm.printer_life_hours) continue;
+
+        receive_farm_money(person, farm.printer_price * farm.resale_share_old, farm.total_printers_sold);
+        pay_farm_cost(person, farm.printer_price, farm.total_printers);
+        printer = Printer();
+        farm.printers_replaced++;
+    }
+}
+
+// Реклама на следующий месяц: заказов меньше нормы - бюджет растёт, больше - падает
+void adjust_ads(PrinterFarm& farm, int orders)
+{
+    if (orders < farm.ads_target_orders) farm.ads_budget += farm.ads_step;
+    else farm.ads_budget -= farm.ads_step;
+
+    if (farm.ads_budget < farm.ads_min) farm.ads_budget = farm.ads_min;
+    if (farm.ads_budget > farm.ads_max) farm.ads_budget = farm.ads_max;
+}
+
+// Рост: загрузка выше порога несколько месяцев подряд и есть деньги - покупка принтера
+void try_expand_farm(Person& person, double utilization)
+{
+    PrinterFarm& farm = person.farm;
+
+    if (utilization > farm.expand_utilization) farm.overloaded_months++;
+    else farm.overloaded_months = 0;
+
+    if (farm.overloaded_months < farm.expand_months) return;
+    if (get_total_money(person) < farm.printer_price + person.savings.card_reserve) return;
+
+    buy_printer(person);
+    farm.overloaded_months = 0;
+    cout << person.name << " докупил принтер, теперь их " << farm.printers.size()
+        << " (загрузка была " << (int)utilization << "%)" << endl;
+}
+
+// Закрытие: принтеры продаются дёшево, аренда прекращается, ферма больше не откроется
+void close_farm(Person& person, int month)
+{
+    PrinterFarm& farm = person.farm;
+    double sale = farm.printers.size() * farm.printer_price * farm.resale_share_closing;
+    receive_farm_money(person, sale, farm.total_printers_sold);
+
+    farm.printers.clear();
+    farm.is_open = false;
+    farm.is_closed = true;
+    farm.close_month = month;
+
+    cout << person.name << ": ферма прогорела (" << farm.max_loss_months
+        << " месяцев подряд в убытке) и закрыта, принтеры проданы за " << sale << " руб." << endl;
+}
+
+// Месяц работы фермы
+void simulate_farm(Person& person, int month)
+{
+    PrinterFarm& farm = person.farm;
+    try_open_farm(person, month);
+    if (!farm.is_open) return;
+
+    apply_farm_price_growth(farm, month);
+    close_farm_year(farm, month);
+    double cash_before = farm.cash_flow;
+
+    // 1. Мощность: отключения света и ремонты уменьшают время работы
+    int blackout_days = 0;
+    if (check_chance(farm.blackout_chance))
+    {
+        blackout_days = (int)random_range(farm.blackout_days_min, farm.blackout_days_max + 1);
+        farm.blackouts++;
+        cout << person.name << ": на ферме отключили свет на " << blackout_days << " дн." << endl;
+    }
+    double capacity = calculate_capacity(farm, blackout_days);
+
+    // 2. Заказы: выполняем по очереди, пока хватает мощности; остальные теряем
+    string event;
+    int orders = count_orders(farm, month, event);
+    if (event != "") cout << person.name << ": на ферме " << event << " (" << orders << ")" << endl;
+
+    double hours_needed = 0;
+    double hours_printed = 0;
+    double paid_hours = 0;
+    for (int i = 0; i < orders; i++)
+    {
+        double order_hours = random_range(farm.order_hours_min, farm.order_hours_max);
+        double with_defects = order_hours * (1.0 + farm.defect_percent / 100.0);
+        hours_needed += with_defects;
+
+        if (hours_printed + with_defects > capacity)
+        {
+            farm.orders_lost++;
+            continue;
+        }
+        hours_printed += with_defects;
+        paid_hours += order_hours;                 // клиент платит только за годные детали
+        farm.orders_done++;
+    }
+
+    // 3. Деньги за месяц: выручка, себестоимость (с учётом брака), аренда, реклама
+    double revenue = paid_hours * farm.price_per_hour;
+    double materials = hours_printed * farm.price_per_hour * farm.cost_share;
+
+    if (check_chance(farm.big_order_chance))
+    {
+        double profit = random_range(farm.big_order_profit_min, farm.big_order_profit_max);
+        double big_revenue = profit / (1.0 - farm.cost_share);
+        revenue += big_revenue;
+        materials += big_revenue * farm.cost_share;
+        farm.big_orders++;
+        cout << person.name << ": крупный заказ на ферму! Выручка " << big_revenue
+            << " руб., чистая прибыль " << profit << " руб." << endl;
+    }
+
+    receive_farm_money(person, revenue, farm.total_revenue);
+    pay_farm_cost(person, materials, farm.total_materials);
+    pay_farm_cost(person, farm.rent.cost, farm.total_rent);
+    pay_farm_cost(person, farm.ads_budget, farm.total_ads);
+    pay_farm_tax(person, revenue, month);
+    pay_ip_contributions(person, month);
+    farm.hours_printed += hours_printed;
+
+    // 4. Износ, ТО, поломки, замена старых принтеров
+    wear_printers(person, hours_printed);
+    replace_worn_printers(person);
+
+    // 5. Окупаемость: все вложения вернулись
+    if (farm.payback_month == 0 && farm.cash_flow >= 0)
+    {
+        farm.payback_month = month;
+        cout << person.name << ": ферма окупилась за " << month - farm.open_month + 1 << " мес." << endl;
+    }
+
+    // 6. Решения на будущее: реклама, расширение, закрытие
+    adjust_ads(farm, orders);
+    double utilization = 0;
+    if (capacity > 0) utilization = hours_needed / capacity * 100.0;
+    double month_profit = farm.cash_flow - cash_before;
+    try_expand_farm(person, utilization);
+
+    // Пока идёт раскрутка, убытки ожидаемы - Боб их терпит и не закрывается
+    bool is_ramping = month - farm.open_month < farm.ramp_months;
+    if (month_profit < 0 && !is_ramping) farm.loss_months++;
+    else farm.loss_months = 0;
+    if (farm.loss_months >= farm.max_loss_months) close_farm(person, month);
+}
+
+// Сколько стоят принтеры фермы сейчас (для чистой стоимости):
+// новый - полная цена, изношенный - доля resale_share_old
+double get_farm_value(const PrinterFarm& farm)
+{
+    double value = 0;
+    for (const Printer& printer : farm.printers)
+    {
+        double wear = printer.hours_total / farm.printer_life_hours;
+        double share = 1.0 - wear;
+        if (share < farm.resale_share_old) share = farm.resale_share_old;
+        value += farm.printer_price * share;
+    }
+    return value;
+}
+
+// Чистая стоимость: все деньги + квартира + машина + принтеры - долги банку
+double get_net_worth(const Person& person)
+{
+    double flat_value = 0;
+    if (person.flat.is_owned)
+    {
+        flat_value = person.flat.price;
+    }
+    double car_value = 0;
+    if (person.car.is_owned)
+    {
+        car_value = person.car.value;
+    }
+    return get_total_money(person) + flat_value + car_value + get_farm_value(person.farm)
+        - person.mortgage.remaining - person.car_loan.remaining;
+}
+
+// События в одном месяце (оглавление месяца)
+void simulate_month(Person& person, int month)
+{
+    reset_year_income(person, month);
+    close_tax_year(person, month);
+
+    apply_salary_indexation(person.main_job, month);
+    apply_salary_indexation(person.second_job, month);
+
+    apply_inflation(person.food, month);
+    apply_inflation(person.utilities, month);
+    apply_inflation(person.subscriptions, month);
+    apply_inflation(person.gym, month);
+    apply_inflation(person.pet.care, month);
+    apply_pet_price_growth(person.pet, month);
+    apply_inflation(person.internet, month);
+    apply_inflation(person.rent, month);
+    apply_flat_price_growth(person.flat, month);
+    apply_car_price_changes(person.car, month);
+    apply_inflation(person.car.running, month);
+    apply_inflation(person.car.insurance, month);
+    apply_inflation(person.car.tax, month);
+    apply_inflation(person.transport, month);
+
+    receive_salary(person, person.main_job);
+    receive_salary(person, person.second_job);
+    receive_bonus(person, person.main_job, month);
+    receive_bonus(person, person.second_job, month);
+    receive_gifts(person, month);
+    file_tax_declaration(person, month);
+
+    pay_expense(person, person.food, month);
+    pay_expense(person, person.utilities, month);
+    pay_expense(person, person.subscriptions, month);
+    pay_expense(person, person.gym, month);
+    pay_expense(person, person.internet, month);
+    pay_rent(person, month);
+    double mortgage_interest = pay_loan(person, person.mortgage);
+    register_mortgage_interest_for_tax(person, mortgage_interest);
+    pay_transport(person, month);
+    pay_loan(person, person.car_loan);
+    check_car_breakdown(person, month);
+    check_car_accident(person, month);
+    update_car_age(person);
+
+    try_adopt_pet(person, month);
+    pay_pet_care(person, month);
+    check_pet_illness(person);
+    update_pet_age(person);
+
+    try_sports_bet(person, month);
+    pay_deposit_tax(person, month);
+
+    try_take_mortgage(person);
+    try_buy_flat_with_savings(person);
+    try_buy_car_with_savings(person);
+    try_buy_car_on_credit(person);
+
+    simulate_farm(person, month);
+
+    accrue_interest(person);
+    balance_card_and_savings(person);
+    make_early_repayment(person, month);
+}
+
+// МОДЕЛИРОВАНИЕ
+
+// Алиса: стабильная работа с премией, ходит в спортзал
+Person create_alice()
+{
+    Person alice;
+    alice.name = "Алиса";
+    alice.money = 100000;
+
+    alice.main_job.title = "Основная работа";
+    alice.main_job.salary = 150000;
+    alice.main_job.indexation = 1.05;
+    alice.main_job.bonus = 50000;
+
+    alice.savings.card_reserve = 50000;
+    alice.savings.annual_rate = 10;
+
+    alice.food.cost = 20000;
+    alice.utilities.cost = 6000;
+    alice.subscriptions.cost = 500;
+    alice.gym.cost = 3000;
+    alice.gym.is_social_deductible = true;      // спортзал из перечня Минспорта - есть вычет
+    alice.internet.cost = 5000;
+    alice.internet.pay_month = 1;
+
+    alice.food.inflation = 1.08;
+    alice.internet.inflation = 1.01;
+
+    alice.flat.price = 6000000;
+    alice.flat.price_growth = 1.06;
+    alice.wants_mortgage = true;
+    alice.down_payment_percent = 20;
+    alice.mortgage_rate = 18;
+    alice.mortgage_years = 20;
+    alice.makes_early_repayment = true;
+    alice.early_repayment_threshold = 500000;
+
+    // Мама на 5-й год в марте даёт 1 млн на закрытие ипотеки
+    MoneyGift mom_gift;
+    mom_gift.from = "Мама";
+    mom_gift.month = to_simulation_month(5, 3);
+    mom_gift.amount = 1000000;
+    mom_gift.for_mortgage = true;
+    alice.gifts.push_back(mom_gift);
+    alice.rent.cost = 35000;
+    alice.rent.inflation = 1.07;
+
+    alice.transport.cost = 3000;
+    alice.transport.inflation = 1.06;
+
+    alice.car.buys_on_credit = false;
+    alice.car.target_price = 2100000;
+    alice.car.price_growth = 1.05;
+    alice.car.buy_threshold = 3000000;
+    alice.car.depreciation = 0.9;
+    alice.car.running.cost = 12000;
+    alice.car.running.inflation = 1.06;
+    alice.car.insurance.cost = 9000;
+    alice.car.insurance.pay_month = 3;
+    alice.car.insurance.inflation = 1.05;
+    alice.car.tax.cost = 5000;
+    alice.car.tax.pay_month = 12;
+
+    alice.car.has_kasko = true;           // флаг КАСКО
+    alice.car.kasko_percent = 5;
+    alice.car.kasko.pay_month = 3;
+    alice.car.keep_years = 8;
+    alice.car.breakdown_chance = 1;
+    alice.car.accident_chance = 0.5;
+    alice.car.winter_risk = 2;
+
+    alice.pet.kind = "кот";
+    alice.pet.wants_pet = true;
+    alice.pet.adopt_chance = 20;
+    alice.pet.rent_chance_factor = 0.5;
+    alice.pet.pause_after_loss = 12;
+    alice.pet.adoption_cost = 15000;
+    alice.pet.care.cost = 3500;
+    alice.pet.care.inflation = 1.07;
+    alice.pet.illness_chance = 1;
+    alice.pet.vet_cost_min = 5000;
+    alice.pet.vet_cost_max = 40000;
+
+    return alice;
+}
+
+// Боб: зарплата выше, но без премии и с меньшей индексацией;
+// в спортзал не ходит, зато подписок больше и ест чаще вне дома, имеет сабаку бабаку, любит ставочки делать
+Person create_bob()
+{
+    Person bob;
+    bob.name = "Боб";
+    bob.money = 100000;
+
+    bob.main_job.title = "Основная работа";
+    bob.main_job.salary = 154000;          // годовой доход как у Алисы (150 000 x 12 + премия)
+    bob.main_job.indexation = 1.04;
+    bob.main_job.bonus = 0;
+
+    bob.savings.card_reserve = 100000;
+    bob.savings.annual_rate = 10;
+
+    bob.food.cost = 24000;
+    bob.utilities.cost = 6000;
+    bob.subscriptions.cost = 1500;
+    bob.gym.cost = 0;
+    bob.internet.cost = 8000;
+    bob.internet.pay_month = 1;
+
+    bob.food.inflation = 1.08;
+    bob.internet.inflation = 1.02;
+
+    bob.bet_chance = 5;
+    bob.bet_win_chance = 30;
+
+    bob.flat.price = 6000000;
+    bob.flat.price_growth = 1.06;
+    bob.wants_mortgage = false;
+    bob.rent.cost = 35000;
+    bob.rent.inflation = 1.07;
+
+    bob.transport.cost = 3000;
+    bob.transport.inflation = 1.06;
+
+    bob.car.buys_on_credit = true;
+    bob.car.target_price = random_range(1500000, 3000000);   // каждый запуск - своя машина
+    bob.car.price_growth = 1.05;
+    bob.car.down_payment_percent = 20;
+    bob.car.loan_rate = 23;
+    bob.car.loan_years = 5;
+    bob.car.depreciation = 0.9;
+    bob.car.running.cost = 12000;
+    bob.car.running.inflation = 1.06;
+    bob.car.insurance.cost = 9000;
+    bob.car.insurance.pay_month = 3;
+    bob.car.insurance.inflation = 1.05;
+    bob.car.tax.cost = 5000;
+    bob.car.tax.pay_month = 12;
+
+    bob.car.has_kasko = false;            // флаг КАСКО
+    bob.car.kasko_percent = 5;
+    bob.car.kasko.pay_month = 3;
+    bob.car.keep_years = 8;
+    bob.car.breakdown_chance = 1;
+    bob.car.accident_chance = 0.5;
+    bob.car.winter_risk = 2;
+
+    bob.pet.kind = "собака";
+    bob.pet.wants_pet = true;
+    bob.pet.adopt_chance = 20;
+    bob.pet.rent_chance_factor = 0.5;
+    bob.pet.pause_after_loss = 12;
+    bob.pet.adoption_cost = 30000;
+    bob.pet.care.cost = 6000;
+    bob.pet.care.inflation = 1.07;
+    bob.pet.illness_chance = 1.5;
+    bob.pet.vet_cost_min = 7000;
+    bob.pet.vet_cost_max = 60000;
+
+    // Ферма 3D-принтеров
+    PrinterFarm& farm = bob.farm;
+    farm.wants_farm = true;
+    farm.start_money = 1000000;
+    farm.start_printers = 5;
+    farm.printer_price = 45000;               // Bambu Lab P1S
+    farm.printer_price_growth = 1.05;
+    farm.printer_life_hours = 8000;
+    farm.resale_share_old = 0.2;
+    farm.resale_share_closing = 0.4;
+    farm.rent.cost = 30000;
+    farm.rent.inflation = 1.07;
+
+    farm.orders_min = 20;
+    farm.orders_max = 40;
+    farm.season_amplitude = 0.3;              // летом +30%, зимой -30%
+    farm.order_hours_min = 10;
+    farm.order_hours_max = 80;
+    farm.price_per_hour = 200;
+    farm.price_growth = 1.06;
+    farm.cost_share = 0.6;
+    farm.ramp_start = 0.3;                    // новый продавец на Авито: 30% заказов
+    farm.ramp_months = 12;                    // за год набирает репутацию
+    farm.defect_percent = 3;
+
+    farm.ads_budget = 10000;
+    farm.ads_min = 5000;
+    farm.ads_max = 40000;
+    farm.ads_step = 5000;
+    farm.ads_target_orders = 30;
+    farm.ads_effect_per_10k = 0.1;
+
+    farm.maintenance_interval = 150;
+    farm.maintenance_kit.cost = 3000;
+    farm.maintenance_kit.inflation = 1.06;
+    farm.maintenance_discipline = 80;
+    farm.breakdown_chance = 1;
+    farm.repair_cost_min = 5000;
+    farm.repair_cost_max = 15000;
+    farm.repair_days_min = 3;
+    farm.repair_days_max = 10;
+
+    farm.expand_utilization = 80;
+    farm.expand_months = 3;
+
+    farm.big_order_chance = 1;
+    farm.big_order_profit_min = 1000000;
+    farm.big_order_profit_max = 2000000;
+    farm.no_orders_chance = 1;
+    farm.rush_chance = 2;
+    farm.rush_orders_min = 50;
+    farm.rush_orders_max = 60;
+    farm.blackout_chance = 3;
+    farm.blackout_days_min = 1;
+    farm.blackout_days_max = 7;
+
+    farm.max_loss_months = 6;
+
+    farm.npd_limit = 2400000;
+    farm.npd_rate = 4;
+    farm.npd_bonus_left = 10000;
+    farm.usn_rate = 6;
+    farm.ip_fixed_contributions = 57390;
+    farm.contributions_growth = 1.07;
+    return bob;
+}
+
+// Вывод
+
+// Финансовое состояние в декабре считается
+void print_year_report(const Person& alice, const Person& bob, int month)
+{
+    if (!is_december(month))
+    {
+        return;
+    }
+
+    cout << "Год " << setw(2) << get_year(month) << ": "
+        << alice.name << " " << setw(12) << get_net_worth(alice) << " руб. | "
+        << bob.name << " " << setw(12) << get_net_worth(bob) << " руб." << endl;
+}
+
+void print_compare_line(const string& label, double alice_value, double bob_value)
+{
+    cout << left << setw(32) << label << right
+        << setw(16) << alice_value << " | " << setw(16) << bob_value << endl;
+}
+
+// Отдельный раздел итогов про машину
+void print_car_summary(const Person& alice, const Person& bob)
+{
+    const Car& a = alice.car;
+    const Car& b = bob.car;
+
+    cout << endl << "===== Машина =====" << endl;
+    cout << left << setw(32) << " " << right
+        << setw(16) << alice.name << " | " << setw(16) << bob.name << endl;
+    cout << left << setw(32) << "КАСКО" << right
+        << setw(16) << (a.has_kasko ? "есть" : "нет") << " | "
+        << setw(16) << (b.has_kasko ? "есть" : "нет") << endl;
+
+    cout << setprecision(0);
+    print_compare_line("Куплено машин", a.cars_bought, b.cars_bought);
+    print_compare_line("Поломок", a.breakdowns, b.breakdowns);
+    print_compare_line("Аварий", a.accidents, b.accidents);
+    print_compare_line("Из них тотал", a.total_losses, b.total_losses);
+    cout << setprecision(2);
+
+    print_compare_line("Цена купленных машин, руб.", a.total_purchases, b.total_purchases);
+    print_compare_line("Бензин и обслуживание, руб.", a.running.total_spent, b.running.total_spent);
+    print_compare_line("ОСАГО, руб.", a.insurance.total_spent, b.insurance.total_spent);
+    print_compare_line("КАСКО, руб.", a.kasko.total_spent, b.kasko.total_spent);
+    print_compare_line("Транспортный налог, руб.", a.tax.total_spent, b.tax.total_spent);
+    print_compare_line("Ремонт за свой счёт, руб.", a.total_repairs, b.total_repairs);
+    print_compare_line("Переплата по автокредиту, руб.",
+        alice.car_loan.total_interest_paid, bob.car_loan.total_interest_paid);
+    print_compare_line("Выплаты страховой, руб.", a.insurance_payouts, b.insurance_payouts);
+
+    double alice_car_total = a.total_purchases + a.running.total_spent + a.insurance.total_spent
+        + a.kasko.total_spent + a.tax.total_spent + a.total_repairs + alice.car_loan.total_interest_paid;
+    double bob_car_total = b.total_purchases + b.running.total_spent + b.insurance.total_spent
+        + b.kasko.total_spent + b.tax.total_spent + b.total_repairs + bob.car_loan.total_interest_paid;
+    print_compare_line("ИТОГО машина обошлась, руб.", alice_car_total, bob_car_total);
+}
+
+// Отдельный раздел итогов про питомцев
+void print_pet_summary(const Person& alice, const Person& bob)
+{
+    const Pet& a = alice.pet;
+    const Pet& b = bob.pet;
+
+    cout << endl << "===== Питомцы =====" << endl;
+    cout << left << setw(32) << " " << right
+        << setw(16) << alice.name << " | " << setw(16) << bob.name << endl;
+    cout << left << setw(32) << "Вид" << right
+        << setw(16) << a.kind << " | " << setw(16) << b.kind << endl;
+
+    cout << setprecision(0);
+    print_compare_line("Сколько было питомцев", a.pets_count, b.pets_count);
+    print_compare_line("Лет вместе с питомцем", a.months_with_pet / 12, b.months_with_pet / 12);
+    print_compare_line("Сколько раз болели", a.illnesses, b.illnesses);
+    print_compare_line("Умерли от болезни", a.deaths_from_illness, b.deaths_from_illness);
+    cout << setprecision(2);
+
+    print_compare_line("Появление питомцев, руб.", a.total_adoption, b.total_adoption);
+    print_compare_line("Корм и уход, руб.", a.care.total_spent, b.care.total_spent);
+    print_compare_line("Лечение, руб.", a.total_vet, b.total_vet);
+    print_compare_line("ИТОГО питомцы обошлись, руб.",
+        a.total_adoption + a.care.total_spent + a.total_vet,
+        b.total_adoption + b.care.total_spent + b.total_vet);
+}
+
+// Отдельный раздел итогов про ферму (у кого она есть)
+void print_farm_summary(const Person& person, int last_month)
+{
+    const PrinterFarm& f = person.farm;
+    if (!f.wants_farm) return;
+
+    cout << endl << "===== Ферма 3D-принтеров (" << person.name << ") =====" << endl;
+    if (f.open_month == 0)
+    {
+        cout << "Ферма так и не открылась" << endl;
+        return;
+    }
+
+    int end_month = last_month;
+    if (f.is_closed) end_month = f.close_month;
+
+    cout << "Открыта на " << get_year(f.open_month) << "-й год, работала "
+        << (end_month - f.open_month + 1) / 12 << " лет";
+    if (f.is_closed) cout << ", ПРОГОРЕЛА на " << get_year(f.close_month) << "-й год";
+    cout << endl;
+    cout << "Налоговый режим: " << (f.is_ip ? "ИП (УСН 6%)" : "самозанятый");
+    if (f.is_ip) cout << ", переход на ИП на " << get_year(f.ip_month) << "-й год";
+    cout << endl;
+    if (f.payback_month > 0) cout << "Окупилась за " << f.payback_month - f.open_month + 1 << " мес." << endl;
+    else cout << "Не окупилась" << endl;
+
+    cout << setprecision(0);
+    cout << "Принтеров сейчас: " << f.printers.size() << ", куплено всего: " << f.printers_bought
+        << ", заменено из-за износа: " << f.printers_replaced << endl;
+    cout << "Заказов выполнено: " << f.orders_done << ", потеряно: " << f.orders_lost
+        << ", крупных: " << f.big_orders << endl;
+    cout << "Напечатано часов: " << f.hours_printed << ", поломок: " << f.breakdowns
+        << ", пропущено ТО: " << f.maintenances_skipped << ", отключений света: " << f.blackouts << endl;
+    cout << setprecision(2);
+
+    double expenses = f.total_materials + f.total_printers + f.total_rent + f.total_ads
+        + f.total_maintenance + f.total_repairs + f.total_npd + f.total_usn + f.total_contributions;
+    cout << left << setw(32) << "Выручка" << right << setw(16) << f.total_revenue << endl;
+    cout << left << setw(32) << "Пластик и электричество" << right << setw(16) << f.total_materials << endl;
+    cout << left << setw(32) << "Покупка принтеров" << right << setw(16) << f.total_printers << endl;
+    cout << left << setw(32) << "Продажа старых принтеров" << right << setw(16) << f.total_printers_sold << endl;
+    cout << left << setw(32) << "Аренда помещения" << right << setw(16) << f.total_rent << endl;
+    cout << left << setw(32) << "Реклама на Авито" << right << setw(16) << f.total_ads << endl;
+    cout << left << setw(32) << "ТО" << right << setw(16) << f.total_maintenance << endl;
+    cout << left << setw(32) << "Ремонты" << right << setw(16) << f.total_repairs << endl;
+    cout << left << setw(32) << "Налог самозанятого" << right << setw(16) << f.total_npd << endl;
+    cout << left << setw(32) << "УСН (за вычетом взносов)" << right << setw(16) << f.total_usn << endl;
+    cout << left << setw(32) << "Страховые взносы ИП" << right << setw(16) << f.total_contributions << endl;
+    cout << left << setw(32) << "ИТОГО прибыль фермы" << right << setw(16)
+        << f.total_revenue + f.total_printers_sold - expenses << endl;
+    cout << left << setw(32) << "+ стоимость принтеров сейчас" << right << setw(16) << get_farm_value(f) << endl;
+}
+
+// Отдельный раздел итогов про налоги
+void print_tax_summary(const Person& alice, const Person& bob)
+{
+    const TaxRecord& a = alice.taxes;
+    const TaxRecord& b = bob.taxes;
+
+    cout << endl << "===== Налоги =====" << endl;
+    cout << left << setw(32) << " " << right
+        << setw(16) << alice.name << " | " << setw(16) << bob.name << endl;
+    print_compare_line("НДФЛ с зарплаты, руб.", a.total_ndfl, b.total_ndfl);
+    print_compare_line("Налог с процентов по вкладу", a.total_deposit_tax, b.total_deposit_tax);
+    print_compare_line("Вычет за спорт, руб.", a.total_social_refund, b.total_social_refund);
+    print_compare_line("Вычет за жильё и ипотеку, руб.", a.total_property_refund, b.total_property_refund);
+    print_compare_line("Транспортный налог, руб.", alice.car.tax.total_spent, bob.car.tax.total_spent);
+
+    double alice_net = a.total_ndfl + a.total_deposit_tax + alice.car.tax.total_spent
+        - a.total_social_refund - a.total_property_refund;
+    double bob_net = b.total_ndfl + b.total_deposit_tax + bob.car.tax.total_spent
+        - b.total_social_refund - b.total_property_refund;
+    print_compare_line("ИТОГО налогов за вычетом возвратов", alice_net, bob_net);
+}
+
+// Итог
+void print_final_comparison(const Person& alice, const Person& bob)
+{
+    cout << endl << "===== Итог симуляции =====" << endl;
+    double alice_total = get_net_worth(alice);
+    double bob_total = get_net_worth(bob);
+
+    cout << alice.name << ": " << alice_total << " руб." << endl;
+    cout << bob.name << ": " << bob_total << " руб." << endl;
+
+    if (alice_total > bob_total)
+    {
+        cout << "Вывод: " << alice.name << " богаче на "
+            << alice_total - bob_total << " руб." << endl;
+    }
+    else if (bob_total > alice_total)
+    {
+        cout << "Вывод: " << bob.name << " богаче на "
+            << bob_total - alice_total << " руб." << endl;
+    }
+    else
+    {
+        cout << "Вывод: денег поровну." << endl;
+    }
+
+    // Статистика за всю симуляцию
+    cout << endl << "Всего заработано: " << alice.name << " " << alice.total_income
+        << " руб. | " << bob.name << " " << bob.total_income << " руб." << endl;
+    cout << "Всего потрачено:  " << alice.name << " " << alice.total_expenses
+        << " руб. | " << bob.name << " " << bob.total_expenses << " руб." << endl;
+    cout << "Из них на еду:    " << alice.name << " " << alice.food.total_spent
+        << " руб. | " << bob.name << " " << bob.food.total_spent << " руб." << endl;
+    cout << "Переплата по ипотеке: " << alice.name << " " << alice.mortgage.total_interest_paid
+        << " руб. | " << bob.name << " " << bob.mortgage.total_interest_paid << " руб." << endl;
+    cout << "Проценты по вкладу: " << alice.name << " " << alice.savings.total_interest
+        << " руб. | " << bob.name << " " << bob.savings.total_interest << " руб." << endl;
+}
+
+// Конец симуляции: Алиса выплатила ипотеку и прошло не меньше 25 лет
+// (в задании - "от 10 лет"; 25 - чтобы успели проявиться машины, питомцы и отношения).
+// Ограничение в 30 лет - на случай, если ипотеку так и не взяли
+bool is_simulation_over(const Person& alice, int month)
+{
+    if (month >= 30 * 12) return true;
+    if (month < 25 * 12) return false;
+    return alice.flat.is_owned && alice.mortgage.remaining <= 0;
+}
+
+// Главная функция
+
+int main()
+{
+    SetConsoleCP(1251);
+    SetConsoleOutputCP(1251);
+    cout << fixed << setprecision(2);
+
+    Person alice = create_alice();
+    Person bob = create_bob();
+
+    int month = 0;
+    while (!is_simulation_over(alice, month))
+    {
+        month++;
+        simulate_month(alice, month);
+        simulate_month(bob, month);
+
+        print_year_report(alice, bob, month);
+    }
+
+    cout << endl << "Длительность симуляции, лет: " << month / 12 << endl;
+
+    print_final_comparison(alice, bob);
+    print_car_summary(alice, bob);
+    print_pet_summary(alice, bob);
+    print_farm_summary(bob, month);
+    print_tax_summary(alice, bob);
+
+    return 0;
+}

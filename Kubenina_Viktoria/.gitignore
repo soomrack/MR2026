@@ -1,0 +1,12 @@
+.vs/
+x64/
+*.user
+*.suo
+
+# Arduino IDE build artifacts
+build/
+*.hex
+*.elf
+*.bin
+*.eep
+*.map

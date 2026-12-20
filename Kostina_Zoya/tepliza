@@ -1,1 +1,956 @@
-ogyrzi pomidori
+#include <DHT.h>
+#include <string.h>
+// ======================================================
+// 1. НАСТРОЙКИ
+// ======================================================
+#define DHT_TYPE DHT11
+const byte SOIL_PIN = A0;
+const byte LIGHT_PIN = A1;
+const byte DHT_PIN = 9;
+const bool USE_BACKUP_FAN = true;
+const byte FAN1_INA = 2;
+const byte FAN1_INB = 3;
+const byte FAN2_INA = 4;
+const byte FAN2_INB = 8;
+const byte FAN_INA = USE_BACKUP_FAN ? FAN2_INA : FAN1_INA;
+const byte FAN_INB = USE_BACKUP_FAN ? FAN2_INB : FAN1_INB;
+const byte PUMP_PIN = 12;
+const byte YELLOW_PIN = 5;
+const byte GREEN_PIN = 6;
+const byte RED_PIN = 7;
+// Температура
+const float MAX_TEMP = 28.0;
+const float STOP_FAN_TEMP = 26.0;
+const float MIN_TEMP = 25.60;
+// Влажность воздуха
+const float MAX_AIR_HUMIDITY = 75.0;
+// Влажность почвы
+const float SOIL_DRY_LIMIT = 35.0;
+const float SOIL_WET_LIMIT = 45.0;
+const int SOIL_DRY_RAW = 80;
+const int SOIL_WET_RAW = 30;
+// DO датчика освещения.
+// LOW означает темноту в первоначальной настройке.
+const byte DARK_LEVEL = LOW;
+// Реле с активным LOW
+const byte RELAY_ON = LOW;
+const byte RELAY_OFF = HIGH;
+const unsigned long SENSOR_INTERVAL = 2000;
+
+// ======================================================
+// 2. ТИПЫ ИЗМЕРЕНИЙ
+// ======================================================
+enum MeasurementType {
+    TEMPERATURE,
+    AIR_HUMIDITY,
+    SOIL_MOISTURE,
+    LIGHT_LEVEL
+};
+// ======================================================
+// 3. АБСТРАКТНЫЙ КЛАСС ДАТЧИКА
+// ======================================================
+class ISensor {
+public:
+    virtual void begin() = 0;
+    virtual void update() = 0;
+    virtual bool read(
+        MeasurementType type,
+        float& value
+    ) = 0;
+    virtual const char* getName() const = 0;
+    virtual bool isEnabled() const = 0;
+    virtual bool isIncluded() const = 0;
+    virtual void setEnabled(bool state) = 0;
+    virtual void setIncluded(bool state) = 0;
+    virtual ~ISensor() {}
+};
+// ======================================================
+// 4. ДАТЧИК ТЕМПЕРАТУРЫ И ВЛАЖНОСТИ DH11
+// ======================================================
+class DHTSensor : public ISensor {
+private:
+    DHT dht;
+    float temperature;
+    float humidity;
+    bool enabled;
+    bool included;
+    bool valid;
+    unsigned long lastReadTime;
+public:
+    DHTSensor(byte sensorPin)
+        : dht(sensorPin, DHT_TYPE) {
+        temperature = 0;
+        humidity = 0;
+        enabled = true;
+        included = true;
+        valid = false;
+        lastReadTime = 0;
+    }
+    void begin() override {
+        dht.begin();
+    }
+    void update() override {
+        if (!enabled) return;
+        if (millis() - lastReadTime < SENSOR_INTERVAL) {
+            return;
+        }
+        lastReadTime = millis();
+        float newTemperature = dht.readTemperature();
+        float newHumidity = dht.readHumidity();
+        if (isnan(newTemperature) || isnan(newHumidity)) {
+            valid = false;
+            return;
+        }
+        temperature = newTemperature;
+        humidity = newHumidity;
+        valid = true;
+    }
+    bool read(
+        MeasurementType type,
+        float& value
+    ) override {
+        if (!enabled || !included || !valid) {
+            return false;
+        }
+        if (type == TEMPERATURE) {
+            value = temperature;
+            return true;
+        }
+        if (type == AIR_HUMIDITY) {
+            value = humidity;
+            return true;
+        }
+        return false;
+    }
+    const char* getName() const override {
+        return "dht";
+    }
+    bool isEnabled() const override {
+        return enabled;
+    }
+    bool isIncluded() const override {
+        return included;
+    }
+    void setEnabled(bool state) override {
+        enabled = state;
+        valid = false;
+        lastReadTime = 0;
+    }
+    void setIncluded(bool state) override {
+        included = state;
+    }
+};
+// ======================================================
+// 5. ДАТЧИК ВЛАЖНОСТИ ПОЧВЫ
+// ======================================================
+class SoilSensor : public ISensor {
+private:
+    byte pin;
+    float moisture;
+    bool enabled;
+    bool included;
+    bool valid;
+    unsigned long lastReadTime;
+public:
+    SoilSensor(byte sensorPin) {
+        pin = sensorPin;
+        moisture = 0;
+        enabled = true;
+        included = true;
+        valid = false;
+        lastReadTime = 0;
+    }
+    void begin() override {
+        pinMode(pin, INPUT);
+    }
+    void update() override {
+        if (!enabled) return;
+        if (millis() - lastReadTime < SENSOR_INTERVAL) {
+            return;
+        }
+        lastReadTime = millis();
+        int rawValue = analogRead(pin);
+        if (SOIL_DRY_RAW == SOIL_WET_RAW) {
+            valid = false;
+            return;
+        }
+        int result = map(
+            rawValue,
+            SOIL_DRY_RAW,
+            SOIL_WET_RAW,
+            0,
+            100
+        );
+        moisture = constrain(result, 0, 100);
+        valid = true;
+    }
+    bool read(
+        MeasurementType type,
+        float& value
+    ) override {
+        if (
+            type != SOIL_MOISTURE ||
+            !enabled ||
+            !included ||
+            !valid
+        ) {
+            return false;
+        }
+        value = moisture;
+        return true;
+    }
+    const char* getName() const override {
+        return "soil";
+    }
+    bool isEnabled() const override {
+        return enabled;
+    }
+    bool isIncluded() const override {
+        return included;
+    }
+    void setEnabled(bool state) override {
+        enabled = state;
+        valid = false;
+        lastReadTime = 0;
+    }
+    void setIncluded(bool state) override {
+        included = state;
+    }
+};
+// ======================================================
+// 6. ДАТЧИК ОСВЕЩЕННОСТИ
+// ======================================================
+class LightSensor : public ISensor {
+private:
+    byte pin;
+    float light;
+    bool enabled;
+    bool included;
+    bool valid;
+public:
+    LightSensor(byte sensorPin) {
+        pin = sensorPin;
+        light = 0;
+        enabled = true;
+        included = true;
+        valid = false;
+    }
+    void begin() override {
+        pinMode(pin, INPUT);
+    }
+    void update() override {
+        if (!enabled) return;
+        // 1 = темно, 0 = светло
+        light = (digitalRead(pin) == DARK_LEVEL) ? 1 : 0;
+        valid = true;
+    }
+    bool read(
+        MeasurementType type,
+        float& value
+    ) override {
+        if (
+            type != LIGHT_LEVEL ||
+            !enabled ||
+            !included ||
+            !valid
+        ) {
+            return false;
+        }
+        value = light;
+        return true;
+    }
+    const char* getName() const override {
+        return "light";
+    }
+    bool isEnabled() const override {
+        return enabled;
+    }
+    bool isIncluded() const override {
+        return included;
+    }
+    void setEnabled(bool state) override {
+        enabled = state;
+        valid = false;
+    }
+    void setIncluded(bool state) override {
+        included = state;
+    }
+};
+// ======================================================
+// 7. МЕНЕДЖЕР ДАТЧИКОВ
+// ======================================================
+class SensorManager {
+private:
+    static const byte MAX_SENSORS = 8;
+    ISensor* sensors[MAX_SENSORS];
+    byte sensorCount;
+public:
+    SensorManager() {
+        sensorCount = 0;
+    }
+    bool addSensor(ISensor* sensor) {
+        if (sensor == NULL || sensorCount >= MAX_SENSORS) {
+            return false;
+        }
+        sensors[sensorCount] = sensor;
+        sensor->begin();
+        sensorCount++;
+        return true;
+    }
+    void update() {
+        for (byte i = 0; i < sensorCount; i++) {
+            sensors[i]->update();
+        }
+    }
+    bool getAverage(
+        MeasurementType type,
+        float& result
+    ) {
+        float sum = 0;
+        byte count = 0;
+        for (byte i = 0; i < sensorCount; i++) {
+            float value;
+            if (sensors[i]->read(type, value)) {
+                sum += value;
+                count++;
+            }
+        }
+        if (count == 0) {
+            return false;
+        }
+        result = sum / count;
+        return true;
+    }
+    bool setSensorEnabled(
+        const char* name,
+        bool state
+    ) {
+        for (byte i = 0; i < sensorCount; i++) {
+            if (strcmp(sensors[i]->getName(), name) == 0) {
+                sensors[i]->setEnabled(state);
+                return true;
+            }
+        }
+        return false;
+    }
+    bool setSensorIncluded(
+        const char* name,
+        bool state
+    ) {
+        for (byte i = 0; i < sensorCount; i++) {
+            if (strcmp(sensors[i]->getName(), name) == 0) {
+                sensors[i]->setIncluded(state);
+                return true;
+            }
+        }
+        return false;
+    }
+    void printSensors() {
+        Serial.println();
+        Serial.println(F("=== SENSORS ==="));
+        for (byte i = 0; i < sensorCount; i++) {
+            Serial.print(sensors[i]->getName());
+            Serial.print(F(" | Enabled: "));
+            Serial.print(
+                sensors[i]->isEnabled() ? F("YES") : F("NO")
+            );
+            Serial.print(F(" | Included: "));
+            Serial.println(
+                sensors[i]->isIncluded() ? F("YES") : F("NO")
+            );
+        }
+    }
+};
+// ======================================================
+// 8. АБСТРАКТНЫЙ КЛАСС АКТУАТОРА
+// ======================================================
+class IActuator {
+public:
+    virtual void begin() = 0;
+    virtual void update() = 0;
+    virtual void setState(bool state) = 0;
+    virtual bool getState() const = 0;
+    virtual const char* getName() const = 0;
+    virtual bool isEnabled() const = 0;
+    virtual void setEnabled(bool state) = 0;
+    virtual ~IActuator() {}
+};
+// ======================================================
+// 9. ВЕНТИЛЯТОР
+// ======================================================
+class Fan : public IActuator {
+private:
+    byte pinA;
+    byte pinB;
+    bool running;
+    bool enabled;
+public:
+    Fan(byte a, byte b) {
+        pinA = a;
+        pinB = b;
+        running = false;
+        enabled = true;
+    }
+    void begin() override {
+        pinMode(pinA, OUTPUT);
+        pinMode(pinB, OUTPUT);
+        setState(false);
+    }
+    void update() override {
+        // Дополнительная логика не требуется
+    }
+    void setState(bool state) override {
+        running = state && enabled;
+        if (running) {
+            digitalWrite(pinA, HIGH);
+            digitalWrite(pinB, LOW);
+        } else {
+            digitalWrite(pinA, LOW);
+            digitalWrite(pinB, LOW);
+        }
+    }
+    bool getState() const override {
+        return running;
+    }
+    const char* getName() const override {
+        return "fan";
+    }
+    bool isEnabled() const override {
+        return enabled;
+    }
+    void setEnabled(bool state) override {
+        enabled = state;
+        if (!enabled) {
+            setState(false);
+        }
+    }
+};
+// ======================================================
+// 10. ВОДЯНАЯ ПОМПА
+// ======================================================
+class WaterPump : public IActuator {
+private:
+    byte relayPin;
+    bool running;
+    bool requested;
+    bool enabled;
+    unsigned long startTime;
+    unsigned long lastStopTime;
+    static const unsigned long WORK_TIME = 2000;
+    static const unsigned long PAUSE_TIME = 10000;
+public:
+    WaterPump(byte pin) {
+        relayPin = pin;
+        running = false;
+        requested = false;
+        enabled = true;
+        startTime = 0;
+        lastStopTime = 0;
+    }
+    void begin() override {
+        pinMode(relayPin, OUTPUT);
+        digitalWrite(relayPin, RELAY_OFF);
+        running = false;
+        lastStopTime = millis() - PAUSE_TIME;
+    }
+    void setState(bool state) override {
+        requested = state && enabled;
+    }
+    void update() override {
+        if (!enabled || !requested) {
+            if (running) {
+                stop();
+            }
+            return;
+        }
+        if (running) {
+            if (millis() - startTime >= WORK_TIME) {
+                stop();
+            }
+            return;
+        }
+        if (millis() - lastStopTime >= PAUSE_TIME) {
+            digitalWrite(relayPin, RELAY_ON);
+            running = true;
+            startTime = millis();
+            Serial.println(F("PUMP: ON"));
+        }
+    }
+    void stop() {
+        digitalWrite(relayPin, RELAY_OFF);
+        running = false;
+        lastStopTime = millis();
+        Serial.println(F("PUMP: OFF"));
+    }
+    bool getState() const override {
+        return running;
+    }
+    const char* getName() const override {
+        return "pump";
+    }
+    bool isEnabled() const override {
+        return enabled;
+    }
+    void setEnabled(bool state) override {
+        enabled = state;
+        if (!enabled) {
+            requested = false;
+            stop();
+        }
+    }
+};
+// ======================================================
+// 11. СВЕТОДИОД
+// ======================================================
+class Led : public IActuator {
+private:
+    byte pin;
+    bool active;
+    bool enabled;
+    const char* name;
+public:
+    Led(byte ledPin, const char* ledName) {
+        pin = ledPin;
+        name = ledName;
+        active = false;
+        enabled = true;
+    }
+    void begin() override {
+        pinMode(pin, OUTPUT);
+        setState(false);
+    }
+    void update() override {
+        // Дополнительная логика не требуется
+    }
+    void setState(bool state) override {
+        active = state && enabled;
+        digitalWrite(
+            pin,
+            active ? HIGH : LOW
+        );
+    }
+    bool getState() const override {
+        return active;
+    }
+    const char* getName() const override {
+        return name;
+    }
+    bool isEnabled() const override {
+        return enabled;
+    }
+    void setEnabled(bool state) override {
+        enabled = state;
+        if (!enabled) {
+            setState(false);
+        }
+    }
+};
+// ======================================================
+// 12. МЕНЕДЖЕР АКТУАТОРОВ
+// ======================================================
+class ActuatorManager {
+private:
+    static const byte MAX_ACTUATORS = 8;
+    IActuator* actuators[MAX_ACTUATORS];
+    byte actuatorCount;
+public:
+    ActuatorManager() {
+        actuatorCount = 0;
+    }
+    bool addActuator(IActuator* actuator) {
+        if (actuator == NULL || actuatorCount >= MAX_ACTUATORS) {
+            return false;
+        }
+        actuators[actuatorCount] = actuator;
+        actuator->begin();
+        actuatorCount++;
+        return true;
+    }
+    void update() {
+        for (byte i = 0; i < actuatorCount; i++) {
+            actuators[i]->update();
+        }
+    }
+    bool setActuatorEnabled(
+        const char* name,
+        bool state
+    ) {
+        for (byte i = 0; i < actuatorCount; i++) {
+            if (strcmp(actuators[i]->getName(), name) == 0) {
+                actuators[i]->setEnabled(state);
+                return true;
+            }
+        }
+        return false;
+    }
+    void printActuators() {
+        Serial.println();
+        Serial.println(F("=== ACTUATORS ==="));
+        for (byte i = 0; i < actuatorCount; i++) {
+            Serial.print(actuators[i]->getName());
+            Serial.print(F(" | Enabled: "));
+            Serial.print(
+                actuators[i]->isEnabled() ? F("YES") : F("NO")
+            );
+            Serial.print(F(" | Running: "));
+            Serial.println(
+                actuators[i]->getState() ? F("YES") : F("NO")
+            );
+        }
+    }
+};
+// ======================================================
+// 13. АБСТРАКТНЫЙ КЛАСС АЛГОРИТМА
+// ======================================================
+class IControlAlgorithm {
+public:
+    virtual void update(SensorManager& sensors) = 0;
+    virtual const char* getName() const = 0;
+    virtual ~IControlAlgorithm() {}
+};
+// ======================================================
+// 14. АЛГОРИТМ РЕГУЛИРОВАНИЯ ТЕМПЕРАТУРЫ
+// ======================================================
+class TemperatureControl : public IControlAlgorithm {
+private:
+    IActuator& fan;
+    IActuator& redLed;
+    bool fanRequested;
+public:
+    TemperatureControl(
+        IActuator& fanDevice,
+        IActuator& red
+    ) :
+        fan(fanDevice),
+        redLed(red) {
+        fanRequested = false;
+    }
+    void update(SensorManager& sensors) override {
+        float temperature;
+        float humidity;
+        bool hasTemperature =
+            sensors.getAverage(TEMPERATURE, temperature);
+        bool hasHumidity =
+            sensors.getAverage(AIR_HUMIDITY, humidity);
+        // При отсутствии температуры безопасно выключаем вентилятор
+        if (!hasTemperature) {
+            fanRequested = false;
+            fan.setState(false);
+            redLed.setState(false);
+            return;
+        }
+        // Температурное регулирование
+        if (!fanRequested && temperature >= MAX_TEMP) {
+            fanRequested = true;
+        }
+        if (fanRequested && temperature <= STOP_FAN_TEMP) {
+            fanRequested = false;
+        }
+        // При повышенной влажности также включаем вентиляцию
+        bool highHumidity =
+            hasHumidity && humidity > MAX_AIR_HUMIDITY;
+        fan.setState(fanRequested || highHumidity);
+        // Сигнализация низкой температуры
+        redLed.setState(temperature < MIN_TEMP);
+    }
+    const char* getName() const override {
+        return "TemperatureControl";
+    }
+
+
+};
+// ======================================================
+// 15. АЛГОРИТМ ПОЛИВА
+// ======================================================
+class WateringControl : public IControlAlgorithm {
+private:
+    IActuator& pump;
+    bool soilIsDry;
+public:
+    WateringControl(IActuator& pumpDevice)
+        : pump(pumpDevice) {
+        soilIsDry = false;
+    }
+    void update(SensorManager& sensors) override {
+        float moisture;
+        bool hasData =
+            sensors.getAverage(SOIL_MOISTURE, moisture);
+        // Если нет данных о почве, полив запрещён
+        if (!hasData) {
+            soilIsDry = false;
+            pump.setState(false);
+            return;
+        }
+        if (moisture < SOIL_DRY_LIMIT) {
+            soilIsDry = true;
+        }
+        if (moisture > SOIL_WET_LIMIT) {
+            soilIsDry = false;
+        }
+        pump.setState(soilIsDry);
+    }
+    const char* getName() const override {
+        return "WateringControl";
+    }
+};
+// ======================================================
+// 16. АЛГОРИТМ ОСВЕЩЕНИЯ
+// ======================================================
+class LightingControl : public IControlAlgorithm {
+private:
+    IActuator& yellowLed;
+public:
+    LightingControl(IActuator& led)
+        : yellowLed(led) {
+    }
+    void update(SensorManager& sensors) override {
+        float light;
+        bool hasData =
+            sensors.getAverage(LIGHT_LEVEL, light);
+        if (!hasData) {
+            yellowLed.setState(false);
+            return;
+        }
+        // Среднее значение 1 означает недостаток освещения
+        yellowLed.setState(light >= 0.5);
+    }
+    const char* getName() const override {
+        return "LightingControl";
+    }
+};
+// ======================================================
+// 17. ГЛАВНЫЙ КОНТРОЛЛЕР ТЕПЛИЦЫ
+// ======================================================
+class GreenhouseController {
+private:
+    SensorManager& sensors;
+    ActuatorManager& actuators;
+    static const byte MAX_ALGORITHMS = 6;
+    IControlAlgorithm* algorithms[MAX_ALGORITHMS];
+    byte algorithmCount;
+    IActuator& greenLed;
+    unsigned long lastPrintTime;
+public:
+    GreenhouseController(
+        SensorManager& sensorManager,
+        ActuatorManager& actuatorManager,
+        IActuator& green
+    ) :
+        sensors(sensorManager),
+        actuators(actuatorManager),
+        greenLed(green) {
+        algorithmCount = 0;
+        lastPrintTime = 0;
+    }
+    bool addAlgorithm(IControlAlgorithm* algorithm) {
+        if (algorithm == NULL || algorithmCount >= MAX_ALGORITHMS) {
+            return false;
+        }
+        algorithms[algorithmCount] = algorithm;
+        algorithmCount++;
+        return true;
+    }
+    void update() {
+        sensors.update();
+        // Каждый алгоритм работает независимо
+        for (byte i = 0; i < algorithmCount; i++) {
+            algorithms[i]->update(sensors);
+        }
+        actuators.update();
+        updateGreenIndicator();
+        if (millis() - lastPrintTime >= SENSOR_INTERVAL) {
+            lastPrintTime = millis();
+            printData();
+        }
+    }
+    void updateGreenIndicator() {
+        float temperature;
+        float soil;
+        float light;
+        bool normal =
+            sensors.getAverage(TEMPERATURE, temperature) &&
+            sensors.getAverage(SOIL_MOISTURE, soil) &&
+            sensors.getAverage(LIGHT_LEVEL, light);
+        if (normal) {
+            normal =
+                temperature >= MIN_TEMP &&
+                temperature <= MAX_TEMP &&
+                soil >= SOIL_DRY_LIMIT &&
+                light < 0.5;
+        }
+        greenLed.setState(normal);
+    }
+    void printData() {
+        float value;
+        Serial.println();
+        Serial.println(F("===== GREENHOUSE ====="));
+        if (sensors.getAverage(TEMPERATURE, value)) {
+            Serial.print(F("Temperature: "));
+            Serial.print(value);
+            Serial.println(F(" C"));
+        } else {
+            Serial.println(F("Temperature: NO DATA"));
+        }
+        if (sensors.getAverage(AIR_HUMIDITY, value)) {
+            Serial.print(F("Air humidity: "));
+            Serial.print(value);
+            Serial.println(F(" %"));
+        } else {
+            Serial.println(F("Air humidity: NO DATA"));
+        }
+        if (sensors.getAverage(SOIL_MOISTURE, value)) {
+            Serial.print(F("Soil moisture: "));
+            Serial.print(value);
+            Serial.println(F(" %"));
+        } else {
+            Serial.println(F("Soil moisture: NO DATA"));
+        }
+        if (sensors.getAverage(LIGHT_LEVEL, value)) {
+            Serial.print(F("Lighting: "));
+            Serial.println(value >= 0.5 ? F("DARK") : F("NORMAL"));
+        } else {
+            Serial.println(F("Lighting: NO DATA"));
+        }
+        Serial.println(F("======================"));
+    }
+    void printStatus() {
+        sensors.printSensors();
+        actuators.printActuators();
+    }
+};
+// ======================================================
+// 18. СОЗДАНИЕ ОБЪЕКТОВ
+// ======================================================
+// Датчики
+DHTSensor dhtSensor(DHT_PIN);
+SoilSensor soilSensor(SOIL_PIN);
+LightSensor lightSensor(LIGHT_PIN);
+// Актуаторы
+Fan fan(FAN_INA, FAN_INB);
+WaterPump pump(PUMP_PIN);
+Led yellowLed(YELLOW_PIN, "yellow");
+Led greenLed(GREEN_PIN, "green");
+Led redLed(RED_PIN, "red");
+// Менеджеры
+SensorManager sensorManager;
+ActuatorManager actuatorManager;
+// Алгоритмы
+TemperatureControl temperatureControl(fan, redLed);
+WateringControl wateringControl(pump);
+LightingControl lightingControl(yellowLed);
+// Главный контроллер
+GreenhouseController greenhouse(
+    sensorManager,
+    actuatorManager,
+    greenLed
+);
+// ======================================================
+// 19. РЕГИСТРАЦИЯ ОБЪЕКТОВ
+// ======================================================
+void registerComponents() {
+    sensorManager.addSensor(&dhtSensor);
+    sensorManager.addSensor(&soilSensor);
+    sensorManager.addSensor(&lightSensor);
+    actuatorManager.addActuator(&fan);
+    actuatorManager.addActuator(&pump);
+    actuatorManager.addActuator(&yellowLed);
+    actuatorManager.addActuator(&greenLed);
+    actuatorManager.addActuator(&redLed);
+    greenhouse.addAlgorithm(&temperatureControl);
+    greenhouse.addAlgorithm(&wateringControl);
+    greenhouse.addAlgorithm(&lightingControl);
+}
+// ======================================================
+// 20. КОМАНДЫ SERIAL MONITOR
+// ======================================================
+char commandBuffer[40];
+byte commandPosition = 0;
+void processCommand(char* command) {
+    char* action = strtok(command, " ");
+    char* name = strtok(NULL, " ");
+    if (action == NULL) return;
+    if (strcmp(action, "list") == 0) {
+        greenhouse.printStatus();
+        return;
+    }
+    if (name == NULL) {
+        Serial.println(F("Specify component name!"));
+        return;
+    }
+    bool state;
+    if (
+        strcmp(action, "enable") == 0 ||
+        strcmp(action, "include") == 0
+    ) {
+        state = true;
+    }
+    else if (
+        strcmp(action, "disable") == 0 ||
+        strcmp(action, "exclude") == 0
+    ) {
+        state = false;
+    }
+    else {
+        Serial.println(F("Unknown command!"));
+        return;
+    }
+    bool success = false;
+    if (
+        strcmp(action, "enable") == 0 ||
+        strcmp(action, "disable") == 0
+    ) {
+        success =
+            sensorManager.setSensorEnabled(name, state);
+        if (!success) {
+            success =
+                actuatorManager.setActuatorEnabled(name, state);
+        }
+    }
+    else {
+        success =
+            sensorManager.setSensorIncluded(name, state);
+    }
+    if (success) {
+        Serial.print(name);
+        Serial.print(F(": "));
+        Serial.println(action);
+    } else {
+        Serial.println(F("Component not found!"));
+    }
+}
+void readSerialCommands() {
+    while (Serial.available() > 0) {
+        char symbol = Serial.read();
+        if (symbol == '\n' || symbol == '\r') {
+            if (commandPosition > 0) {
+                commandBuffer[commandPosition] = '\0';
+                processCommand(commandBuffer);
+                commandPosition = 0;
+            }
+        }
+        else if (commandPosition < sizeof(commandBuffer) - 1) {
+            commandBuffer[commandPosition++] = symbol;
+        }
+    }
+}
+// ======================================================
+// 21. SETUP И LOOP
+// ======================================================
+void setup() {
+    Serial.begin(9600);
+    registerComponents();
+    Serial.println();
+    Serial.println(F("SMART GREENHOUSE STARTED"));
+    Serial.println(F("Available commands:"));
+    Serial.println(F("list"));
+    Serial.println(F("disable soil"));
+    Serial.println(F("enable soil"));
+    Serial.println(F("exclude soil"));
+    Serial.println(F("include soil"));
+    Serial.println(F("disable fan"));
+    Serial.println(F("enable fan"));
+}
+void loop() {
+    readSerialCommands();
+    greenhouse.update();
+}
