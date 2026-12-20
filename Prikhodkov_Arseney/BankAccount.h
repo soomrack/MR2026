@@ -15,7 +15,7 @@ class BankAccount{
     public:
         BankAccount(int id, int owner_id, unsigned long long balance);
         void deposit(Transaction transaction);
-        void withdraw(Transaction transaction);
+        bool withdraw(Transaction transaction);
         std::vector<Transaction>& get_transactions();
         unsigned long long get_balance();
 };

@@ -75,3 +75,7 @@ unsigned long long Employment::calculate_sick_payment(int experience){
         return 3*(salary/30);
     }
 }
+
+unsigned int get_employer_id() const {
+    return employer_id;
+}

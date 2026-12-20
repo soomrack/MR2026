@@ -1,26 +1,40 @@
 #pragma once
 #include "Person.h"
+#include "Transaction.h"
 #include <vector>
+#include <random>
+
+
+struct FinancialEvent {
+    unsigned long long amount;
+    TransactionType type;
+    TransactionCategory category;
+};
 
 
 struct EventResults{
     int passes;
-    std::vector<unsigned long long> expenses;
-    std::vector<unsigned long long> incomes;
+    std::vector<FinancialEvent> financial_events;
     bool is_dead;
 };
+
+
 class EventManager{
     private:
         std::vector<double> disease_weights;
+        double phone_broken_chance;
+        double lost_something_expensive_chanse;
+        double taxi_chase;
+        double someones_birthday_present;
+        double royalty_chanse;
+        double tradein_chanse;
+
     
     public:
-        Person person;
-        int month;
-    
-        EventManager(Person person, unsigned int month);
+        EventManager();
         void set_chances();
-        EventResults start();
-        void check_diseases();
+        EventResults start(Person& person, int month, std::mt19937& gen);
+        void check_diseases(std::mt19937& gen);
         int create_diseases(std::mt19937& gen);
         void check_random_negative_financial_events();
         void check_random_positive_financial_events();

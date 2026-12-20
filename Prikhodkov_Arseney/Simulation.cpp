@@ -1,111 +1,111 @@
 #include "Simulation.h"
 #include "Person.h"
+#include "Transaction.h"
+#include "Employment.h"
 #include <iostream>
 #include <random>
 #include <string>
 #include <vector>
+#include <map>
+#include <string>
+
 
 std::mt19937 gen(std::random_device{}());
 
-int passed = 0;
-// std::vector<int> 
 
-int RandomDisease()
-{
-    std::vector<double> weights(100);
-
-    weights[0] = 473.89;
-
-    for (int i = 1; i <= 20; i++)
-        weights[i] = 9.397-i*0.463;
-
-    for (int i = 21; i <= 60; i++)
-        weights[i] = 2.439-(i-21)*0.061;
-
-    for (int i = 61; i <= 80; i++)
-        weights[i] = 0.0699-(i-61)*0.0021;
-
-    for (int i = 81; i <= 90; i++)
-        weights[i] = 0.0204-(i-81)*0.0016;
-
-    for (int i = 91; i <= 99; i++)
-        weights[i] = 0.0164-(i-91)*0.00013;
-
-    std::discrete_distribution<int> dist(weights.begin(), weights.end());
-
-    return dist(gen);
-}
-
-Simulation::Simulation(unsigned duration, Person person, int start_month, int start_year) {
+Simulation::Simulation(unsigned duration, Person person, int  start_month = 10, int start_year = 2026){
     this->duration = duration;
     this->person = person;
-    this->month = start_month;
-    this->year = start_year;
+    this->start_month = start_month;
+    this->start_year = start_year;
+    this->event_manager;
+    this->event_results;
+    this->bank_account(0, person.passport_id, 80000)
 }
 
-void Simulation::RandomEventsChance(){
-    int Disease = RandomDisease();
-    if (1<=Disease & Disease<=20){
-        std::cout<<"Just cold never mind"<<std::endl;
-    }
-    else if (21<=Disease & Disease<=61){
-        std::cout<<"Well, it's unpleasent, you should take some days off and go to doctor"<<std::endl;
-        passed += 21;
-        std::uniform_real_distribution<double> dist(0.0, person.Jobs.size());
-    }
-    else if (61<=Disease & Disease<=80){
-        passed += 14*7;
-        std::cout<<"It's realy seriously! You should go to hospital!"<<std::endl;
-    }
-    else if (81<=Disease & Disease<=90){
-        passed += 30*7;
-        std::cout<<"F*ck! It's terrible! May be . . . May be you will die . . ."<<std::endl;
-    }
-    else if (91<=Disease & Disease<=99){
-        passed += 90*7;
-        std::cout<<"Have you already choosen your casket? Or you'll make drugs?"<<std::endl;
-    }
-    std::uniform_real_distribution<double> dist(0.0, 1.0);
-    if (dist(gen) < Disease/100){
-        std::cout<<"Game ower you die"<<std::endl;
-        duration = 0;
-        return;
-    }
-}
 
 void Simulation::step(){
-    if (month<12){month++;}
-    else if (month==12){
-        month = 1;
-        year++;
-        person.monthly_expenses *= 1.17;
+    if (start_month<12)
+    {
+        start_month++;
     }
-    Simulation::RandomEventsChance();
-    Simulation::check_money();
-    std::cout<<"На "<<month<<"."<<year<<" у "<<person.name<<" в наличии "<<person.money<<" RUB"<<std::endl;
-    passed = 0;
+    else if (start_month==12){
+        start_month = 1;
+        start_year++;
+    }
+    process_events();
+    if (!person.alive)
+        return;
+    update_people();
+    make_decisions();
+    process_economy();
+    get_command();
 }
 
-void Simulation::DesigionMake(){
-    return;
-}
 
 void Simulation::start() {
-    for (unsigned i = 0; i < duration; i++) {
-        step();
+    for (unsigned stepper = 0; stepper < duration; stepper++) {
+        if(person.is_alive) 
+            step();
     }
 }
 
-unsigned long long Simulation::check_money(){
-    if(person.age <= 22){ person.money += 20'000; }
-    person.money -= person.monthly_expenses;
-    for(auto job: person.Jobs){
-        if (job.EnDcoNtRacTYEaR > year || (job.EnDcoNtRacTYEaR == year & job.EnDcoNtRacTMOnTh >= month)){
-            std::cout<<"Начислена зарпалата: "<<job.get_salary(0)<<std::endl;
-            person.money += job.get_salary(0);
-        } else if (job.EnDcoNtRacTYEaR == year & job.EnDcoNtRacTMOnTh + 1 == month){
-            person.money += job.get_hollidays_sallary();
+
+void Simulation::process_events(){
+    event_results = event_manager.start(person, start_month, gen);
+    if (event_results.is_daed)
+        person.is_alive = false;
+}
+
+
+void Simulation::update_people(){
+
+}
+
+
+void Simulation::make_decisions(){
+
+}
+
+
+void Simulation::process_economy(){
+    for(unsigned long long transaction: event_results.financial_events){
+        Transaction transaction(0, "", person.inn, transaction.ammount, transaction.type, transaction.category, start_month, start_year)
+        if(transaction.type = income){
+            bank_account.deposit(transaction)
+        } else {
+            if(!bank_account.withdraw(transaction)){
+                std::cout << "You're bankrot" << endl;
+                people.is_alive = false;
+                return;
+            }
         }
     }
-    return 0;
+    for (Employment contract: person.contracts){
+        gross = contract.calculate_gross(person.experience, event_results.passes)
+        Employer* employer = get_employer_by_id(contract.get_employer_id());
+        if (employer != nullptr) {
+            Transaction transaction(0, employer.inn, person.inn, gross, income, salary, start_month, start_year)
+            bank_account.deposit(transaction)
+        }
+        else{
+            std::cout << "WTF?" << std::endl;
+        }
+    }
+}
+
+
+void Simulation::get_command(){
+
+}
+
+
+const Employer* Simulation::get_employer_by_id(unsigned int id){
+    for (const auto& employer : person.employers) {
+        if (employer.get_id() == id) {
+            return &employer;
+        }
+    }
+
+    return nullptr;
 }

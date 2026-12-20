@@ -1,5 +1,6 @@
 #include "Simulation.h"
 #include "Person.h"
+#include "Transaction.h"
 #include <iostream>
 #include <random>
 #include <string>
@@ -11,12 +12,10 @@ std::mt19937 gen(std::random_device{}());
 
 int passes;
 bool is_dead = false;
-std::vector<unsigned long long> expenses;
-std::vector<unsigned long long> incomes;
+std::vector<FinancialEvent> financial_events;
 
-EventManager::EventManager(Person person, unsigned int month){
-    this->person = person;
-    this->month = month;
+EventManager::EventManager(){
+    set_chances();
 }
 
 void EventManager::set_chances()
@@ -48,12 +47,12 @@ void EventManager::set_chances()
     tradein_chanse = 0.5;
 }
 
-EventResults start(){
+EventResults EventManager::start(Person& person, int month, std::mt19937& gen){
     passes = 0;
     incomes.clear();
     expenses.clear();
     EventResults results;
-    check_diseases();
+    check_diseases(gen);
     check_random_negative_financial_events();
     check_random_positive_financial_events();
     check_scheduled_financial_events();
@@ -77,10 +76,10 @@ int EventManager::create_diseases(std::mt19937& gen)
     return dist(gen);
 }
 
-void EventManager::check_diseases()
+void EventManager::check_diseases(std::mt19937& gen)
 {
     
-    int dist = create_diseases(gen);
+    int disease = create_diseases(gen);
     if (disease == 0)
         passes = 0;
 
@@ -124,15 +123,15 @@ void EventManager::check_diseases()
 void EventManager::check_scheduled_financial_events(){
     if (month == 6 || month == 10 || month == 3){
        cout<<"You have conduct classes"<<endl;
-       incomes.push_back(17 000);
+       financial_events.push_back({20000, income, salary});
     }
     if (month == 1){
         cout<<"You have new year present"<<endl;
-        incomes.push_back(5 000);
+        financial_events.push_back({5000, income, gift});
     }
     if (month == 6){
         cout<<"You have birthday present"<<endl;
-        incomes.push_back(5 000);
+        financial_events.push_back({5000, income, gift});
     }
 }
 
@@ -140,23 +139,23 @@ void EventManager::check_scheduled_financial_events(){
 void EventManager::check_random_negative_financial_events(){
     if (std::uniform_real_distribution<double>(0.0, 1.0)(gen) < phone_broken_chance) {
         cout << "Your phone was broken" << endl;
-        expenses.push_back(16 000);
+        financial_events.push_back({16000, expense, other});
     }
     if (std::uniform_real_distribution<double>(0.0, 1.0)(gen) < lost_something_expensive_chanse) {
         cout << "You lost something expensive" << endl;
-        expenses.push_back(3 000);
+        financial_events.push_back({3000, expense, other});
     }
     if (passes!=0){
         cout << "Your need to buy some pills" << endl;
-        expenses.push_back(passes * 100);
+        financial_events.push_back({passes*100, expense, medicine});
     }
     if (std::uniform_real_distribution<double>(0.0, 1.0)(gen) < taxi_chase) {
         cout << "Your should go buy taxy" << endl;
-        expenses.push_back(1 000);
+        financial_events.push_back({1000, expense, transport});
     }
     if (std::uniform_real_distribution<double>(0.0, 1.0)(gen) < someones_birthday_present) {
         cout << "Your should buy present forsomeone's birthday" << endl;
-        expenses.push_back(2 000);
+        financial_events.push_back({2000, expense, gift});
     }
 }
 
@@ -164,11 +163,11 @@ void EventManager::check_random_negative_financial_events(){
 void EventManager::check_random_positive_financial_events(){
     if (std::uniform_real_distribution<double>(0.0, 1.0)(gen) < royalty_chanse) {
         cout << "Your take royalty from your projects" << endl;
-        incomes.push_back(5 000);
+        financial_events.push_back({5000, income, royalty});
     }
     if (std::uniform_real_distribution<double>(0.0, 1.0)(gen) < tradein_chanse) {
         cout << "You have some trading profit" << endl;
-        incomes.push_back(1 000);
+        financial_events.push_back({1000, income, trading});
     }
 }
 

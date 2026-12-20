@@ -30,4 +30,5 @@ class Employment{
         void set_salary(unsigned long long sellary);
         void set_bonus_chance(double chance_bonus);
         unsigned long long calculate_sick_payment(int experience);
+        int unsigned int get_employer_id();
 }
