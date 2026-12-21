@@ -31,6 +31,7 @@ class EventManager{
         double royalty_chanse;
         double tradein_chanse;
         EventResults results;
+        bool is_in_relationship = false;
 
     
     public:
@@ -48,4 +49,12 @@ class EventManager{
         void check_scheduled_financial_events();
         void check_career_events();
         void check_suicide(std::mt19937& gen);
+
+        void check_self_development_events(std::mt19937& gen);
+        void check_household_events(std::mt19937& gen);
+        void check_relationship_events(std::mt19937& gen);
+        void check_relaxation_events(std::mt19937& gen);
+        void check_social_events(std::mt19937& gen);
+
+        void check_accidents(std::mt19937& gen);
 };

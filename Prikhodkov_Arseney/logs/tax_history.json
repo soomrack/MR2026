@@ -3,10 +3,152 @@
         "deduction_amount": 0,
         "deductions": [],
         "is_closed": true,
-        "refund": 18446743795585128099,
-        "tax_after_deduction": 2139418642448,
-        "tax_withheld": 1,
-        "taxable_income": 2139418642448,
+        "refund": 2883577,
+        "tax_after_deduction": 72,
+        "tax_withheld": 2883586,
+        "taxable_income": 72,
         "year": 2026
+    },
+    {
+        "deduction_amount": 6076,
+        "deductions": [
+            {
+                "amount": 3038,
+                "id": 0,
+                "is_used": false,
+                "month": 11,
+                "type": "sport",
+                "year": 2026
+            },
+            {
+                "amount": 3038,
+                "id": 1,
+                "is_used": false,
+                "month": 12,
+                "type": "sport",
+                "year": 2026
+            }
+        ],
+        "is_closed": true,
+        "refund": 790,
+        "tax_after_deduction": 39924,
+        "tax_withheld": 5980,
+        "taxable_income": 46000,
+        "year": 2027
+    },
+    {
+        "deduction_amount": 38956,
+        "deductions": [
+            {
+                "amount": 3038,
+                "id": 2,
+                "is_used": false,
+                "month": 1,
+                "type": "sport",
+                "year": 2027
+            },
+            {
+                "amount": 3038,
+                "id": 3,
+                "is_used": false,
+                "month": 2,
+                "type": "sport",
+                "year": 2027
+            },
+            {
+                "amount": 3038,
+                "id": 4,
+                "is_used": false,
+                "month": 3,
+                "type": "sport",
+                "year": 2027
+            },
+            {
+                "amount": 2500,
+                "id": 5,
+                "is_used": false,
+                "month": 4,
+                "type": "medical",
+                "year": 2027
+            },
+            {
+                "amount": 3038,
+                "id": 6,
+                "is_used": false,
+                "month": 4,
+                "type": "sport",
+                "year": 2027
+            },
+            {
+                "amount": 3038,
+                "id": 7,
+                "is_used": false,
+                "month": 5,
+                "type": "sport",
+                "year": 2027
+            },
+            {
+                "amount": 3038,
+                "id": 8,
+                "is_used": false,
+                "month": 6,
+                "type": "sport",
+                "year": 2027
+            },
+            {
+                "amount": 3038,
+                "id": 9,
+                "is_used": false,
+                "month": 7,
+                "type": "sport",
+                "year": 2027
+            },
+            {
+                "amount": 3038,
+                "id": 10,
+                "is_used": false,
+                "month": 8,
+                "type": "sport",
+                "year": 2027
+            },
+            {
+                "amount": 3038,
+                "id": 11,
+                "is_used": false,
+                "month": 9,
+                "type": "sport",
+                "year": 2027
+            },
+            {
+                "amount": 3038,
+                "id": 12,
+                "is_used": false,
+                "month": 10,
+                "type": "sport",
+                "year": 2027
+            },
+            {
+                "amount": 3038,
+                "id": 13,
+                "is_used": false,
+                "month": 11,
+                "type": "sport",
+                "year": 2027
+            },
+            {
+                "amount": 3038,
+                "id": 14,
+                "is_used": false,
+                "month": 12,
+                "type": "sport",
+                "year": 2027
+            }
+        ],
+        "is_closed": true,
+        "refund": 5064,
+        "tax_after_deduction": 296908,
+        "tax_withheld": 43662,
+        "taxable_income": 335864,
+        "year": 2028
     }
 ]
