@@ -3,6 +3,7 @@
 #include <vector>
 #include "Employment.h"
 #include "Employer.h"
+#include "Expense.h"
 
 class Person {
 public:
@@ -15,11 +16,11 @@ public:
     double relationship_chance;
     double free_week_time;
     double deth_chance;
-    unsigned long long monthly_expenses;
     int experience;
     double suicide_chance;
     std::vector<Employment> contracts;
     std::vector<Employer> employers;
+    std::vector<Expense> expenses;
     std::string INN;
     int BankID;
 };

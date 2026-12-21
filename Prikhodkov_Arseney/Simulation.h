@@ -3,12 +3,14 @@
 #include "EventManager.h"
 #include "BankAccount.h"
 #include "Logger.h"
+#include "TaxSystem.h"
 
 class Simulation{
     private:
         EventManager event_manager;
         EventResults event_results;
         BankAccount bank_account;
+        TaxSystem system;
         Logger logger;
 
 
@@ -26,8 +28,6 @@ class Simulation{
         void update_people();
         void make_decisions();
         void process_economy();
-        // void get_person_by_id();
         void get_command();
-        // const Employer* get_employer_by_id(unsigned int id);
         void logging();
 };

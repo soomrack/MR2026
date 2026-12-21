@@ -9,6 +9,8 @@ enum class TransactionCategory {
     transport,
     food,
     medicine,
+    entertainment,
+    sport,
     other
 };
 
