@@ -1,4 +1,10 @@
 #pragma once
+#include <vector>
+#include <string>
+#include "Transaction.h"
+#include "Person.h"
+#include "BankAccount.h"
+#include "EventManager.h"
 
 class Logger {
 public:
@@ -15,5 +21,8 @@ public:
         int year
     );
 
-    void log_transaction(const Transaction& transaction);
+    void log_transaction(const std::vector<Transaction>& transactions);
+    void log_comments(std::vector<std::string>& messages);
+    void clear_comments();
+    void clear_simulation_logs();
 };

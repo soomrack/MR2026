@@ -2,6 +2,7 @@
 #include "Person.h"
 #include "Transaction.h"
 #include "Employment.h"
+#include "EventManager.h"
 #include <iostream>
 #include <random>
 #include <string>
@@ -13,37 +14,51 @@
 std::mt19937 gen(std::random_device{}());
 
 
-Simulation::Simulation(unsigned duration, Person person, int  start_month = 10, int start_year = 2026){
+Simulation::Simulation(unsigned duration, Person person, int start_month, int start_year)
+  : event_manager(),
+    event_results(),
+    bank_account(0, person.passport_id, 80000),
+    logger()
+{
     this->duration = duration;
     this->person = person;
-    this->start_month = start_month;
-    this->start_year = start_year;
-    this->event_manager;
-    this->event_results;
-    this->bank_account(0, person.passport_id, 80000)
+    this->month = start_month;
+    this->year = start_year;
 }
 
 
 void Simulation::step(){
-    if (start_month<12)
+    if (month<12)
     {
-        start_month++;
+        month++;
     }
-    else if (start_month==12){
-        start_month = 1;
-        start_year++;
+    else if (month==12){
+        month = 1;
+        year++;
     }
+    event_results.messages.clear();
     process_events();
-    if (!person.alive)
+
+    event_results.messages.insert(
+        event_results.messages.begin(),
+        "############" + std::to_string(month) +
+        "-" + std::to_string(year) + "############"
+    );
+    if (!person.is_alive)
+    {
+        logging();
         return;
+    }
     update_people();
     make_decisions();
     process_economy();
-    get_command();
+    logging();
 }
 
 
 void Simulation::start() {
+    logger.clear_comments();
+    logger.clear_simulation_logs();
     for (unsigned stepper = 0; stepper < duration; stepper++) {
         if(person.is_alive) 
             step();
@@ -52,8 +67,8 @@ void Simulation::start() {
 
 
 void Simulation::process_events(){
-    event_results = event_manager.start(person, start_month, gen);
-    if (event_results.is_daed)
+    this->event_results = event_manager.start(person, month, year, gen);
+    if (event_results.is_dead)
         person.is_alive = false;
 }
 
@@ -69,27 +84,39 @@ void Simulation::make_decisions(){
 
 
 void Simulation::process_economy(){
-    for(unsigned long long transaction: event_results.financial_events){
-        Transaction transaction(0, "", person.inn, transaction.ammount, transaction.type, transaction.category, start_month, start_year)
-        if(transaction.type = income){
-            bank_account.deposit(transaction)
+    for(FinancialEvent& event: event_results.financial_events){
+        Transaction transaction(0, "", person.INN, event.amount, event.type, event.category, month, year);
+        if(transaction.type == TransactionType::income){
+            bank_account.deposit(transaction);
         } else {
             if(!bank_account.withdraw(transaction)){
-                std::cout << "You're bankrot" << endl;
-                people.is_alive = false;
+                event_results.messages.push_back(
+                    "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+                    "You're bankrot"
+                );
+                person.is_alive = false;
+                logging();
                 return;
             }
         }
     }
     for (Employment contract: person.contracts){
-        gross = contract.calculate_gross(person.experience, event_results.passes)
-        Employer* employer = get_employer_by_id(contract.get_employer_id());
-        if (employer != nullptr) {
-            Transaction transaction(0, employer.inn, person.inn, gross, income, salary, start_month, start_year)
-            bank_account.deposit(transaction)
+        unsigned long long gross = contract.calculate_gross(person.experience, event_results.passes, gen);
+        std::string employer_inn = "";
+        for (const auto& employer : person.employers) {
+        if (employer.id == contract.get_employer_id()) {
+            employer_inn = employer.inn;
+        }
+        if (!employer_inn.empty()) {
+            Transaction transaction(0, employer_inn, person.INN, gross, TransactionType::income, TransactionCategory::salary, month, year);
+            bank_account.deposit(transaction);
         }
         else{
-            std::cout << "WTF?" << std::endl;
+            event_results.messages.push_back(
+                    "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+                    "WTF?"
+                );
+            }
         }
     }
 }
@@ -100,12 +127,9 @@ void Simulation::get_command(){
 }
 
 
-const Employer* Simulation::get_employer_by_id(unsigned int id){
-    for (const auto& employer : person.employers) {
-        if (employer.get_id() == id) {
-            return &employer;
-        }
-    }
-
-    return nullptr;
+void Simulation::logging(){
+    logger.log_person_state(person, bank_account, month, year);
+    logger.log_step(event_results, month,year);
+    logger.log_transaction(bank_account.get_transactions());
+    logger.log_comments(event_results.messages);
 }

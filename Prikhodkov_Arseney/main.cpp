@@ -1,4 +1,3 @@
-#include <stdio.h>
 #include <string>
 #include <vector>
 #include "Person.h"
@@ -9,18 +8,21 @@ using RUB = unsigned long long;
 
 int main()
 {
-    Employer teacher(5, 2027, 20'000, 6);
+    Employer liceum{0, "000 000 000 001"};
+    Employment teacher(0, 0, 0, 20000, 0, 12, 6, 2026, 2027, true);
 
     Person person;
     person.name = "Arseney";
+    person.passport_id = 0;
     person.age = 20;
-    person.money = 10'000;
-    person.monthly_expenses = 20'000;
     person.deth_chance = 0.001;
     person.suicide_chance = 0.001;
-    person.Jobs.push_back(teacher);
+    person.experience = 7;
+    person.contracts.push_back(teacher);
+    person.employers.push_back(liceum);
     person.is_alive = true;
-
+    person.INN  = "100 000 000 000";
+    person.BankID = 0;
     Simulation sim(12, person);
     sim.start();
     

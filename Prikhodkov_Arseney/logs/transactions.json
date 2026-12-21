@@ -1,0 +1,182 @@
+[
+    {
+        "amount": 1000,
+        "category": "trading",
+        "id": 0,
+        "month": 11,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2026
+    },
+    {
+        "amount": 20000,
+        "category": "salary",
+        "id": 0,
+        "month": 11,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "000 000 000 001",
+        "type": "income",
+        "year": 2026
+    },
+    {
+        "amount": 16000,
+        "category": "other",
+        "id": 3,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2026
+    },
+    {
+        "amount": 2000,
+        "category": "gift",
+        "id": 4,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2026
+    },
+    {
+        "amount": 5000,
+        "category": "royalty",
+        "id": 0,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2026
+    },
+    {
+        "amount": 1000,
+        "category": "trading",
+        "id": 0,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2026
+    },
+    {
+        "amount": 20000,
+        "category": "salary",
+        "id": 0,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "000 000 000 001",
+        "type": "income",
+        "year": 2026
+    },
+    {
+        "amount": 5000,
+        "category": "royalty",
+        "id": 0,
+        "month": 1,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 1000,
+        "category": "trading",
+        "id": 0,
+        "month": 1,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 5000,
+        "category": "gift",
+        "id": 0,
+        "month": 1,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 20000,
+        "category": "salary",
+        "id": 0,
+        "month": 1,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "000 000 000 001",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 16000,
+        "category": "other",
+        "id": 12,
+        "month": 2,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 3000,
+        "category": "other",
+        "id": 13,
+        "month": 2,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1000,
+        "category": "transport",
+        "id": 14,
+        "month": 2,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 20000,
+        "category": "salary",
+        "id": 0,
+        "month": 2,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "000 000 000 001",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 20000,
+        "category": "salary",
+        "id": 0,
+        "month": 3,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 20000,
+        "category": "salary",
+        "id": 0,
+        "month": 3,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "000 000 000 001",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 20000,
+        "category": "salary",
+        "id": 0,
+        "month": 4,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "000 000 000 001",
+        "type": "income",
+        "year": 2027
+    }
+]

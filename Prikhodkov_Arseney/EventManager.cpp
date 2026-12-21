@@ -5,16 +5,15 @@
 #include <random>
 #include <string>
 #include <vector>
-#include <map>
 #include <string>
-
-std::mt19937 gen(std::random_device{}());
 
 int passes;
 bool is_dead = false;
 std::vector<FinancialEvent> financial_events;
 
-EventManager::EventManager(){
+EventManager::EventManager()
+    : results()
+{
     set_chances();
 }
 
@@ -47,20 +46,22 @@ void EventManager::set_chances()
     tradein_chanse = 0.5;
 }
 
-EventResults EventManager::start(Person& person, int month, std::mt19937& gen){
+EventResults EventManager::start(Person& person, int month, int year, std::mt19937& gen)
+{
+    this->person = person;
+    this->month = month;
+    this->year = year;
     passes = 0;
-    incomes.clear();
-    expenses.clear();
-    EventResults results;
+    financial_events.clear();
+    results.messages.clear();
     check_diseases(gen);
-    check_random_negative_financial_events();
-    check_random_positive_financial_events();
+    check_random_negative_financial_events(gen);
+    check_random_positive_financial_events(gen);
     check_scheduled_financial_events();
     check_career_events();
-    check_suicide();
+    check_suicide(gen);
     results.passes = passes;
-    results.expenses = expenses;
-    results.incomes = incomes;
+    results.financial_events = financial_events;
     results.is_dead = is_dead;
     return results;
 }
@@ -83,38 +84,54 @@ void EventManager::check_diseases(std::mt19937& gen)
     if (disease == 0)
         passes = 0;
 
-    if (disease <= 20)
-    {
-        std::cout << "Just cold, never mind" << std::endl;
+    else if (disease <= 20)
+    {   
+        results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "Just cold, never mind"
+        );
         passes = 0;
     }
     else if (disease <= 60)
-    {
-        std::cout << "You should take some days off and go to doctor"
-                  << std::endl;
+    {   
+        results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "You should take some days off and go to doctor"
+        );
         passes = 3;
     }
     else if (disease <= 80)
-    {
-        std::cout << "You should go to hospital!" << std::endl;
+    {   
+        results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "You should go to hospital!"
+        );
         passes = 14;
     }
     else if (disease <= 90)
-    {
-        std::cout << "Maybe you will die..." << std::endl;
+    {   
+        results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "Maybe you will die..."
+        );
         passes = 30;
     }
     else
     {
-        std::cout << "This is extremely serious!" << std::endl;
-        passes = 90;
+        results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "This is extremely serious!"
+        );
     }
 
     std::uniform_real_distribution<double> death_dist(0.0, 1.0);
 
     if (death_dist(gen) < disease / 100.0)
-    {
-        std::cout << "Game over, you die" << std::endl;
+    {   
+        results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "Game over, you die"
+        );
         is_dead = true;
     }
 }
@@ -122,52 +139,83 @@ void EventManager::check_diseases(std::mt19937& gen)
 
 void EventManager::check_scheduled_financial_events(){
     if (month == 6 || month == 10 || month == 3){
-       cout<<"You have conduct classes"<<endl;
-       financial_events.push_back({20000, income, salary});
+        results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "You have conduct classes"
+        );
+       financial_events.push_back({20000, TransactionType::income, TransactionCategory::salary});
     }
     if (month == 1){
-        cout<<"You have new year present"<<endl;
-        financial_events.push_back({5000, income, gift});
+        results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "You have new year present"
+        );
+        financial_events.push_back({5000, TransactionType::income, TransactionCategory::gift});
     }
     if (month == 6){
-        cout<<"You have birthday present"<<endl;
-        financial_events.push_back({5000, income, gift});
+        results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "You have birthday present"
+        );
+        financial_events.push_back({5000, TransactionType::income, TransactionCategory::gift});
     }
 }
 
 
-void EventManager::check_random_negative_financial_events(){
+void EventManager::check_random_negative_financial_events(std::mt19937& gen){
     if (std::uniform_real_distribution<double>(0.0, 1.0)(gen) < phone_broken_chance) {
-        cout << "Your phone was broken" << endl;
-        financial_events.push_back({16000, expense, other});
+        results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "Your phone was broken"
+        );
+        financial_events.push_back({16000, TransactionType::expense, TransactionCategory::other});
     }
     if (std::uniform_real_distribution<double>(0.0, 1.0)(gen) < lost_something_expensive_chanse) {
-        cout << "You lost something expensive" << endl;
-        financial_events.push_back({3000, expense, other});
+        results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "You lost something expensive"
+        );
+        financial_events.push_back({3000, TransactionType::expense, TransactionCategory::other});
     }
     if (passes!=0){
-        cout << "Your need to buy some pills" << endl;
-        financial_events.push_back({passes*100, expense, medicine});
+        results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "You need to buy some pills"
+        );
+        unsigned long long lpasses = passes;
+        financial_events.push_back({lpasses*100, TransactionType::expense, TransactionCategory::medicine});
     }
     if (std::uniform_real_distribution<double>(0.0, 1.0)(gen) < taxi_chase) {
-        cout << "Your should go buy taxy" << endl;
-        financial_events.push_back({1000, expense, transport});
+        results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "You should go buy taxy"
+        );
+        financial_events.push_back({1000, TransactionType::expense, TransactionCategory::transport});
     }
     if (std::uniform_real_distribution<double>(0.0, 1.0)(gen) < someones_birthday_present) {
-        cout << "Your should buy present forsomeone's birthday" << endl;
-        financial_events.push_back({2000, expense, gift});
+        results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "You should buy present forsomeone's birthday"
+        );
+        financial_events.push_back({2000, TransactionType::expense, TransactionCategory::gift});
     }
 }
 
 
-void EventManager::check_random_positive_financial_events(){
+void EventManager::check_random_positive_financial_events(std::mt19937& gen){
     if (std::uniform_real_distribution<double>(0.0, 1.0)(gen) < royalty_chanse) {
-        cout << "Your take royalty from your projects" << endl;
-        financial_events.push_back({5000, income, royalty});
+        results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "You take royalty from your projects"
+        );
+        financial_events.push_back({5000, TransactionType::income, TransactionCategory::royalty});
     }
     if (std::uniform_real_distribution<double>(0.0, 1.0)(gen) < tradein_chanse) {
-        cout << "You have some trading profit" << endl;
-        financial_events.push_back({1000, income, trading});
+        results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "You have some trading profit"
+        );
+        financial_events.push_back({1000, TransactionType::income, TransactionCategory::trading});
     }
 }
 
@@ -177,19 +225,28 @@ void EventManager::check_career_events(){
 }
 
 
-void EventManager::check_suicide(){
+void EventManager::check_suicide(std::mt19937& gen){
     if (month == 1){
         if (std::uniform_real_distribution<double>(0.0, 1.0)(gen) < person.suicide_chance + 0.2){
-            cout << "You have commited suicide" << endl;
+            results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "You have commited suicide"
+            );
             is_dead = true;
         }
     } else if( month == 5){
         if (std::uniform_real_distribution<double>(0.0, 1.0)(gen) < person.suicide_chance + 0.5){
-            cout << "You have commited suicide" << endl;
+            results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "You have commited suicide"
+            );
             is_dead = true;
         }
     } else if (std::uniform_real_distribution<double>(0.0, 1.0)(gen) < person.suicide_chance){
-            cout << "You have commited suicide" << endl;
+            results.messages.push_back(
+            "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+            "You have commited suicide"
+            );
             is_dead= true;
         }
 }

@@ -2,6 +2,7 @@
 #include "Person.h"
 #include "Transaction.h"
 #include <vector>
+#include <string>
 #include <random>
 
 
@@ -16,6 +17,7 @@ struct EventResults{
     int passes;
     std::vector<FinancialEvent> financial_events;
     bool is_dead;
+    std::vector<std::string> messages;
 };
 
 
@@ -28,17 +30,22 @@ class EventManager{
         double someones_birthday_present;
         double royalty_chanse;
         double tradein_chanse;
+        EventResults results;
 
     
     public:
+        Person person;
+        int month;
+        int year;
+
         EventManager();
         void set_chances();
-        EventResults start(Person& person, int month, std::mt19937& gen);
+        EventResults start(Person& person, int month, int year, std::mt19937& gen);
         void check_diseases(std::mt19937& gen);
         int create_diseases(std::mt19937& gen);
-        void check_random_negative_financial_events();
-        void check_random_positive_financial_events();
+        void check_random_negative_financial_events(std::mt19937& gen);
+        void check_random_positive_financial_events(std::mt19937& gen);
         void check_scheduled_financial_events();
         void check_career_events();
-        void check_suicide();
+        void check_suicide(std::mt19937& gen);
 };

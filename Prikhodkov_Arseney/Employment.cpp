@@ -1,13 +1,11 @@
 #include "Employment.h"
-
-
-std::mt19937 gen(std::random_device{}());
+#include <random>
 
 
 Employment::Employment(unsigned int id, unsigned int person_id, unsigned int employer_id,
                     unsigned long long salary,  double chance_bonus, unsigned int start_month, 
                     unsigned int end_month, unsigned int start_year, unsigned int end_year,
-                    bool is_available, bool were_sicked)
+                    bool is_available)
 {
     this->id = id;
     this->person_id = person_id;
@@ -19,20 +17,19 @@ Employment::Employment(unsigned int id, unsigned int person_id, unsigned int emp
     this->end_year = end_year;
     this->is_available = is_available;
     this->chance_bonus = chance_bonus;
-    this->were_sicked = were_sicked;
 }
 
 
-unsigned long long Employment::calculate_gross(int experience, int passes){
+unsigned long long Employment::calculate_gross(int experience, int passes, std::mt19937& gen){
     double is_bonus = std::uniform_real_distribution<double>(0.0, 1.0)(gen);
     unsigned long long bonus = 0;
 
     if (is_bonus < chance_bonus){
-        bonus = is_bonus*10 000;
+        bonus = is_bonus*10000;
     }
 
     unsigned long long sicked_payment = 0;
-    if(were_sicked){
+    if(passes > 0){
         sicked_payment = calculate_sick_payment(experience);
         return salary*(30-passes)/30 + bonus + sicked_payment;
     }
@@ -76,6 +73,6 @@ unsigned long long Employment::calculate_sick_payment(int experience){
     }
 }
 
-unsigned int get_employer_id() const {
+int Employment::get_employer_id(){
     return employer_id;
 }

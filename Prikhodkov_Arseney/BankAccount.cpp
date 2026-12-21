@@ -1,12 +1,13 @@
 #include "BankAccount.h"
 #include "Transaction.h"
-
+#include <vector>
 
 BankAccount::BankAccount(int id, int owner_id, unsigned long long balance)
 {
     this->id = id;
     this->owner_id = owner_id;
     this->balance = balance;
+    this->last_transaction_id = 0;
 }
 
 
@@ -20,22 +21,20 @@ void BankAccount::deposit(Transaction transaction){
 
 
 bool BankAccount::withdraw(Transaction transaction){
-    if (transaction.type != TransactionType::expense)
-        return;
     if (transaction.ammount > balance)
-        return false
+        return false;
     this->balance -= transaction.ammount;
-    this->transactions.push_back(transaction);
     transaction.id = ++last_transaction_id;
-    return true
+    this->transactions.push_back(transaction);
+    return true;
 }
 
 
-std::vector<Transaction> BankAccount::get_transactions(){
+std::vector<Transaction>& BankAccount::get_transactions() {
     return transactions;
 }
 
 
-unsigned long long BankAccount::get_balance(){
+unsigned long long BankAccount::get_balance() const{
     return balance;
 }

@@ -29,6 +29,6 @@ struct Transaction{
     int month;
     int year;
 
-    Transaction(int id, int sender_inn, int reciever_inn, unsigned long long ammount,
+    Transaction(int id, std::string sender_inn, std::string reciever_inn, unsigned long long amount,
                 TransactionType type, TransactionCategory category, int month, int year);
 };

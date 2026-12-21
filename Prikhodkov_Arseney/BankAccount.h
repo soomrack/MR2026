@@ -9,7 +9,7 @@ class BankAccount{
         unsigned long long balance;
         int id;
         int owner_id;
-        int last_transaction_id = 0;
+        int last_transaction_id;
 
 
     public:
@@ -17,5 +17,5 @@ class BankAccount{
         void deposit(Transaction transaction);
         bool withdraw(Transaction transaction);
         std::vector<Transaction>& get_transactions();
-        unsigned long long get_balance();
+        unsigned long long get_balance() const;
 };
