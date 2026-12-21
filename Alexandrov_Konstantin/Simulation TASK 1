@@ -47,10 +47,36 @@ struct Banks {
 
 struct Tax {
 	Percent ndfl_rate;
-	RUB     ndfl_paid;
-	RUB     deduction;
-	RUB     transport_tax;
+	RUB ndfl_paid;
+	RUB deduction;
+	RUB transport_tax;
+	RUB year_base;              
+	RUB year_ndfl_paid;         
+	RUB prev_year_ndfl;         
+	RUB health_expense_year;   
+	RUB prev_health_expense;    
+	RUB year_interest_paid;     
+	RUB prev_interest_paid;     
+	RUB property_body_left;    
+	RUB property_mortage_left; 
+	RUB health_max_tax;
+	RUB expensive_health_year;     
+	RUB prev_expensive_health;      
+	RUB year_ndfl_step1;        // 13 % с начала года
+	RUB year_ndfl_step2;        // 15 % с начала года
+	RUB year_ndfl_step3;        // 18 % с начала года
+	RUB year_ndfl_step4;        // 20 % с начала года
+	RUB year_ndfl_step5;        // 22 % с начала года
+      
+	RUB prev_year_base;         
+
+	RUB prev_ndfl_step1;        
+	RUB prev_ndfl_step2;        
+	RUB prev_ndfl_step3;        
+	RUB prev_ndfl_step4;        
+	RUB prev_ndfl_step5;        
 };
+	
 
 struct Pet {
 	Exist pet_alive;
@@ -60,23 +86,23 @@ struct Pet {
 
 struct PVZ {
 	Exist active;
-	RUB start_cost;            // 160'800
-	RUB monthly_rent;          // 80'000
-	RUB monthly_utilities;     // 8'000
-	RUB monthly_salary;        // 0
-	RUB turnover_items;        // штуки, rand_rub(3'000'000, 5'000'000)
-	RUB turnover_rub;          // рубли, rand_rub(5'000'000, 8'000'000)
-	Percent tariff;            // 0.07
-	RUB returns_income;        // 5% штук * 15
-	RUB extra_income;          // 0
-	RUB support_monthly;       // 735'000
-	int support_months_left;   // 12
-	int support_guaranteed;    // 2
-	RUB support_total;         // всего получено
-	Percent tax_rate;          // 0.06
-	RUB profit_total;          // всего прибыли
-	RUB monthly_profit;        // прибыль за месяц
-	RUB min_turnover_items;    // 3'500'000
+	RUB start_cost;            
+	RUB monthly_rent;          
+	RUB monthly_utilities;     
+	RUB monthly_salary;        
+	RUB turnover_items;        
+	RUB turnover_rub;          
+	Percent tariff;           
+	RUB returns_income;        
+	RUB extra_income;          
+	RUB support_monthly;       
+	int support_months_left;   
+	int support_guaranteed;    
+	RUB support_total;        
+	Percent tax_rate;          
+	RUB profit_total;         
+	RUB monthly_profit;       
+	RUB min_turnover_items;   
 };
 
 struct Person {
@@ -151,9 +177,12 @@ void alice_init() {
 	alice.mood = 1.00;
 	alice.pet.pet_alive = false;
 	alice.pet.pet_YO = 0;
-	alice.tax.ndfl_rate = 0.13;
 	alice.tax.ndfl_paid = 0;
 	alice.tax.deduction = 0;
+	alice.tax.year_base = 0;
+	alice.tax.health_max_tax = 150'000;
+	alice.tax.property_mortage_left = 3'000'000;
+	alice.tax.property_body_left = 2'000'000;
 	alice.dead = false;
 	alice.depression = false;
 	alice.relationship = false;
@@ -368,9 +397,108 @@ void alice_deposit_reserve(RUB total) {
 	}
 }
 
+void calc_ndfl() {
+
+	RUB base = alice.tax.year_base + alice.salary;
+
+	RUB deposit_income = alice.bank.Alfa_deposit_rate * alice.bank.Alfa_deposit / 12
+		+ alice.bank.BSPB_deposit_rate * alice.bank.BSPB_deposit / 12;
+	RUB deposit_exempt = 1'000'000 * alice.bank.CB_key_rate / 12;
+
+	if (deposit_income > deposit_exempt) {
+		base += deposit_income - deposit_exempt;
+	}
+
+	RUB step1_limit = 2'400'000;
+	RUB step2_limit = 5'000'000;
+	RUB step3_limit = 20'000'000;
+	RUB step4_limit = 50'000'000;
+
+	RUB base_in_step1 = 0;  // 13 %
+	RUB base_in_step2 = 0;  // 15 %
+	RUB base_in_step3 = 0;  // 18 %
+	RUB base_in_step4 = 0;  // 20 %
+	RUB base_in_step5 = 0;  // 22 %
+
+
+	if (base <= step1_limit) {
+		base_in_step1 = base;
+		alice.tax.year_ndfl_step1 += base_in_step1 * 13 / 100;
+	}
+	else {
+		base_in_step1 = step1_limit;
+		alice.tax.year_ndfl_step1 += base_in_step1 * 13 / 100;
+	}
+
+	if (base > step1_limit) {
+		if (base <= step2_limit) {
+			base_in_step2 = base - step1_limit;
+			alice.tax.year_ndfl_step2 += base_in_step2 * 15 / 100;
+		}
+		else {
+			base_in_step2 = step2_limit - step1_limit;
+			alice.tax.year_ndfl_step2 += base_in_step2 * 15 / 100;
+		}
+	}
+
+	if (base > step2_limit) {
+		if (base <= step3_limit) {
+			base_in_step3 = base - step2_limit;
+			alice.tax.year_ndfl_step3 += base_in_step3 * 18 / 100;
+		}
+		else {
+			base_in_step3 = step3_limit - step2_limit;
+			alice.tax.year_ndfl_step3 += base_in_step3 * 18 / 100;
+		}
+	}
+
+	if (base > step3_limit) {
+		if (base <= step4_limit) {
+			base_in_step4 = base - step3_limit;
+			alice.tax.year_ndfl_step4 += base_in_step4 * 20 / 100;
+		}
+		else {
+			base_in_step4 = step4_limit - step3_limit;
+			alice.tax.year_ndfl_step4 += base_in_step4 * 20 / 100;
+		}
+	}
+
+	if (base > step4_limit) {
+		base_in_step5 = base - step4_limit;
+		alice.tax.year_ndfl_step5 += base_in_step5 * 22 / 100;
+	}
+
+	RUB tax = base_in_step1 * 13 / 100
+		+ base_in_step2 * 15 / 100
+		+ base_in_step3 * 18 / 100
+		+ base_in_step4 * 20 / 100
+		+ base_in_step5 * 22 / 100;
+
+	RUB tax_to_withhold = tax - alice.tax.year_ndfl_paid; // что ещё не выплачено
+
+	alice.tax.year_base = base; // растёт на доходы
+	alice.tax.year_ndfl_paid = tax; // сумма налога (так как база увеличивается он тоже)
+	alice.tax.ndfl_paid += tax_to_withhold; 
+	alice.cash -= tax_to_withhold;
+}
+
+
+void prev_tax_year() {
+	alice.tax.prev_ndfl_step1 = alice.tax.year_ndfl_step1;
+	alice.tax.prev_ndfl_step2 = alice.tax.year_ndfl_step2;
+	alice.tax.prev_ndfl_step3 = alice.tax.year_ndfl_step3;
+	alice.tax.prev_ndfl_step4 = alice.tax.year_ndfl_step4;
+	alice.tax.prev_ndfl_step5 = alice.tax.year_ndfl_step5;
+
+	alice.tax.year_ndfl_step1 = 0;
+	alice.tax.year_ndfl_step2 = 0;
+	alice.tax.year_ndfl_step3 = 0;
+	alice.tax.year_ndfl_step4 = 0;
+	alice.tax.year_ndfl_step5 = 0;
+}
 void alice_salary(const int year, const int month) {
 
-	Percent box = inflation.salary;
+	Percent previnflation = inflation.salary;
 
 	if (chance(5)) {
 		inflation.salary += 0.01 * russia.inflation;
@@ -390,9 +518,9 @@ void alice_salary(const int year, const int month) {
 		alice.salary = alice.salary + 10'000;
 	}
 
-	alice.salary = alice.salary * (1 + inflation.salary - box);
-	alice.cash += alice.salary - alice.salary * alice.tax.ndfl_rate;
-	alice.tax.ndfl_paid += alice.salary * alice.tax.ndfl_rate;
+	alice.salary = alice.salary * (1 + inflation.salary - previnflation);
+	alice.cash += alice.salary;
+	calc_ndfl();
 
 	if (month != 7 and alice.mood > 0.5) {
 		alice.cash += 10'000 * alice.health;
@@ -400,12 +528,218 @@ void alice_salary(const int year, const int month) {
 	}
 }
 
-void alice_taxrefund(const int year, const int month) {
-	if (month == 9 and alice.tax.ndfl_paid >= alice.tax.deduction) {
-		alice.cash += alice.tax.deduction;
-	}
-	else if (month == 9 and alice.tax.ndfl_paid < alice.tax.deduction) {
-		alice.cash += alice.tax.deduction - alice.tax.ndfl_paid;
+void alice_taxrefund(const int month) {
+
+	if (month == 3) {
+		RUB health_expense = alice.tax.prev_health_expense;
+		if (health_expense > alice.tax.health_max_tax) {
+			health_expense = alice.tax.health_max_tax;
+		}
+
+		RUB expensive_expense = alice.tax.prev_expensive_health;
+
+		RUB interest_expense = alice.tax.prev_interest_paid;
+		if (interest_expense > alice.tax.property_mortage_left) {
+			interest_expense = alice.tax.property_mortage_left;
+		}
+
+
+		RUB refund = 0;
+
+		if (alice.tax.prev_ndfl_step5 > 0 and health_expense > 0) {
+			if (alice.tax.prev_ndfl_step5 > health_expense) {
+				refund += health_expense;
+				alice.tax.prev_ndfl_step5 -= health_expense;
+				health_expense = 0;
+			}
+			else {
+				refund += alice.tax.prev_ndfl_step5;
+				health_expense -= alice.tax.prev_ndfl_step5;
+				alice.tax.prev_ndfl_step5 = 0;
+			}
+		}
+		if (alice.tax.prev_ndfl_step4 > 0 and health_expense > 0) {
+			if (alice.tax.prev_ndfl_step4 > health_expense) {
+				refund += health_expense;
+				alice.tax.prev_ndfl_step4 -= health_expense;
+				health_expense = 0;
+			}
+			else {
+				refund += alice.tax.prev_ndfl_step4;
+				health_expense -= alice.tax.prev_ndfl_step4;
+				alice.tax.prev_ndfl_step4 = 0;
+			}
+		}
+		if (alice.tax.prev_ndfl_step3 > 0 and health_expense > 0) {
+			if (alice.tax.prev_ndfl_step3 > health_expense) {
+				refund += health_expense;
+				alice.tax.prev_ndfl_step3 -= health_expense;
+				health_expense = 0;
+			}
+			else {
+				refund += alice.tax.prev_ndfl_step3;
+				health_expense -= alice.tax.prev_ndfl_step3;
+				alice.tax.prev_ndfl_step3 = 0;
+			}
+		}
+		if (alice.tax.prev_ndfl_step2 > 0 and health_expense > 0) {
+			if (alice.tax.prev_ndfl_step2 > health_expense) {
+				refund += health_expense;
+				alice.tax.prev_ndfl_step2 -= health_expense;
+				health_expense = 0;
+			}
+			else {
+				refund += alice.tax.prev_ndfl_step2;
+				health_expense -= alice.tax.prev_ndfl_step2;
+				alice.tax.prev_ndfl_step2 = 0;
+			}
+		}
+		if (alice.tax.prev_ndfl_step1 > 0 and health_expense > 0) {
+			if (alice.tax.prev_ndfl_step1 > health_expense) {
+				refund += health_expense;
+				alice.tax.prev_ndfl_step1 -= health_expense;
+				health_expense = 0;
+			}
+			else {
+				refund += alice.tax.prev_ndfl_step1;
+				health_expense -= alice.tax.prev_ndfl_step1;
+				alice.tax.prev_ndfl_step1 = 0;
+			}
+		}
+		if (alice.tax.prev_ndfl_step5 > 0 and expensive_expense > 0) {
+			if (alice.tax.prev_ndfl_step5 > expensive_expense) {
+				refund += expensive_expense;
+				alice.tax.prev_ndfl_step5 -= expensive_expense;
+				expensive_expense = 0;
+			}
+			else {
+				refund += alice.tax.prev_ndfl_step5;
+				expensive_expense -= alice.tax.prev_ndfl_step5;
+				alice.tax.prev_ndfl_step5 = 0;
+			}
+		}
+		if (alice.tax.prev_ndfl_step4 > 0 and expensive_expense > 0) {
+			if (alice.tax.prev_ndfl_step4 > expensive_expense) {
+				refund += expensive_expense;
+				alice.tax.prev_ndfl_step4 -= expensive_expense;
+				expensive_expense = 0;
+			}
+			else {
+				refund += alice.tax.prev_ndfl_step4;
+				expensive_expense -= alice.tax.prev_ndfl_step4;
+				alice.tax.prev_ndfl_step4 = 0;
+			}
+		}
+		if (alice.tax.prev_ndfl_step3 > 0 and expensive_expense > 0) {
+			if (alice.tax.prev_ndfl_step3 > expensive_expense) {
+				refund += expensive_expense;
+				alice.tax.prev_ndfl_step3 -= expensive_expense;
+				expensive_expense = 0;
+			}
+			else {
+				refund += alice.tax.prev_ndfl_step3;
+				expensive_expense -= alice.tax.prev_ndfl_step3;
+				alice.tax.prev_ndfl_step3 = 0;
+			}
+		}
+		if (alice.tax.prev_ndfl_step2 > 0 and expensive_expense > 0) {
+			if (alice.tax.prev_ndfl_step2 > expensive_expense) {
+				refund += expensive_expense;
+				alice.tax.prev_ndfl_step2 -= expensive_expense;
+				expensive_expense = 0;
+			}
+			else {
+				refund += alice.tax.prev_ndfl_step2;
+				expensive_expense -= alice.tax.prev_ndfl_step2;
+				alice.tax.prev_ndfl_step2 = 0;
+			}
+		}
+		if (alice.tax.prev_ndfl_step1 > 0 and expensive_expense > 0) {
+			if (alice.tax.prev_ndfl_step1 > expensive_expense) {
+				refund += expensive_expense;
+				alice.tax.prev_ndfl_step1 -= expensive_expense;
+				expensive_expense = 0;
+			}
+			else {
+				refund += alice.tax.prev_ndfl_step1;
+				expensive_expense -= alice.tax.prev_ndfl_step1;
+				alice.tax.prev_ndfl_step1 = 0;
+			}
+		}
+
+		RUB refund_health_actual = refund;
+
+		if (alice.tax.prev_ndfl_step5 > 0 and interest_expense > 0) {
+			if (alice.tax.prev_ndfl_step5 > interest_expense) {
+				refund += interest_expense;
+				alice.tax.prev_ndfl_step5 -= interest_expense;
+				interest_expense = 0;
+			}
+			else {
+				refund += alice.tax.prev_ndfl_step5;
+				interest_expense -= alice.tax.prev_ndfl_step5;
+				alice.tax.prev_ndfl_step5 = 0;
+			}
+		}
+		if (alice.tax.prev_ndfl_step4 > 0 and interest_expense > 0) {
+			if (alice.tax.prev_ndfl_step4 > interest_expense) {
+				refund += interest_expense;
+				alice.tax.prev_ndfl_step4 -= interest_expense;
+				interest_expense = 0;
+			}
+			else {
+				refund += alice.tax.prev_ndfl_step4;
+				interest_expense -= alice.tax.prev_ndfl_step4;
+				alice.tax.prev_ndfl_step4 = 0;
+			}
+		}
+		if (alice.tax.prev_ndfl_step3 > 0 and interest_expense > 0) {
+			if (alice.tax.prev_ndfl_step3 > interest_expense) {
+				refund += interest_expense;
+				alice.tax.prev_ndfl_step3 -= interest_expense;
+				interest_expense = 0;
+			}
+			else {
+				refund += alice.tax.prev_ndfl_step3;
+				interest_expense -= alice.tax.prev_ndfl_step3;
+				alice.tax.prev_ndfl_step3 = 0;
+			}
+		}
+		if (alice.tax.prev_ndfl_step2 > 0 and interest_expense > 0) {
+			if (alice.tax.prev_ndfl_step2 > interest_expense) {
+				refund += interest_expense;
+				alice.tax.prev_ndfl_step2 -= interest_expense;
+				interest_expense = 0;
+			}
+			else {
+				refund += alice.tax.prev_ndfl_step2;
+				interest_expense -= alice.tax.prev_ndfl_step2;
+				alice.tax.prev_ndfl_step2 = 0;
+			}
+		}
+		if (alice.tax.prev_ndfl_step1 > 0 and interest_expense > 0) {
+			if (alice.tax.prev_ndfl_step1 > interest_expense) {
+				refund += interest_expense;
+				alice.tax.prev_ndfl_step1 -= interest_expense;
+				interest_expense = 0;
+			}
+			else {
+				refund += alice.tax.prev_ndfl_step1;
+				interest_expense -= alice.tax.prev_ndfl_step1;
+				alice.tax.prev_ndfl_step1 = 0;
+			}
+		}
+		RUB refund_property_actual = refund - refund_health_actual;
+
+		// снимаем с остатков вычета только то, что реально возместили
+		RUB used_property = refund_property_actual * 100 / 13;
+		if (used_property > 0) {
+			alice.tax.property_mortage_left -= used_property;
+		}
+		alice.cash += refund;
+
+		alice.tax.prev_health_expense = 0;
+		alice.tax.prev_interest_paid = 0;
 	}
 }
 
@@ -1919,7 +2253,7 @@ void simulation() {
 		alice_rent_out(year, month);
 		alice_mood_seasons(year, month);
 		alice_health(year, month);
-		alice_taxrefund(year, month);
+		alice_taxrefund(month);
 		alice_mortgage();
 		alice_deposit(year, month);
 		alice_pvz_month();
@@ -1946,6 +2280,7 @@ void simulation() {
 
 		++month;
 		if (month == 13) {
+			prev_tax_year();
 			++year;
 			month = 1;
 		}
