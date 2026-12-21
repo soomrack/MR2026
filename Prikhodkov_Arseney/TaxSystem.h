@@ -3,6 +3,7 @@
 #include <string>
 #include "Transaction.h"
 #include "BankAccount.h"
+#include "TaxDeduction.h"
 
 
 class TaxSystem{
@@ -12,6 +13,8 @@ class TaxSystem{
         int last_deduction_id;
 
         unsigned long long calculate_annual_refund();
+
+        std::vector<TaxDeduction> deductions;
 
     public:
         double tax_rate;
@@ -23,8 +26,8 @@ class TaxSystem{
         unsigned long long  calculate_withholding(unsigned long long  gross);
         void register_tax_withheld(unsigned long long  amount);
 
-        void register_expense();
-        unsigned long long calculat_deduction();
+        void register_expense(TaxDeduction deduction);
+        unsigned long long calculate_deduction();
 
-        void close_tax_year();
+        unsigned long long close_tax_year();
 };

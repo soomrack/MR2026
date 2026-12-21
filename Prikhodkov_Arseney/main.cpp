@@ -35,7 +35,7 @@ std::vector<Expense> expenses{
     person.INN  = "100 000 000 000";
     person.BankID = 0;
     person.expenses = expenses;
-    Simulation sim(12, person);
+    Simulation sim(24, person);
     sim.start();
     
     return 0;

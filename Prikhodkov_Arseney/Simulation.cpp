@@ -5,6 +5,7 @@
 #include "EventManager.h"
 #include "TaxSystem.h"
 #include "Expense.h"
+#include "TaxDeduction.h"
 #include <iostream>
 #include <random>
 #include <string>
@@ -26,6 +27,7 @@ Simulation::Simulation(unsigned duration, Person person, int start_month, int st
     this->person = person;
     this->month = start_month;
     this->year = start_year;
+    system.close_tax_year();
 }
 
 
@@ -108,6 +110,10 @@ void Simulation::process_economy(){
                 logging();
                 return;
             }
+            if (transaction.category == TransactionCategory::medicine){
+                TaxDeduction medicine(0, DeductionType::medical, transaction.ammount, month, year);
+                system.register_expense(medicine);
+            }
         }
     }
 
@@ -150,6 +156,10 @@ void Simulation::process_economy(){
                 logging();
                 return;
         }
+        if(expense.category == TransactionCategory::sport){
+            TaxDeduction sport(0, DeductionType::sport, transaction.ammount, month, year);
+            system.register_expense(sport);
+        }
     }
 
 
@@ -157,7 +167,7 @@ void Simulation::process_economy(){
                                     TransactionCategory::other, month, year);
     bank_account.deposit(parents_scholarship);
 
-    
+
     Transaction scholarship(0, "", person.INN, 3000, TransactionType::income, 
                             TransactionCategory::other, month, year);
     system.register_income(scholarship.ammount);
@@ -166,7 +176,16 @@ void Simulation::process_economy(){
     scholarship.ammount -= tax;
     bank_account.deposit(scholarship);
 
-    
+    if (month == 12){
+        unsigned long long refund = system.close_tax_year();
+        Transaction refunder(0, "", person.INN, refund, TransactionType::income, 
+                            TransactionCategory::other, month, year);
+        bank_account.deposit(refunder);
+        event_results.messages.push_back(
+                    "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
+                    "Your refund is: " + std::to_string(refund)
+                );
+    }
 }
 
 

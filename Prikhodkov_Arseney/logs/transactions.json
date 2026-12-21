@@ -1,7 +1,17 @@
 [
     {
-        "amount": 5000,
-        "category": "royalty",
+        "amount": 3000,
+        "category": "other",
+        "id": 1,
+        "month": 11,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2026
+    },
+    {
+        "amount": 1000,
+        "category": "trading",
         "id": 0,
         "month": 11,
         "receiver_inn": "100 000 000 000",
@@ -20,18 +30,8 @@
         "year": 2026
     },
     {
-        "amount": 15000,
+        "amount": 15194,
         "category": "food",
-        "id": 3,
-        "month": 11,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2026
-    },
-    {
-        "amount": 3000,
-        "category": "other",
         "id": 4,
         "month": 11,
         "receiver_inn": "100 000 000 000",
@@ -40,7 +40,7 @@
         "year": 2026
     },
     {
-        "amount": 5000,
+        "amount": 3038,
         "category": "other",
         "id": 5,
         "month": 11,
@@ -50,7 +50,7 @@
         "year": 2026
     },
     {
-        "amount": 2000,
+        "amount": 5064,
         "category": "other",
         "id": 6,
         "month": 11,
@@ -60,7 +60,7 @@
         "year": 2026
     },
     {
-        "amount": 1000,
+        "amount": 2025,
         "category": "other",
         "id": 7,
         "month": 11,
@@ -70,9 +70,19 @@
         "year": 2026
     },
     {
-        "amount": 1800,
-        "category": "transport",
+        "amount": 1012,
+        "category": "other",
         "id": 8,
+        "month": 11,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2026
+    },
+    {
+        "amount": 1823,
+        "category": "transport",
+        "id": 9,
         "month": 11,
         "receiver_inn": "100 000 000 000",
         "sender_inn": "",
@@ -100,8 +110,18 @@
         "year": 2026
     },
     {
-        "amount": 1000,
-        "category": "trading",
+        "amount": 2000,
+        "category": "gift",
+        "id": 12,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2026
+    },
+    {
+        "amount": 5000,
+        "category": "royalty",
         "id": 0,
         "month": 12,
         "receiver_inn": "100 000 000 000",
@@ -120,28 +140,8 @@
         "year": 2026
     },
     {
-        "amount": 15000,
+        "amount": 15194,
         "category": "food",
-        "id": 13,
-        "month": 12,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2026
-    },
-    {
-        "amount": 3000,
-        "category": "other",
-        "id": 14,
-        "month": 12,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2026
-    },
-    {
-        "amount": 5000,
-        "category": "other",
         "id": 15,
         "month": 12,
         "receiver_inn": "100 000 000 000",
@@ -150,7 +150,7 @@
         "year": 2026
     },
     {
-        "amount": 2000,
+        "amount": 3038,
         "category": "other",
         "id": 16,
         "month": 12,
@@ -160,7 +160,7 @@
         "year": 2026
     },
     {
-        "amount": 1000,
+        "amount": 5064,
         "category": "other",
         "id": 17,
         "month": 12,
@@ -170,9 +170,29 @@
         "year": 2026
     },
     {
-        "amount": 1800,
-        "category": "transport",
+        "amount": 2025,
+        "category": "other",
         "id": 18,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2026
+    },
+    {
+        "amount": 1012,
+        "category": "other",
+        "id": 19,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2026
+    },
+    {
+        "amount": 1823,
+        "category": "transport",
+        "id": 20,
         "month": 12,
         "receiver_inn": "100 000 000 000",
         "sender_inn": "",
@@ -198,6 +218,26 @@
         "sender_inn": "",
         "type": "income",
         "year": 2026
+    },
+    {
+        "amount": 790,
+        "category": "other",
+        "id": 0,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2026
+    },
+    {
+        "amount": 2000,
+        "category": "gift",
+        "id": 24,
+        "month": 1,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
     },
     {
         "amount": 5000,
@@ -230,48 +270,8 @@
         "year": 2027
     },
     {
-        "amount": 15000,
+        "amount": 15194,
         "category": "food",
-        "id": 24,
-        "month": 1,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2027
-    },
-    {
-        "amount": 3000,
-        "category": "other",
-        "id": 25,
-        "month": 1,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2027
-    },
-    {
-        "amount": 5000,
-        "category": "other",
-        "id": 26,
-        "month": 1,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2027
-    },
-    {
-        "amount": 2000,
-        "category": "other",
-        "id": 27,
-        "month": 1,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2027
-    },
-    {
-        "amount": 1000,
-        "category": "other",
         "id": 28,
         "month": 1,
         "receiver_inn": "100 000 000 000",
@@ -280,9 +280,49 @@
         "year": 2027
     },
     {
-        "amount": 1800,
-        "category": "transport",
+        "amount": 3038,
+        "category": "other",
         "id": 29,
+        "month": 1,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 5064,
+        "category": "other",
+        "id": 30,
+        "month": 1,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 2025,
+        "category": "other",
+        "id": 31,
+        "month": 1,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1012,
+        "category": "other",
+        "id": 32,
+        "month": 1,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1823,
+        "category": "transport",
+        "id": 33,
         "month": 1,
         "receiver_inn": "100 000 000 000",
         "sender_inn": "",
@@ -307,6 +347,16 @@
         "receiver_inn": "100 000 000 000",
         "sender_inn": "",
         "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 1000,
+        "category": "transport",
+        "id": 36,
+        "month": 2,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
         "year": 2027
     },
     {
@@ -320,6 +370,16 @@
         "year": 2027
     },
     {
+        "amount": 1000,
+        "category": "trading",
+        "id": 0,
+        "month": 2,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
         "amount": 17400,
         "category": "salary",
         "id": 0,
@@ -330,9 +390,9 @@
         "year": 2027
     },
     {
-        "amount": 15000,
+        "amount": 15194,
         "category": "food",
-        "id": 34,
+        "id": 40,
         "month": 2,
         "receiver_inn": "100 000 000 000",
         "sender_inn": "",
@@ -340,9 +400,9 @@
         "year": 2027
     },
     {
-        "amount": 3000,
+        "amount": 3038,
         "category": "other",
-        "id": 35,
+        "id": 41,
         "month": 2,
         "receiver_inn": "100 000 000 000",
         "sender_inn": "",
@@ -350,150 +410,40 @@
         "year": 2027
     },
     {
-        "amount": 5000,
+        "amount": 5064,
         "category": "other",
-        "id": 36,
-        "month": 2,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2027
-    },
-    {
-        "amount": 2000,
-        "category": "other",
-        "id": 37,
-        "month": 2,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2027
-    },
-    {
-        "amount": 1000,
-        "category": "other",
-        "id": 38,
-        "month": 2,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2027
-    },
-    {
-        "amount": 1800,
-        "category": "transport",
-        "id": 39,
-        "month": 2,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2027
-    },
-    {
-        "amount": 20000,
-        "category": "other",
-        "id": 0,
-        "month": 2,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "income",
-        "year": 2027
-    },
-    {
-        "amount": 2610,
-        "category": "other",
-        "id": 0,
-        "month": 2,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "income",
-        "year": 2027
-    },
-    {
-        "amount": 300,
-        "category": "medicine",
         "id": 42,
-        "month": 3,
+        "month": 2,
         "receiver_inn": "100 000 000 000",
         "sender_inn": "",
         "type": "expense",
         "year": 2027
     },
     {
-        "amount": 17400,
-        "category": "salary",
-        "id": 0,
-        "month": 3,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "income",
-        "year": 2027
-    },
-    {
-        "amount": 16703,
-        "category": "salary",
-        "id": 0,
-        "month": 3,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "000 000 000 001",
-        "type": "income",
-        "year": 2027
-    },
-    {
-        "amount": 15000,
-        "category": "food",
-        "id": 45,
-        "month": 3,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2027
-    },
-    {
-        "amount": 3000,
+        "amount": 2025,
         "category": "other",
-        "id": 46,
-        "month": 3,
+        "id": 43,
+        "month": 2,
         "receiver_inn": "100 000 000 000",
         "sender_inn": "",
         "type": "expense",
         "year": 2027
     },
     {
-        "amount": 5000,
+        "amount": 1012,
         "category": "other",
-        "id": 47,
-        "month": 3,
+        "id": 44,
+        "month": 2,
         "receiver_inn": "100 000 000 000",
         "sender_inn": "",
         "type": "expense",
         "year": 2027
     },
     {
-        "amount": 2000,
-        "category": "other",
-        "id": 48,
-        "month": 3,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2027
-    },
-    {
-        "amount": 1000,
-        "category": "other",
-        "id": 49,
-        "month": 3,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2027
-    },
-    {
-        "amount": 1800,
+        "amount": 1823,
         "category": "transport",
-        "id": 50,
-        "month": 3,
+        "id": 45,
+        "month": 2,
         "receiver_inn": "100 000 000 000",
         "sender_inn": "",
         "type": "expense",
@@ -503,7 +453,7 @@
         "amount": 20000,
         "category": "other",
         "id": 0,
-        "month": 3,
+        "month": 2,
         "receiver_inn": "100 000 000 000",
         "sender_inn": "",
         "type": "income",
@@ -512,6 +462,16 @@
     {
         "amount": 2610,
         "category": "other",
+        "id": 0,
+        "month": 2,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 1000,
+        "category": "trading",
         "id": 0,
         "month": 3,
         "receiver_inn": "100 000 000 000",
@@ -523,66 +483,166 @@
         "amount": 17400,
         "category": "salary",
         "id": 0,
-        "month": 4,
+        "month": 3,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 17400,
+        "category": "salary",
+        "id": 0,
+        "month": 3,
         "receiver_inn": "100 000 000 000",
         "sender_inn": "000 000 000 001",
         "type": "income",
         "year": 2027
     },
     {
-        "amount": 15000,
+        "amount": 15194,
         "category": "food",
-        "id": 54,
-        "month": 4,
+        "id": 51,
+        "month": 3,
         "receiver_inn": "100 000 000 000",
         "sender_inn": "",
         "type": "expense",
         "year": 2027
     },
     {
-        "amount": 3000,
+        "amount": 3038,
+        "category": "other",
+        "id": 52,
+        "month": 3,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 5064,
+        "category": "other",
+        "id": 53,
+        "month": 3,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 2025,
+        "category": "other",
+        "id": 54,
+        "month": 3,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1012,
         "category": "other",
         "id": 55,
-        "month": 4,
+        "month": 3,
         "receiver_inn": "100 000 000 000",
         "sender_inn": "",
         "type": "expense",
         "year": 2027
     },
     {
-        "amount": 5000,
-        "category": "other",
-        "id": 56,
-        "month": 4,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2027
-    },
-    {
-        "amount": 2000,
-        "category": "other",
-        "id": 57,
-        "month": 4,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2027
-    },
-    {
-        "amount": 1000,
-        "category": "other",
-        "id": 58,
-        "month": 4,
-        "receiver_inn": "100 000 000 000",
-        "sender_inn": "",
-        "type": "expense",
-        "year": 2027
-    },
-    {
-        "amount": 1800,
+        "amount": 1823,
         "category": "transport",
-        "id": 59,
+        "id": 56,
+        "month": 3,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 20000,
+        "category": "other",
+        "id": 0,
+        "month": 3,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 2610,
+        "category": "other",
+        "id": 0,
+        "month": 3,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 17400,
+        "category": "salary",
+        "id": 0,
+        "month": 4,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "000 000 000 001",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 15194,
+        "category": "food",
+        "id": 60,
+        "month": 4,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 3038,
+        "category": "other",
+        "id": 61,
+        "month": 4,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 5064,
+        "category": "other",
+        "id": 62,
+        "month": 4,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 2025,
+        "category": "other",
+        "id": 63,
+        "month": 4,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1012,
+        "category": "other",
+        "id": 64,
+        "month": 4,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1823,
+        "category": "transport",
+        "id": 65,
         "month": 4,
         "receiver_inn": "100 000 000 000",
         "sender_inn": "",
@@ -604,6 +664,916 @@
         "category": "other",
         "id": 0,
         "month": 4,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 1000,
+        "category": "transport",
+        "id": 68,
+        "month": 5,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1000,
+        "category": "trading",
+        "id": 0,
+        "month": 5,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 17400,
+        "category": "salary",
+        "id": 0,
+        "month": 5,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "000 000 000 001",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 15194,
+        "category": "food",
+        "id": 71,
+        "month": 5,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 3038,
+        "category": "other",
+        "id": 72,
+        "month": 5,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 5064,
+        "category": "other",
+        "id": 73,
+        "month": 5,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 2025,
+        "category": "other",
+        "id": 74,
+        "month": 5,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1012,
+        "category": "other",
+        "id": 75,
+        "month": 5,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1823,
+        "category": "transport",
+        "id": 76,
+        "month": 5,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 20000,
+        "category": "other",
+        "id": 0,
+        "month": 5,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 2610,
+        "category": "other",
+        "id": 0,
+        "month": 5,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 16000,
+        "category": "other",
+        "id": 79,
+        "month": 6,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 17400,
+        "category": "salary",
+        "id": 0,
+        "month": 6,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 5000,
+        "category": "gift",
+        "id": 0,
+        "month": 6,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 17400,
+        "category": "salary",
+        "id": 0,
+        "month": 6,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "000 000 000 001",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 15194,
+        "category": "food",
+        "id": 83,
+        "month": 6,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 3038,
+        "category": "other",
+        "id": 84,
+        "month": 6,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 5064,
+        "category": "other",
+        "id": 85,
+        "month": 6,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 2025,
+        "category": "other",
+        "id": 86,
+        "month": 6,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1012,
+        "category": "other",
+        "id": 87,
+        "month": 6,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1823,
+        "category": "transport",
+        "id": 88,
+        "month": 6,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 20000,
+        "category": "other",
+        "id": 0,
+        "month": 6,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 2610,
+        "category": "other",
+        "id": 0,
+        "month": 6,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 2000,
+        "category": "gift",
+        "id": 91,
+        "month": 7,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1000,
+        "category": "trading",
+        "id": 0,
+        "month": 7,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 17400,
+        "category": "salary",
+        "id": 0,
+        "month": 7,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "000 000 000 001",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 15194,
+        "category": "food",
+        "id": 94,
+        "month": 7,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 3038,
+        "category": "other",
+        "id": 95,
+        "month": 7,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 5064,
+        "category": "other",
+        "id": 96,
+        "month": 7,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 2025,
+        "category": "other",
+        "id": 97,
+        "month": 7,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1012,
+        "category": "other",
+        "id": 98,
+        "month": 7,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1823,
+        "category": "transport",
+        "id": 99,
+        "month": 7,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 20000,
+        "category": "other",
+        "id": 0,
+        "month": 7,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 2610,
+        "category": "other",
+        "id": 0,
+        "month": 7,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 2000,
+        "category": "gift",
+        "id": 102,
+        "month": 8,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 5000,
+        "category": "royalty",
+        "id": 0,
+        "month": 8,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 17400,
+        "category": "salary",
+        "id": 0,
+        "month": 8,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "000 000 000 001",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 15194,
+        "category": "food",
+        "id": 105,
+        "month": 8,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 3038,
+        "category": "other",
+        "id": 106,
+        "month": 8,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 5064,
+        "category": "other",
+        "id": 107,
+        "month": 8,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 2025,
+        "category": "other",
+        "id": 108,
+        "month": 8,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1012,
+        "category": "other",
+        "id": 109,
+        "month": 8,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1823,
+        "category": "transport",
+        "id": 110,
+        "month": 8,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 20000,
+        "category": "other",
+        "id": 0,
+        "month": 8,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 2610,
+        "category": "other",
+        "id": 0,
+        "month": 8,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 2000,
+        "category": "gift",
+        "id": 113,
+        "month": 9,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 5000,
+        "category": "royalty",
+        "id": 0,
+        "month": 9,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 17400,
+        "category": "salary",
+        "id": 0,
+        "month": 9,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "000 000 000 001",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 15194,
+        "category": "food",
+        "id": 116,
+        "month": 9,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 3038,
+        "category": "other",
+        "id": 117,
+        "month": 9,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 5064,
+        "category": "other",
+        "id": 118,
+        "month": 9,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 2025,
+        "category": "other",
+        "id": 119,
+        "month": 9,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1012,
+        "category": "other",
+        "id": 120,
+        "month": 9,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1823,
+        "category": "transport",
+        "id": 121,
+        "month": 9,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 20000,
+        "category": "other",
+        "id": 0,
+        "month": 9,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 2610,
+        "category": "other",
+        "id": 0,
+        "month": 9,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 2000,
+        "category": "gift",
+        "id": 124,
+        "month": 10,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1000,
+        "category": "trading",
+        "id": 0,
+        "month": 10,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 17400,
+        "category": "salary",
+        "id": 0,
+        "month": 10,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 17400,
+        "category": "salary",
+        "id": 0,
+        "month": 10,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "000 000 000 001",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 15194,
+        "category": "food",
+        "id": 128,
+        "month": 10,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 3038,
+        "category": "other",
+        "id": 129,
+        "month": 10,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 5064,
+        "category": "other",
+        "id": 130,
+        "month": 10,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 2025,
+        "category": "other",
+        "id": 131,
+        "month": 10,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1012,
+        "category": "other",
+        "id": 132,
+        "month": 10,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1823,
+        "category": "transport",
+        "id": 133,
+        "month": 10,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 20000,
+        "category": "other",
+        "id": 0,
+        "month": 10,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 2610,
+        "category": "other",
+        "id": 0,
+        "month": 10,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 3000,
+        "category": "other",
+        "id": 136,
+        "month": 11,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 2000,
+        "category": "gift",
+        "id": 137,
+        "month": 11,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 17400,
+        "category": "salary",
+        "id": 0,
+        "month": 11,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "000 000 000 001",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 15194,
+        "category": "food",
+        "id": 139,
+        "month": 11,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 3038,
+        "category": "other",
+        "id": 140,
+        "month": 11,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 5064,
+        "category": "other",
+        "id": 141,
+        "month": 11,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 2025,
+        "category": "other",
+        "id": 142,
+        "month": 11,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1012,
+        "category": "other",
+        "id": 143,
+        "month": 11,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1823,
+        "category": "transport",
+        "id": 144,
+        "month": 11,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 20000,
+        "category": "other",
+        "id": 0,
+        "month": 11,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 2610,
+        "category": "other",
+        "id": 0,
+        "month": 11,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 1000,
+        "category": "transport",
+        "id": 147,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1000,
+        "category": "trading",
+        "id": 0,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 17400,
+        "category": "salary",
+        "id": 0,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "000 000 000 001",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 15194,
+        "category": "food",
+        "id": 150,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 3038,
+        "category": "other",
+        "id": 151,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 5064,
+        "category": "other",
+        "id": 152,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 2025,
+        "category": "other",
+        "id": 153,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1012,
+        "category": "other",
+        "id": 154,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 1823,
+        "category": "transport",
+        "id": 155,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "expense",
+        "year": 2027
+    },
+    {
+        "amount": 20000,
+        "category": "other",
+        "id": 0,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 2610,
+        "category": "other",
+        "id": 0,
+        "month": 12,
+        "receiver_inn": "100 000 000 000",
+        "sender_inn": "",
+        "type": "income",
+        "year": 2027
+    },
+    {
+        "amount": 5530,
+        "category": "other",
+        "id": 0,
+        "month": 12,
         "receiver_inn": "100 000 000 000",
         "sender_inn": "",
         "type": "income",
