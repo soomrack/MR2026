@@ -86,6 +86,7 @@ void Simulation::make_decisions(){
 
 
 void Simulation::process_economy(){
+
     for(FinancialEvent& event: event_results.financial_events){
         Transaction transaction(0, "", person.INN, event.amount, 
                         event.type, event.category, month, year);
@@ -109,6 +110,8 @@ void Simulation::process_economy(){
             }
         }
     }
+
+
     for (Employment contract: person.contracts){
         unsigned long long gross = contract.calculate_gross(person.experience, event_results.passes, gen);
         std::string employer_inn = "";
@@ -132,8 +135,12 @@ void Simulation::process_economy(){
             }
         }
     }
+
+
     for (Expense expense: person.expenses){
-        Transaction transaction(0, "", person.INN, expense.get_amount(), TransactionType::expense, expense.category, month, year);
+        expense.update_with_inflation(1.013); // рассчитывал, как корень со степенью 12 при ставке 17% годовых
+        Transaction transaction(0, "", person.INN, expense.get_amount(), 
+                                TransactionType::expense, expense.category, month, year);
         if(!bank_account.withdraw(transaction)){
             event_results.messages.push_back(
                     "[" + std::to_string(month) + "-" + std::to_string(year) + "] " +
@@ -144,9 +151,13 @@ void Simulation::process_economy(){
                 return;
         }
     }
+
+
     Transaction parents_scholarship(0, "", person.INN, 20000, TransactionType::income, 
                                     TransactionCategory::other, month, year);
     bank_account.deposit(parents_scholarship);
+
+    
     Transaction scholarship(0, "", person.INN, 3000, TransactionType::income, 
                             TransactionCategory::other, month, year);
     system.register_income(scholarship.ammount);
@@ -156,11 +167,6 @@ void Simulation::process_economy(){
     bank_account.deposit(scholarship);
 
     
-}
-
-
-void Simulation::get_command(){
-
 }
 
 

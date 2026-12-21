@@ -27,4 +27,5 @@ void TaxSystem::register_tax_withheld(unsigned long long  amount){
 void TaxSystem::close_tax_year(){
     taxable_income = 0;
     tax_withheld = 0;
+    year++;
 }

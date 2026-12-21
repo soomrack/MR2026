@@ -28,6 +28,5 @@ class Simulation{
         void update_people();
         void make_decisions();
         void process_economy();
-        void get_command();
         void logging();
 };
