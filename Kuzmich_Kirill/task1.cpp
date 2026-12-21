@@ -1,816 +1,533 @@
 #include <iostream>
+#include <string>
 #include <iomanip>
 #include <cmath>
-#include <random>
-#include <string>
 #include <algorithm>
+#include <random>
 
-using namespace std;
+using RUB = unsigned long long int; // пишем суммы в рубля, но считаем на деле в копейках для избежания ошибок округления
 
-using kopecks = long long int; // считаем в копейках, чтобы избежать проблем с плавающей запятой
+namespace fnl { // fnl = financial
+    constexpr RUB kopecks_per_ruble = 100;
 
-kopecks rubles(long long value) // перевод рублей в копейки
-{
-    return value * 100;
-}
-
-kopecks percent_of(kopecks value, double percent) // вычисление процента от суммы
-{
-    double result = static_cast<double>(value) * percent;
-    return static_cast<kopecks>(llround(result));
-}
-
-kopecks monthly_percent(kopecks value, double annual_percent) // вычисление ежемесячного процента от суммы
-{
-    return percent_of(value, annual_percent / 12.0);
-}
-
-kopecks increase_by_inflation(kopecks value, double annual_inflation) // вычисление увеличения суммы с учетом инфляции
-{
-    double monthly_inflation =
-        pow(1.0 + annual_inflation, 1.0 / 12.0) - 1.0;
-
-    double new_value =
-        static_cast<double>(value) * (1.0 + monthly_inflation);
-
-    return static_cast<kopecks>(llround(new_value));
-}
-
-void print_money(kopecks value) // перевод в рубли и копейки и вывод на экран
-{
-    bool negative = value < 0;
-
-    if (negative)
-    {
-        value = -value;
-        cout << '-';
+    RUB rubles_to_kopecks(double rubles) {
+        return rubles * kopecks_per_ruble;
     }
-
-    long long ruble_part = value / 100;
-    long long kopeck_part = value % 100;
-
-    cout << ruble_part
-         << '.'
-         << setw(2)
-         << setfill('0')
-         << kopeck_part
-         << setfill(' ')
-         << " RUB";
-}
-
-
-namespace config // константы симуляции
-{
-    constexpr int start_year = 2026;
-    constexpr int start_month = 9;
-
-    constexpr int simulation_years = 10;
-
-    constexpr double bank_annual_percent = 0.10;
-
-    constexpr double salary_annual_growth = 0.05;
-
-    constexpr double food_inflation = 0.07;
-    constexpr double utility_inflation = 0.06;
-    constexpr double rent_inflation = 0.06;
-    constexpr double car_inflation = 0.05;
-    constexpr double pet_inflation = 0.06;
-
-    constexpr int car_repair_chance = 5;
-    constexpr int car_repair_cost = 30'000;
-
-    constexpr int unexpected_chance = 3;
-    constexpr int unexpected_cost = 20'000;
-
-    constexpr int kirill_cash_reserve = 300'000;
-    constexpr int kirill_salary = 90'000;
-    constexpr int bob_cash_reserve = 150'000;
-    constexpr int bob_salary = 75'000;
-
-    constexpr int kirill_mortgage = 15'000'000;
-    constexpr double kirill_mortgage_percent = 0.085;
-    constexpr int kirill_mortgage_years = 20;
-}
-
-struct Date
-{
-    int year = config::start_year;
-    int month = config::start_month;
-
-    void next_month()
-    {
-        ++month;
-
-        if (month > 12)
-        {
-            month = 1;
-            ++year;
+    double calculate_percentage(RUB value, double percent) {
+        return value * percent / 100;
+    }
+    RUB round_to_ruble(double value) {
+    return std::round(value / 100.0) * kopecks_per_ruble;
+    }
+    RUB math_round(double value) {
+        return std::round(value);
+    }
+    RUB bank_round(double value) {
+        if (std::fmod(value, 1.0) < 0.5) {
+            return std::floor(value);
         }
-    }
-
-    void print() const
-    {
-        cout << year << '-'
-             << setw(2)
-             << setfill('0')
-             << month
-             << setfill(' ');
-    }
-};
-
-class random_generator // генератор случайных чисел
-{
-private:
-    mt19937 generator;
-
-public:
-    random_generator()
-        : generator(random_device{}())
-    {
-    }
-
-    int integer(int low, int high)
-    {
-        uniform_int_distribution<int> distribution(low, high);
-
-        return distribution(generator);
-    }
-
-    bool chance(int percent)
-    {
-        return integer(1, 100) <= percent;
-    }
-};
-
-struct mortgage // ипотека
-{
-    bool active = false;
-
-    kopecks balance = 0;
-
-    kopecks monthly_payment = 0;
-
-    double annual_percent = 0.0;
-
-    int months_left = 0;
-
-    void setup(kopecks initial_balance,
-               double new_annual_percent,
-               int term_months)
-    {
-        balance = initial_balance;
-        annual_percent = new_annual_percent;
-        months_left = term_months;
-
-        active = balance > 0 && months_left > 0;
-
-        double monthly_rate = annual_percent / 12.0;
-
-        double principal =
-            static_cast<double>(balance);
-
-        if (monthly_rate == 0.0)
-        {
-            monthly_payment =
-                balance / months_left;
-
-            return;
+        if (std::fmod(value, 1.0) > 0.5) {
+            return std::ceil(value);
         }
-
-        double payment =
-            principal
-            * monthly_rate
-            * pow(1.0 + monthly_rate, months_left)
-            / (pow(1.0 + monthly_rate, months_left) - 1.0);
-
-        monthly_payment =
-            static_cast<kopecks>(llround(payment));
-    }
-
-    kopecks current_payment() const
-    {
-        if (!active)
-        {
-            return 0;
-        }
-
-        kopecks interest =
-            monthly_percent(balance, annual_percent);
-
-        kopecks total_debt =
-            balance + interest;
-
-        return min(monthly_payment, total_debt);
-    }
-
-    void make_payment()
-    {
-        if (!active)
-        {
-            return;
-        }
-
-        kopecks interest =
-            monthly_percent(balance, annual_percent);
-
-        balance += interest;
-
-        kopecks payment =
-            min(monthly_payment, balance);
-
-        balance -= payment;
-
-        --months_left;
-
-        if (balance <= 0 || months_left <= 0)
-        {
-            balance = 0;
-            months_left = 0;
-            active = false;
-        }
-    }
-};
-
-struct car // автомобиль
-{
-    bool owned = false;
-
-    kopecks monthly_cost = 0;
-
-    void apply_inflation()
-    {
-        if (owned)
-        {
-            monthly_cost =
-                increase_by_inflation(
-                    monthly_cost,
-                    config::car_inflation
-                );
-        }
-    }
-};
-
-struct pet // питомец
-{
-    bool alive = false;
-
-    kopecks monthly_cost = 0;
-
-    int age_months = 0;
-
-    int lifetime_months = 0;
-
-    void grow_one_month()
-    {
-        if (!alive)
-        {
-            return;
-        }
-
-        ++age_months;
-
-        if (age_months >= lifetime_months)
-        {
-            alive = false;
-        }
-    }
-
-    void apply_inflation() // инфляция расходов на питомца
-    {
-        if (alive)
-        {
-            monthly_cost =
-                increase_by_inflation(
-                    monthly_cost,
-                    config::pet_inflation
-                );
-        }
-    }
-};
-
-struct Person // структура для представления человека
-{
-    string name;
-
-    kopecks cash = 0;
-
-    kopecks savings = 0;
-
-    kopecks salary = 0;
-
-    kopecks food_expense = 0;
-
-    kopecks utility_expense = 0;
-
-    kopecks rent_expense = 0;
-
-    kopecks cash_reserve = 0;
-
-    car personal_car;
-
-    pet personal_pet;
-
-    mortgage home_mortgage;
-
-    void setup(const string& new_name, // установка параметров человека
-               kopecks new_cash,
-               kopecks new_salary,
-               kopecks new_food,
-               kopecks new_utility,
-               kopecks new_rent,
-               kopecks new_cash_reserve)
-    {
-        name = new_name;
-
-        cash = new_cash;
-
-        salary = new_salary;
-
-        food_expense = new_food;
-
-        utility_expense = new_utility;
-
-        rent_expense = new_rent;
-
-        cash_reserve = new_cash_reserve;
-    }
-
-    void receive_salary() // получение зарплаты
-    {
-        cash += salary;
-    }
-
-    void receive_bank_interest() // получение процентов по банковским вкладам
-    {
-        kopecks interest =
-            monthly_percent(
-                savings,
-                config::bank_annual_percent
-            );
-
-        savings += interest;
-    }
-
-    bool can_pay(kopecks amount) const // проверка наличия денег для оплаты
-    {
-        return amount <= cash + savings;
-    }
-
-    bool pay(kopecks amount) // оплата расходов
-    {
-        if (amount <= 0)
-        {
-            return true;
-        }
-
-        if (!can_pay(amount))
-        {
-            return false;
-        }
-
-        if (cash >= amount)
-        {
-            cash -= amount;
-
-            return true;
-        }
-
-        kopecks remaining =
-            amount - cash;
-
-        cash = 0;
-
-        savings -= remaining;
-
-        return true;
-    }
-
-    void save_surplus() // сохранение излишков на вклад
-    {
-        if (cash <= cash_reserve)
-        {
-            return;
-        }
-
-        kopecks transfer =
-            cash - cash_reserve;
-
-        cash -= transfer;
-
-        savings += transfer;
-    }
-
-    bool pay_regular_expenses() // оплата регулярных расходов
-    {
-        kopecks expenses = 0;
-
-        expenses += food_expense;
-
-        expenses += utility_expense;
-
-        expenses += rent_expense;
-
-        expenses +=
-            personal_car.owned
-            ? personal_car.monthly_cost
-            : 0;
-
-        expenses +=
-            personal_pet.alive
-            ? personal_pet.monthly_cost
-            : 0;
-
-        if (!pay(expenses))
-        {
-            return false;
-        }
-
-        return true;
-    }
-
-    bool pay_mortgage() // оплата ипотеки
-    {
-        if (!home_mortgage.active)
-        {
-            return true;
-        }
-
-        kopecks payment =
-            home_mortgage.current_payment();
-
-        if (!pay(payment))
-        {
-            return false;
-        }
-
-        home_mortgage.make_payment();
-
-        return true;
-    }
-
-    bool process_random_events( // обработка случайных событий
-        random_generator& random)
-    {
-        if (personal_car.owned &&
-            random.chance(
-                config::car_repair_chance))
-        {
-            kopecks repair_cost =
-                rubles(
-                    config::car_repair_cost
-                );
-
-            if (!pay(repair_cost))
-            {
-                return false;
+        else {
+            if (std::fmod(std::floor(value), 2.0) == 0) {
+                return std::floor(value);
             }
-
-            cout << "      Car repair: ";
-
-            print_money(repair_cost);
-
-            cout << '\n';
-        }
-
-        if (random.chance(
-                config::unexpected_chance))
-        {
-            kopecks unexpected_cost =
-                rubles(
-                    config::unexpected_cost
-                );
-
-            if (!pay(unexpected_cost))
-            {
-                return false;
+            else {
+                return std::ceil(value);
             }
-
-            cout << "      Unexpected expense: ";
-
-            print_money(unexpected_cost);
-
-            cout << '\n';
         }
-
-        return true;
     }
+}
 
-    void apply_inflation() // инфляция
-    {
-        food_expense =
-            increase_by_inflation(
-                food_expense,
-                config::food_inflation
-            );
-
-        utility_expense =
-            increase_by_inflation(
-                utility_expense,
-                config::utility_inflation
-            );
-
-        if (rent_expense > 0)
-        {
-            rent_expense =
-                increase_by_inflation(
-                    rent_expense,
-                    config::rent_inflation
-                );
-        }
-
-        personal_car.apply_inflation();
-
-        personal_pet.apply_inflation();
-    }
-
-    void update_life_state() // обновление состояния жизни питомца
-    {
-        personal_pet.grow_one_month();
-    }
-
-    void print_short_report( // вывод отчета о состоянии человека
-        const Date& date) const
-    {
-        cout << "    ";
-
-        date.print();
-
-        cout << " | "
-             << name
-             << " | cash = ";
-
-        print_money(cash);
-
-        cout << " | savings = ";
-
-        print_money(savings);
-
-        cout << '\n';
-    }
-
-    void print_final_report() const // вывод итогового отчета
-    {
-        cout
-            << "\n============================================\n";
-
-        cout
-            << name
-            << " FINAL REPORT\n";
-
-        cout
-            << "============================================\n";
-
-        cout << "Cash:             ";
-
-        print_money(cash);
-
-        cout << '\n';
-
-        cout << "Savings:          ";
-
-        print_money(savings);
-
-        cout << '\n';
-
-        cout << "Total money:      ";
-
-        print_money(cash + savings);
-
-        cout << '\n';
-
-        cout << "Salary:           ";
-
-        print_money(salary);
-
-        cout << '\n';
-
-        cout << "Car:              "
-             << (personal_car.owned
-                    ? "yes"
-                    : "no")
-             << '\n';
-
-        cout << "Pet alive:        "
-             << (personal_pet.alive
-                    ? "yes"
-                    : "no")
-             << '\n';
-
-        cout << "Mortgage balance: ";
-
-        print_money(
-            home_mortgage.balance
-        );
-
-        cout << '\n';
-    }
+struct Work {
+    bool is_working;
+    RUB salary;
+    RUB bonus;
+    double salary_indexation = 0.1;
 };
 
-bool simulate_one_month( // симуляция одного месяца жизни человека
-    Person& person,
-    Date& date,
-    random_generator& random)
-{
-    if (date.month == config::start_month)
-    {
-        cout
-            << "  Year: "
-            << date.year
-            << '\n';
-    }
+struct Bank {
+    RUB balance;
+    RUB deposit;
+    RUB savings_account;
+};
 
-    person.receive_salary();
+struct Loan {
+    RUB debt = 0;
+    RUB payment = 0;
+    RUB interest_paid = 0;
 
-    person.receive_bank_interest();
+    double rate = 0.0;
+    int months = 0;
+};
 
-    if (!person.pay_mortgage())
-    {
-        return false;
-    }
+using Credit = Loan;
+using Mortgage = Loan;
 
-    if (!person.pay_regular_expenses())
-    {
-        return false;
-    }
+struct Bank_rates {
+    int deposit_rate = 11;
+    int credit_rate = 20;
+    int savings_account_rate = 6;
+};
 
-    if (!person.process_random_events(random))
-    {
-        return false;
-    }
+struct Tax {
+    RUB income_month; // все доходы за месяц
+    RUB income_year; // все доходы за год
+    RUB income_last_year;
 
-    person.save_surplus();
+    RUB income_tax = 0;
+    RUB income_tax_year = 0;
+    RUB car_tax = 0;
+    RUB property_tax = 0;
 
-    person.apply_inflation();
+    RUB deduction_tax_medicine;
+    RUB deduction_tax_education;
+    RUB deduction_tax_mortgage;
+};
 
-    person.salary =
-        increase_by_inflation(
-            person.salary,
-            config::salary_annual_growth
-        );
+struct Inflation {
+    double food_inflation = 0.0855;
+    double clothing_inflation = 0.0566;
+    double medicine_inflation = 0.0790;
+    double education_inflation = 0.0800;
+    double internet_inflation = 0.0500;
+    double mobile_communication_inflation = 0.0600;
+    double entertainment_inflation = 0.0750;
 
-    person.update_life_state();
+    double electricity_inflation = 0.0889;
+    double hot_water_inflation = 0.0982;
+    double cold_water_inflation = 0.0982;
+    double another_utilities_inflation = 0.0800;
 
-    return true;
+    double car_inflation = 0.0500;
+    double gasoline_inflation = 0.0600;
+    double public_transport_inflation = 0.0550;
+
+    double rent_inflation = 0.0700;
+    double apartment_inflation = 0.0650;
+
+    double veterinary_inflation = 0.0550;
+};
+
+struct Expenses {
+    RUB food;
+    RUB clothing;
+    RUB education;
+    RUB internet;
+    RUB mobile_communication;
+    RUB entertainment;
+
+    RUB electricity;
+    RUB hot_water;
+    RUB cold_water;
+    RUB another_utilities;
+
+    RUB public_transport;
+
+    RUB rent;
+};
+
+struct Medicine {
+    bool is_healhy;
+    RUB medical_tests_cost;
+    RUB medical_procedures_cost;
+    RUB medicine_cost;
+};
+
+struct Car {
+    bool is_car = false;
+    bool is_car_insured = false;
+    RUB car_price;
+    RUB gasoline_price;
+    RUB car_insurance_price;
+    RUB car_year_maintenance_price; // ТО
+    RUB car_tires_cange_price;
+};
+
+struct Flat {
+    bool is_flat = false;
+    RUB flat_price;
+    RUB cadastral_price;
+    double flat_price_inflation;
+    int flat_area;
+};
+
+struct Person {
+    std::string name;
+
+    Work work;
+    Tax tax;
+    Bank bank;
+    Expenses expenses;
+    Medicine medicine;
+    Car car;
+    Flat flat;
+    Credit credit;
+    Mortgage mortgage;
+};
+
+struct Person kirill;
+struct Person bob;
+
+int global_tension = 60;
+
+int random_tension_change(std::mt19937& generator) {
+    std::discrete_distribution<int> distribution{
+        9,  // вероятность снижения на 5
+        10, // вероятность снижения на 4
+        10, // вероятность снижения на 3
+        9,  // вероятность снижения на 2
+        8,  // вероятность снижения на 1
+        7,  // вероятность изменения на 0
+        6,  // вероятность повышения на 1
+        5,  // вероятность повышения на 2
+        4,  // вероятность повышения на 3
+        3,  // вероятность повышения на 4
+        2   // вероятность повышения на 5
+    };
+    return distribution(generator) - 5; // смещаем диапазон на -5
 }
+void global_tension_update(std::mt19937& generator, int month) {
+    if (month == 1) {
 
-void simulation(Person& person) // функция симуляции жизни человека
-{
-    random_generator random;
+        int change = random_tension_change(generator);
 
-    Date date;
+        int new_tension = global_tension + change;
 
-    int total_months =
-        config::simulation_years * 12;
-
-    cout
-        << "\nStarting simulation for "
-        << person.name
-        << '\n';
-
-    for (int month_number = 0;
-         month_number < total_months;
-         ++month_number)
-    {
-        bool successful =
-            simulate_one_month(
-                person,
-                date,
-                random
-            );
-
-        if (!successful)
-        {
-            cout
-                << "    "
-                << person.name
-                << " cannot pay expenses anymore.\n";
-
-            break;
+        if (new_tension > 100) {
+            global_tension = 100;
         }
-
-        date.next_month();
+        else if (new_tension < 0) {
+            global_tension = 0;
+        }
+        else {
+            global_tension = new_tension;
+        }
     }
 }
 
-Person create_kirill() // задание параметров Кирилла
-{
-    Person kirill;
+void inflation_update(Inflation& inflation) {
 
-    kirill.setup(
-        "Kirill",
-        rubles(300'000),
-        rubles(90'000),
-        rubles(23'000),
-        rubles(6'000),
-        rubles(30'000),
-        rubles(config::kirill_cash_reserve)
-    );
+    double tension = (global_tension - 51) / 50.0;
 
-    return kirill;
+    inflation.food_inflation += tension * 0.07;
+    inflation.clothing_inflation += tension * 0.04;
+    inflation.medicine_inflation += tension * 0.07;
+    inflation.education_inflation += tension * 0.05;
+    inflation.internet_inflation += tension * 0.03;
+    inflation.mobile_communication_inflation += tension * 0.04;
+    inflation.entertainment_inflation += tension * 0.06;
+
+    inflation.electricity_inflation += tension * 0.04;
+    inflation.hot_water_inflation += tension * 0.04;
+    inflation.cold_water_inflation += tension * 0.04;
+    inflation.another_utilities_inflation += tension * 0.05;
+
+    inflation.car_inflation += tension * 0.12;
+    inflation.gasoline_inflation += tension * 0.06;
+    inflation.public_transport_inflation += tension * 0.05;
+
+    inflation.rent_inflation += tension * 0.08;
+    inflation.apartment_inflation += tension * 0.13;
+
+    inflation.veterinary_inflation += tension * 0.07;
 }
 
-Person create_bob() // задание параметров Боба
-{
-    Person bob;
-
-    bob.setup(
-        "Bob",
-        rubles(150'000),
-        rubles(75'000),
-        rubles(20'000),
-        rubles(6'000),
-        rubles(28'000),
-        rubles(config::bob_cash_reserve)
-    );
-
-    return bob;
+RUB work_income_month_value (Person& person) {
+    random_bonus(person);
+    if (person.work.is_working == true) {
+        return person.work.salary + person.work.bonus;
+    }
+    else {
+        return 0;
+    }
 }
 
-void compare_people( // сравнение двух людей по их финансовому состоянию, в будущем по здоровью и другим параметрам
-    const Person& kirill,
-    const Person& bob)
-{
-    cout
-        << "\n============================================\n";
-
-    cout
-        << "FINAL COMPARISON\n";
-
-    cout
-        << "============================================\n";
-
-    cout << "Kirill total money: ";
-
-    print_money(
-        kirill.cash + kirill.savings
-    );
-
-    cout << '\n';
-
-    cout << "Bob total money:   ";
-
-    print_money(
-        bob.cash + bob.savings
-    );
-
-    cout << '\n';
-
-    cout
-        << "\nImportant: property value is not included yet.\n";
-
-    cout
-        << "Therefore this version compares liquidity, "
-        << "not net worth.\n";
+void income_month_value (Person& person) {
+    person.tax.income_month = work_income_month_value(person);
 }
 
+void income_year_value (Person& person, int month) {
+    if (month == 1) {
+        person.tax.income_year = person.tax.income_month;
+    }
+    if (month > 1 and month < 13) {
+        person.tax.income_year += person.tax.income_month;
+    }
+    if (month == 12) {
+        person.tax.income_last_year = person.tax.income_year;
+    }
+}
 
-int main() // главная функция программы
-{
-    Person kirill =
-        create_kirill();
+RUB ndfl_tax_value(Person& person) {
+    if (person.tax.income_year <= fnl::rubles_to_kopecks(2'400'000)) {
+        person.tax.income_tax = fnl::round_to_ruble(
+            fnl::calculate_percentage(person.tax.income_year, 13)
+        );
+    }
+    else if (person.tax.income_year <= fnl::rubles_to_kopecks(5'000'000)) {
+        person.tax.income_tax = fnl::round_to_ruble(
+            fnl::rubles_to_kopecks(312'000) +
+            fnl::calculate_percentage(person.tax.income_year - fnl::rubles_to_kopecks(2'400'000), 15)
+        );
+    }
+    else if (person.tax.income_year <= fnl::rubles_to_kopecks(20'000'000)) {
+        person.tax.income_tax = fnl::round_to_ruble(
+            fnl::rubles_to_kopecks(702'000) +
+            fnl::calculate_percentage(person.tax.income_year - fnl::rubles_to_kopecks(5'000'000), 18)
+        );
+    }
+    else if (person.tax.income_year <= fnl::rubles_to_kopecks(50'000'000)) {
+        person.tax.income_tax = fnl::round_to_ruble(
+            fnl::rubles_to_kopecks(3'402'000) +
+            fnl::calculate_percentage(person.tax.income_year - fnl::rubles_to_kopecks(20'000'000), 20)
+        );
+    }
+    else {
+        person.tax.income_tax = fnl::round_to_ruble(
+            fnl::rubles_to_kopecks(9'402'000) +
+            fnl::calculate_percentage(person.tax.income_year - fnl::rubles_to_kopecks(50'000'000), 22)
+        );
+    }
+    person.tax.income_tax -= person.tax.income_tax_year;
+    person.tax.income_tax_year += person.tax.income_tax;
+    return person.tax.income_tax;
+}
 
-    Person bob =
-        create_bob();
+double property_tax_rate(RUB cadastral) {
+    if (cadastral <= fnl::rubles_to_kopecks(7'000'000)) {
+        return 0.001;
+    }
+    if (cadastral <= fnl::rubles_to_kopecks(20'000'000)) {
+        return 0.0015;
+    }
+    if (cadastral <= fnl::rubles_to_kopecks(300'000'000)) {
+        return 0.02;
+    }
+    if (cadastral > fnl::rubles_to_kopecks(300'000'000)){
+        return 0.02
+    }
+}
 
-    cout
-        << "============================================\n";
+RUB property_tax(const Flat& flat, int months_owned) {
+    if (months_owned == 0 || flat.flat_area <= 20) {
+        return 0;
+    }
+    double rate = property_tax_rate(flat.cadastral);
+    int taxable_area = flat.flat_area - 20;
+    double taxable_value = static_cast<long double>(flat.cadastral) * taxable_area / flat.flat_area;
+    double tax = taxable_value * rate * months_owned / 12.0L;
+    RUB full_rubles = std::llround(tax / 100.0);
+    return fnl::rubles_to_kopecks(full_rubles);
+}
 
-    cout
-        << "KIRILL AND BOB - LIFE SIMULATION\n";
+int car_tax_rate(double hp) {
+    if (hp <= 100) {
+        return 24;
+    }
+    if (hp <= 150) {
+        return 35;
+    }
+    if (hp <= 200) {
+        return 50;
+    }
+    if (hp <= 250) {
+        return 75;
+    }
+    return 150;
+}
 
-    cout
-        << "============================================\n";
+RUB car_tax(double hp, int months_owned) {
+    int rate = car_tax_rate(hp);
+    double tax = hp * rate * months_owned / 12.0;
+    return fnl::rubles_to_kopecks(std::llround(tax));
+}
 
-    cout
-        << "Start date: "
-        << config::start_year
-        << '-'
-        << config::start_month
-        << '\n';
+bool payment_attempt(Person& person, RUB price) {
+    if (person.bank.balance >= price) {
+        return true;
+    }
+    else {
+        return false;
+    }
+}
 
-    cout
-        << "Simulation length: "
-        << config::simulation_years
-        << " years\n";
+void food_expense(Person& person) {
+    if (payment_attempt(person, person.expenses.food)) {
+        person.bank.balance -= person.expenses.food;
+    }
+}
 
-    cout
-        << "\n----------- KIRILL -----------\n";
+void clothing_expense(Person& person) {
+    if (payment_attempt(person, person.expenses.clothing)) {
+        person.bank.balance -= person.expenses.clothing;
+    }
+}
 
-    simulation(kirill);
+void education_expense(Person& person) {
+    if (payment_attempt(person, person.expenses.education)) {
+        person.bank.balance -= person.expenses.education;
+    }
+}
 
-    kirill.print_final_report();
+void internet_expense(Person& person) {
+    if (payment_attempt(person, person.expenses.internet)) {
+        person.bank.balance -= person.expenses.internet;
+    }
+}
 
-    cout
-        << "\n------------ BOB ------------\n";
+void expense_month_value(Person& person, RUB price) {
+    if (payment_attempt(person, price)) {
+        person.bank.balance -= price;
+    }
+}
 
-    simulation(bob);
+void mobile_communication_expense(Person& person) {
+    if (payment_attempt(person, person.expenses.mobile_communication)) {
+        person.bank.balance -= person.expenses.mobile_communication;
+    }
+}
 
-    bob.print_final_report();
+void entertainment_expense(Person& person) {
+    if (payment_attempt(person, person.expenses.entertainment)) {
+        person.bank.balance -= person.expenses.entertainment;
+    }
+}
 
-    compare_people(
-        kirill,
-        bob
-    );
+void utilities_expense(Person& person) {
+    RUB total_utilities = person.expenses.electricity + person.expenses.hot_water + person.expenses.cold_water + person.expenses.another_utilities;
+    if (payment_attempt(person, total_utilities)) {
+        person.bank.balance -= total_utilities;
+    }
+}
 
-    return 0;
+void total_car_expenses(Person& person, int month) {
+    RUB total_car_expenses = 0;
+
+    if (month == 11 or month == 4) {
+        total_car_expenses = person.car.car_tires_cange_price;
+    }
+    if (person.car.is_car_insured) {
+        total_car_expenses += person.car.car_insurance_price;
+    }
+    if (month == 7) {
+        total_car_expenses += person.car.car_year_maintenance_price;
+    }
+    total_car_expenses += person.car.gasoline_price;
+    if (payment_attempt(person, total_car_expenses)) {
+        person.bank.balance -= total_car_expenses;
+    }
+}
+
+void transport_expense(Person& person) {
+    if (person.car.is_car and person.car.is_car_insured) {
+        total_car_expenses(person, month);
+        }
+    }
+    else {
+        if (payment_attempt(person, person.expenses.public_transport)) {
+            person.bank.balance -= person.expenses.public_transport;
+     }
+}
+
+void rent_expense(Person& person) {
+
+    if (!person.flat.is_flat) {
+         payment_attempt(person, person.expenses.rent);
+    }
+}
+
+void kirill_initialization() { // пишем начальные значеия в рублях
+    kirill.name = "Kirill";
+    kirill.bank.balance = fnl::rubles_to_kopecks(300'000);
+
+    kirill.work.is_working = true;
+    kirill.work.salary = fnl::rubles_to_kopecks(100'000);
+    kirill.work.bonus = fnl::rubles_to_kopecks(10'000);
+
+    kirill.expenses.food = fnl::rubles_to_kopecks(25'000);
+    kirill.expenses.clothing = fnl::rubles_to_kopecks(5'000);
+    kirill.medicine.medicine = fnl::rubles_to_kopecks(2'000);
+    kirill.expenses.education = fnl::rubles_to_kopecks(0);
+    kirill.expenses.internet = fnl::rubles_to_kopecks(700);
+    kirill.expenses.mobile_communication = fnl::rubles_to_kopecks(600);
+    kirill.expenses.entertainment = fnl::rubles_to_kopecks(5'000);
+
+    kirill.expenses.electricity = fnl::rubles_to_kopecks(1'500);
+    kirill.expenses.hot_water = fnl::rubles_to_kopecks(1'000);
+    kirill.expenses.cold_water = fnl::rubles_to_kopecks(500);
+    kirill.expenses.another_utilities = fnl::rubles_to_kopecks(1'000);
+
+    kirill.expenses.public_transport = fnl::rubles_to_kopecks(2'000);
+
+    kirill.expenses.rent = fnl::rubles_to_kopecks(20'000);
+}
+
+void bob_initialization() { // пишем начальные значеия в рублях
+    bob.name = "bob";
+    bob.bank.balance = fnl::rubles_to_kopecks(250'000);
+
+    bob.work.is_working = true;
+    bob.work.salary = fnl::rubles_to_kopecks(90'000);
+    bob.work.bonus = fnl::rubles_to_kopecks(9'000);
+
+    bob.expenses.food = fnl::rubles_to_kopecks(20'000);
+    bob.expenses.clothing = fnl::rubles_to_kopecks(4'000);
+    bob.medicine.medicine = fnl::rubles_to_kopecks(1'500);
+    bob.expenses.education = fnl::rubles_to_kopecks(0);
+    bob.expenses.internet = fnl::rubles_to_kopecks(600);
+    bob.expenses.mobile_communication = fnl::rubles_to_kopecks(500);
+    bob.expenses.entertainment = fnl::rubles_to_kopecks(4'000);
+
+    bob.expenses.electricity = fnl::rubles_to_kopecks(1'200);
+    bob.expenses.hot_water = fnl::rubles_to_kopecks(800);
+    bob.expenses.cold_water = fnl::rubles_to_kopecks(400);
+    bob.expenses.another_utilities = fnl::rubles_to_kopecks(800);
+
+    bob.expenses.public_transport = fnl::rubles_to_kopecks(1'500);
+    bob.expenses.rent = fnl::rubles_to_kopecks(18'000);
+}
+
+void kirill_live_one_month() {
+    income_month_value(kirill);
+}
+
+void bob_live_one_month() {
+    income_month_value(bob);
+}
+
+void simulation() {
+    int simulation_year = 2026;
+    int simulation_month = 9;
+    const int simulation_end_year = 2036;
+    const int simulation_end_month = 9;
+    while ( not ( simulation_year == simulation_end_year and simulation_month == simulation_end_month ) )
+    {
+        kirill_live_one_month();
+        bob_live_one_month();
+        ++simulation_month;
+        if (simulation_month == 13) {
+            simulation_month = 1;
+            ++simulation_year;
+        }
+    }
+}
+
+void print_person (const Person& person) {
+    std::cout << person.name << '\n';
+    std::cout << person.bank.balance << '\n';
+}
+
+int main() {
+
+    kirill_initialization();
+
+    bob_initialization();
+
+    simulation();
+
+    print_person(kirill);
+
+    print_person(bob);
 }
