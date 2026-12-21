@@ -29,4 +29,8 @@ class Simulation{
         void make_decisions();
         void process_economy();
         void logging();
+
+        const BankAccount& get_bank_account() const;
+        const TaxSystem& get_tax_system() const;
+        const EventResults& get_event_results() const;
 };

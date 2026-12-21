@@ -30,7 +30,7 @@ bool BankAccount::withdraw(Transaction transaction){
 }
 
 
-std::vector<Transaction>& BankAccount::get_transactions() {
+const std::vector<Transaction>& BankAccount::get_transactions() const{
     return transactions;
 }
 

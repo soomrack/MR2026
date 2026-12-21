@@ -1,4 +1,5 @@
 #include "TaxSystem.h"
+#include "TaxYear.h"
 
 
 TaxSystem::TaxSystem(double tax_rate, int year){
@@ -35,18 +36,23 @@ void TaxSystem::register_expense(TaxDeduction deduction){
 }
 
 unsigned long long TaxSystem::close_tax_year(){
-    unsigned long long refund = calculate_annual_refund();
+    deductionresult result = calculate_annual_refund();
+    TaxYear closed_year(year, taxable_income, tax_withheld, deductions, result.deduct, result.taxable_income_after_deduct, result.refund);
+    year_history.push_back(closed_year);
     taxable_income = 0;
     tax_withheld = 0;
+    deductions.clear();
     year++;
-    return refund;
+    return result.refund;
 }
 
-unsigned long long TaxSystem::calculate_annual_refund(){
-    unsigned long long deduct = calculate_deduction();
-    unsigned long long taxable_income_after_deduct = taxable_income - deduct;
-    unsigned long long tax_withheld_after_deduct = taxable_income_after_deduct * tax_rate;
-    return tax_withheld - tax_withheld_after_deduct;
+deductionresult TaxSystem::calculate_annual_refund(){
+    deductionresult result;
+    result.deduct = calculate_deduction();
+    result.taxable_income_after_deduct = taxable_income - result.deduct;
+    result.tax_withheld_after_deduct = result.taxable_income_after_deduct * tax_rate;
+    result.refund = tax_withheld - result.tax_withheld_after_deduct;
+    return result;
 }
 
 unsigned long long TaxSystem::calculate_deduction(){
@@ -59,4 +65,8 @@ unsigned long long TaxSystem::calculate_deduction(){
         deduct = 150000;
     }
     return deduct;
+}
+
+const std::vector<TaxYear>&  TaxSystem::get_year_history() const {
+    return year_history;
 }

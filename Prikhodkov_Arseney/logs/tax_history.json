@@ -1,0 +1,12 @@
+[
+    {
+        "deduction_amount": 0,
+        "deductions": [],
+        "is_closed": true,
+        "refund": 18446743795585128099,
+        "tax_after_deduction": 2139418642448,
+        "tax_withheld": 1,
+        "taxable_income": 2139418642448,
+        "year": 2026
+    }
+]

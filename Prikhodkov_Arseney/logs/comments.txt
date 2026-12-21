@@ -1,81 +1,12 @@
 ############11-2026############
-[11-2026] You lost something expensive
 [11-2026] You have some trading profit
 
 
 ############12-2026############
+[12-2026] Just cold, never mind
+[12-2026] Game over, you die
+[12-2026] You lost something expensive
+[12-2026] You should go buy taxy
 [12-2026] You should buy present forsomeone's birthday
-[12-2026] You take royalty from your projects
-[12-2026] Your refund is: 790
-
-
-############1-2027############
-[1-2027] You should buy present forsomeone's birthday
-[1-2027] You take royalty from your projects
-[1-2027] You have new year present
-
-
-############2-2027############
-[2-2027] You should go buy taxy
-[2-2027] You take royalty from your projects
-[2-2027] You have some trading profit
-
-
-############3-2027############
-[3-2027] You have some trading profit
-[3-2027] You have conduct classes
-
-
-############4-2027############
-
-
-############5-2027############
-[5-2027] You should go buy taxy
-[5-2027] You have some trading profit
-
-
-############6-2027############
-[6-2027] Your phone was broken
-[6-2027] You have conduct classes
-[6-2027] You have birthday present
-
-
-############7-2027############
-[7-2027] You should buy present forsomeone's birthday
-[7-2027] You have some trading profit
-
-
-############8-2027############
-[8-2027] You should buy present forsomeone's birthday
-[8-2027] You take royalty from your projects
-
-
-############9-2027############
-[9-2027] You should buy present forsomeone's birthday
-[9-2027] You take royalty from your projects
-
-
-############10-2027############
-[10-2027] You should buy present forsomeone's birthday
-[10-2027] You have some trading profit
-[10-2027] You have conduct classes
-
-
-############11-2027############
-[11-2027] You lost something expensive
-[11-2027] You should buy present forsomeone's birthday
-
-
-############12-2027############
-[12-2027] You should go buy taxy
-[12-2027] You have some trading profit
-[12-2027] Your refund is: 5530
-
-
-############1-2028############
-[1-2028] Just cold, never mind
-[1-2028] You should go buy taxy
-[1-2028] You have new year present
-[1-2028] You have commited suicide
 
 

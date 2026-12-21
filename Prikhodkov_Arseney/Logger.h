@@ -5,6 +5,7 @@
 #include "Person.h"
 #include "BankAccount.h"
 #include "EventManager.h"
+#include "TaxYear.h"
 
 class Logger {
 public:
@@ -22,6 +23,9 @@ public:
     );
 
     void log_transaction(const std::vector<Transaction>& transactions);
+
+    void log_tax_history(const std::vector<TaxYear>& years);
+    
     void log_comments(std::vector<std::string>& messages);
     void clear_comments();
     void clear_simulation_logs();

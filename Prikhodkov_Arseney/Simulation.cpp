@@ -194,4 +194,17 @@ void Simulation::logging(){
     logger.log_step(event_results, month,year);
     logger.log_transaction(bank_account.get_transactions());
     logger.log_comments(event_results.messages);
+    logger.log_tax_history(system.get_year_history());
+}
+
+const BankAccount& Simulation::get_bank_account() const{
+    return bank_account;
+}
+
+const TaxSystem& Simulation::get_tax_system() const{
+    return system;
+}
+
+const EventResults& Simulation::get_event_results() const{
+    return event_results;
 }
