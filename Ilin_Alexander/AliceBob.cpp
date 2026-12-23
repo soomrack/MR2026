@@ -9,15 +9,17 @@
 
 using RUB = unsigned long int;
 using HEALTH = unsigned int;
+using HAPPY = unsigned int;
 
 namespace Config {
     // Дата
     constexpr int END_MONTH = 7;
     constexpr int END_YEAR  = 2036;
     // Человек (Здоровье)
-    constexpr int CHANCE_DISEASE = 20; // %
+    constexpr int CHANCE_DISEASE = 10; // %
     constexpr HEALTH MAX_HEALTH = 100;
-    constexpr HEALTH HEALTHCARE_SEEKING_THRESHOLD = 1;
+    constexpr HAPPY MAX_HAPPY = 100;
+    constexpr HEALTH HEALTHCARE_SEEKING_THRESHOLD = 2;
     // Работа
     constexpr int WORK_EXP_1 = 0;
     constexpr int WORK_EXP_2 = 6;
@@ -32,9 +34,9 @@ namespace Config {
     constexpr int WORK_EXP_5_CH = 40;
     constexpr int WORK_EXP_6_CH = 20;
     // Лечение (тарифы)
-    constexpr float MILD_SEVERITY       = 1.02; // Легкая тяжесть
-    constexpr float MODERATE_SEVERITY   = 1.05; // Средняя тяжесть
-    constexpr float SEVERE_SEVERITY     = 1.1;  // Высокая тяжесть
+    constexpr float MILD_SEVERITY       = 1.10; // Легкая тяжесть
+    constexpr float MODERATE_SEVERITY   = 1.22; // Средняя тяжесть
+    constexpr float SEVERE_SEVERITY     = 1.50;  // Высокая тяжесть
     constexpr HEALTH MILD_SEVERITY_THRESHOLD        = 75;
     constexpr HEALTH MODERATE_SEVERITY_THRESHOLD    = 45; 
     constexpr HEALTH SEVERE_SEVERITY_THRESHOLD      = 10;
@@ -51,40 +53,46 @@ namespace Config {
     constexpr int CHANCE_LOW    = 10; // %
     // Животное
     constexpr float CHANCE_NEW_OWNER = 50; // %
+    // Мир
+    constexpr float FOOD_INFLATION_COEF = 0.08 / 12;
+    constexpr float MEDICINES_INFLATION_COEF = 0.10 / 12;
 }
 
-class random_int;
 class World;
 class Person;
 class Animal;
 class Bank;
 class Hospital;
 
-class random_int {
+class Random {
     std::mt19937 gen_;
 public:
 
-    random_int() : gen_(std::random_device{}()) {}                              // Случайное число
+    Random() : gen_(std::random_device{}()) {}                              // Случайное число
 
     RUB integerRUB(RUB low, RUB upp) {
-        return std::uniform_int_distribution<RUB>(low, upp)(gen_);              // Случайное число в пределах
+        return std::uniform_int_distribution<RUB>(low, upp)(gen_);                                      // Случайное число в пределах
+    }
+
+    float percent(int low, int upp) {
+        return static_cast<float>(std::uniform_int_distribution<int>(low, upp)(gen_)) / 100.0f;         // Случайный процент
     }
 
     bool chance(int percent) {
-        return std::uniform_int_distribution<int>(1, 100)(gen_) <= percent;     // Cлучайное число в процентах шанса
+        return std::uniform_int_distribution<int>(1, 100)(gen_) <= percent;                             // Cлучайное число в процентах шанса
     }
 
-    int random_index(const int size) {
+    int random_index(const int size) {                                                                  // Случайный индекс массива
         return std::uniform_int_distribution<int>(0, size-1)(gen_);
     }
 };
 
 class Person {
-    random_int r_int;
+    Random random;
 public:
 
     // Имя
-    std::string name = "";
+    std::string name;
 
     // Вариант развития
     bool var;
@@ -92,6 +100,7 @@ public:
     // Состояние 
     bool alive = true;
     HEALTH health = Config::MAX_HEALTH;
+    HAPPY happy = 100;
 
     // Деньги
     RUB money;
@@ -121,6 +130,8 @@ public:
         }
 
         money += amount;
+        increasing_happiness(2);
+
     }
 
     void spend(const RUB amount)                            // Трата //
@@ -150,43 +161,92 @@ public:
         return (cost <= money + bank_money);
     }
 
+    void nutritional_composition() {                        // Состав питания
+
+        std::unordered_map<std::string, RUB> food_cost = {               
+            { "Terrible nutrition", 12'000 },              
+            { "Bad nutrition", 18'000 },              
+            { "Normal nutrition", 22'000 },             
+            { "Good nutrition ", 28'000 },                 
+            { "Excellent nutrition", 35'000 }     
+        };
+
+        std::unordered_map<int, std::string> food_name = {
+            { 1, "Terrible nutrition"   },
+            { 2, "Bad nutrition"        },
+            { 3, "Normal nutrition"     },
+            { 4, "Good nutrition "      },
+            { 5, "Excellent nutrition"  }
+        };
+
+        for (int i = 5; i > 0; i--) {
+            if (interested_in(food_cost[food_name[i]])) {
+                spents_food = food_cost[food_name[i]];
+                if (i == 5) {
+                    increasing_happiness(15);
+                }
+                else if (i == 4) {
+                    increasing_happiness(5);
+                }
+                else if (i == 3) {
+                    increasing_happiness(0);
+                }
+                else if (i == 2) {
+                    increasing_happiness(-5);
+                }
+                else if (i == 1) {
+                    increasing_happiness(-15);
+                }
+                break;
+            }
+            if (i == 1) {
+                spents_food = food_cost[food_name[i]];
+                increasing_happiness(-15);
+            }
+        }
+    }
+
     void do_shopping_food() {                               // Покупка еды 
         if (spents_food) {
             spend(spents_food);
         }
     }
     void do_shoppind_medecine() {
+
         if (spents_medicines and can_buy(spents_medicines)) {
             spend(spents_medicines);
+            increasing_happiness(-10);
             health = Config::MAX_HEALTH;
             spents_medicines = 0;
         }
         else if (spents_medicines) {
-            health -= 5;
+            improving_health(-5);
+            increasing_happiness(-10);
         }
     }
 
     void do_shopping_animal(Animal& animal);                              // Покупка животного 
-    void do_shopping_animal_food(Animal& animal);                         // Покупка еды для животного 
+    void do_shopping_animal_food(Animal& animal);                         // Покупка еды для животного
 
     void disease(Hospital& hospital);                                     // Заболевание
     void treatment(Hospital& hospital);
 
-public:
     void print_report() const {                                         // Сводка результатов 
         if (!alive) {
             printf("-----"); std::cout << name; printf("-----\n");
             printf("You are bankrupt :(\n");
             printf("Total            : %lu\n", money + bank_money);
             printf("Health           : %u\n", health);
+            printf("Happy            : %u\n", happy);
             return;
         }
 
-        printf("-----"); std::cout << name;; printf("-----\n");
+        printf("-----"); std::cout << name; printf("-----\n");
         printf("My money         : %lu\n", money);
         printf("My money in bank : %lu\n", bank_money);
         printf("Total            : %lu\n", money + bank_money);
         printf("Health           : %u\n", health);
+        printf("Happy            : %u\n", happy);
 
 
         if (is_animal) {
@@ -209,7 +269,7 @@ private:
             return true;
         }
         else if (interest <= Config::INTEREST_MEDIUM) {
-            if (r_int.chance(Config::CHANCE_MEDIUM)) {
+            if (random.chance(Config::CHANCE_MEDIUM)) {
                 return true;
             }
             else {
@@ -217,7 +277,7 @@ private:
             }
         }
         else if (interest <= Config::INTEREST_LOW) {
-            if (r_int.chance(Config::CHANCE_LOW)) {
+            if (random.chance(Config::CHANCE_LOW)) {
                 return true;
             }
             else {
@@ -234,11 +294,36 @@ private:
         money += transfer;
         bank_money -= transfer;
     }
+
+    void increasing_happiness(const int buff) {                                       // Изменение счастья //
+        if ((happy + buff) < 0) {
+            happy = 0;
+        }
+        else if ((happy + buff) <= Config::MAX_HAPPY) {
+            happy += buff;
+        }
+        else {
+            happy = Config::MAX_HAPPY;
+        }
+    }
+
+    void improving_health(const int buff) {                                          // Изменение здоровья //
+        if ((health + buff) < 0) {
+            health = 0;
+        }
+        else if ((health + buff) <= Config::MAX_HEALTH) {
+            health += buff;
+        }
+        else {
+            health = Config::MAX_HEALTH;
+        }
+    }
+
 };
 
 class Animal {
+    Random random;
 public:
-    random_int r_int;
 
     // Жизнь
     bool alive = true;
@@ -256,7 +341,7 @@ public:
     }
 
     bool find_new_owner() {
-        if (r_int.chance(Config::CHANCE_NEW_OWNER)) {
+        if (random.chance(Config::CHANCE_NEW_OWNER)) {
             alive = false;
             hunger = 0;
             return true;
@@ -277,7 +362,6 @@ void Person::do_shopping_animal(Animal& animal) {
         }
     }
 }
-
 void Person::do_shopping_animal_food(Animal& animal) {
 
     if (!is_animal) {
@@ -310,19 +394,32 @@ void Person::do_shopping_animal_food(Animal& animal) {
 }
 
 class World {                                                                       // Окружающий мир
+    Random random;
 public:
 
-    float inflation_food = 1.0;
+    float inflation_percent = 1.0;
+
+    void set_inflation() {
+        inflation_percent += random.percent(-2, 2);
+    }
 
     void inflations(Person& person) {
         inf_food(person);
+        inf_medicines(person);
     }
 
 private:
 
-    void inf_food(Person& person) {                                                 // Реультат инфляции  (Реализовывается)
-        person.spents_food = person.spents_food * inflation_food;          // и т.д.
+    void inf_food(Person& person) {                                                                   // Реультат инфляции еда
+        float inflation_food_percent;
+        inflation_food_percent = inflation_percent * Config::FOOD_INFLATION_COEF;
+        person.spents_food = person.spents_food * (1.00f + inflation_food_percent);    
+    }
 
+    void inf_medicines(Person& person) {                                                             // Реультат инфляции лекартства
+        float inflation_medicines_percent;
+        inflation_medicines_percent = inflation_percent * Config::MEDICINES_INFLATION_COEF;
+        person.spents_medicines = person.spents_medicines * (1.00f + inflation_medicines_percent);           
     }
 };
 
@@ -368,14 +465,14 @@ public:
 };
 
 void Person::disease(Hospital& hospital) {                                          // Заболевание (шанс)
-    if (r_int.chance(Config::CHANCE_DISEASE)) {
-        int i = r_int.random_index(hospital.sickness_name.size());
+    if (random.chance(Config::CHANCE_DISEASE)) {
+        int i = random.random_index(hospital.sickness_name.size());
 
         std::string  debuff_name = hospital.sickness_name[i];
-        HEALTH       debuff      = hospital.sickness[debuff_name];
+        int       debuff      = hospital.sickness[debuff_name];
 
         if (debuff <= health) {
-            health -= debuff;
+            improving_health(-debuff);
         }
         else {
             health = 0;
@@ -412,7 +509,7 @@ private:
 };
 
 class Work {
-    random_int r_int;
+    Random random;
 public:
 
     std::unordered_map<std::string, RUB> works = {                // Список работ
@@ -428,42 +525,42 @@ public:
     void find_work_better(Person& person) {
         if (person.kind_work == "0") {
             if (person.work_experience >= Config::WORK_EXP_1) {
-                if (r_int.chance(Config::WORK_EXP_1_CH)) {
+                if (random.chance(Config::WORK_EXP_1_CH)) {
                     person.kind_work = "1";
                 }
             }
         }
         else if (person.kind_work == "1") {
             if (person.work_experience >= Config::WORK_EXP_2) {
-                if (r_int.chance(Config::WORK_EXP_2_CH)) {
+                if (random.chance(Config::WORK_EXP_2_CH)) {
                     person.kind_work = "2";
                 }
             }
         }
         else if (person.kind_work == "2") {
             if (person.work_experience >= Config::WORK_EXP_3) {
-                if (r_int.chance(Config::WORK_EXP_3_CH)) {
+                if (random.chance(Config::WORK_EXP_3_CH)) {
                     person.kind_work = "3";
                 }
             }
         }
         else if (person.kind_work == "3") {
             if (person.work_experience >= Config::WORK_EXP_4) {
-                if (r_int.chance(Config::WORK_EXP_4_CH)) {
+                if (random.chance(Config::WORK_EXP_4_CH)) {
                     person.kind_work = "4";
                 }
             }
         }
         else if (person.kind_work == "4") {
             if (person.work_experience >= Config::WORK_EXP_5) {
-                if (r_int.chance(Config::WORK_EXP_5_CH)) {
+                if (random.chance(Config::WORK_EXP_5_CH)) {
                     person.kind_work = "5";
                 }
             }
         }
         else if (person.kind_work == "5") {
             if (person.work_experience >= Config::WORK_EXP_6) {
-                if (r_int.chance(Config::WORK_EXP_6_CH)) {
+                if (random.chance(Config::WORK_EXP_6_CH)) {
                     person.kind_work = "6";
                 }
             }
@@ -480,17 +577,23 @@ public:
 void simulation(Person person[], Animal animal[], World& world, Bank& bank, Hospital& hospital, Work& work) {
 
     for (int year = 2026; year <= Config::END_YEAR; ++year) {
+
+        world.set_inflation();
+
         for (int month = 1; month <= 12; ++month) {
+
             for (int i = 0; i <= 1; i++) {
                 if (person[i].alive) {
-
-                    world.inflations(person[i]);
 
                     work.find_work_better(person[i]);
                     work.receive_salary(person[i]);
 
                     person[i].disease(hospital);
                     person[i].treatment(hospital);
+
+                    person[i].nutritional_composition();
+
+                    world.inflations(person[i]);
 
                     person[i].do_shopping_food();
                     person[i].do_shoppind_medecine();
@@ -519,14 +622,14 @@ void simulation(Person person[], Animal animal[], World& world, Bank& bank, Hosp
 Person Alice(
     "Alice",            // name
     0,                  // var
-    50'000,             // money
+    100'000,             // money
     50'000              // safety_pillow
 );
 
 Person Bob(
     "Bob",              // name
     1,                  // var
-    50'000,             // money
+    100'000,             // money
     20'000              // safety_pillow
 );
 
