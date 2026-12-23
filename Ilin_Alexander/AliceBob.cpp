@@ -2,8 +2,11 @@
 #include <stdio.h>
 #include <random>
 #include <string>
+#include <unordered_map>
+#include <ranges>
 
 using RUB = unsigned long int;
+using HEALTH = unsigned int;
 
 namespace Config {
     // Дата
@@ -22,17 +25,18 @@ namespace Config {
     constexpr int CHANCE_LOW    = 10; // %
     // Животное
     constexpr float CHANCE_NEW_OWNER = 50; // %
-    // Инфляция                                             ДОБАВИТЬ!
-    float INFLATION_FOOD = 1.0;
 }
 
+class random_int;
+class World;
 class Person;
 class Animal;
-class random_int;
+class Bank;
 
 class random_int {
     std::mt19937 gen_;
 public:
+
     random_int() : gen_(std::random_device{}()) {}                              // Случайное число
 
     RUB integerRUB(RUB low, RUB upp) {
@@ -40,19 +44,23 @@ public:
     }
 
     bool chance(int percent) {
-        return std::uniform_int_distribution<int>(1, 100)(gen_) <= percent;     // случайное число в процентах шанса
+        return std::uniform_int_distribution<int>(1, 100)(gen_) <= percent;     // Cлучайное число в процентах шанса
     }
 };
 
 class Person {
     random_int r_int;
 public:
-    //--------------------------------------------------------------------------------------------------------------
+
+    // Имя
+    std::string name = "";
+
     // Вариант развития
     bool var;
 
     // Состояние 
     bool alive = true;
+    HEALTH health = 100;
 
     // Деньги
     RUB money;
@@ -64,32 +72,41 @@ public:
     RUB salary = 10'000;
 
     // Обязательные траты
-    RUB spents_food         = 8'000;                    
+    RUB spents_food         = 8'000;
+    RUB spents_health       = 0;
 
     // Животное
     RUB animal_cost = 10'000;
     bool is_animal  = false;
     //--------------------------------------------------------------------------------------------------------------
-
-    Person(bool var_, RUB money_, RUB safety_pillow_)
-        : var(var_), money(money_), safety_pillow(safety_pillow_) {}
-
+    Person(std::string name_, bool var_, RUB money_, RUB safety_pillow_)
+        :name(name_), var(var_), money(money_), safety_pillow(safety_pillow_) {}
     //--------------------------------------------------------------------------------------------------------------
     void earn(const RUB amount)                             // Заработок //
     {
+        if (!alive) {
+            return;
+        }
+
         money += amount;
     }
 
     void spend(const RUB amount)                            // Трата //
     {
-        if (amount <= money) {
-            money -= amount;
-            month_spent += amount;
+        if (!alive) {
+            return;
         }
-        else if(amount <= money + bank_money) {
-            remittance(amount);
-            money -= amount;
-            month_spent += amount;
+
+        if (can_buy(amount)) {
+            if (amount <= money) {
+                money -= amount;
+                month_spent += amount;
+            }
+            else {
+                remittance(amount);
+                money -= amount;
+                month_spent += amount;
+            }
         }
         else {
             alive = false;
@@ -111,41 +128,34 @@ public:
         }
     }
 
-    void do_shopping_animal(Animal& animal);                // Покупка животного 
+    void do_shopping_animal(Animal& animal);                              // Покупка животного 
     void do_shopping_animal_food(Animal& animal);                         // Покупка еды для животного 
-
-    void save_to_bank() {                                               // Накопление в банк //
-        if (money > safety_pillow) {
-            RUB transfer = money - safety_pillow;
-            money -= transfer;
-            bank_money += transfer;
-        }
-    }
-
-    void bank_percents() {                                              // Начисление процентов за месяц //
-        float percent = Config::BASE_BANK_PERCENT;
-        if (month_spent >= Config::SPEND_BONUS_THRESHOLD) {
-            percent += Config::SPEND_BONUS_PERCENT;
-        }
-        bank_money += static_cast<RUB>(bank_money * percent / 12);
-    }
 
     void print_report() const {                                         // Сводка результатов 
         if (!alive) {
+            printf("-----"); std::cout << name;; printf("-----\n");
             printf("You are bankrupt :(\n");
             return;
         }
+
+        printf("-----"); std::cout << name;; printf("-----\n");
         printf("My money         : %lu\n", money);
         printf("My money in bank : %lu\n", bank_money);
         printf("Total            : %lu\n", money + bank_money);
+
         if (is_animal) {
             printf("You have an animal\n");
         }
+        printf("\n");
     }
 
 private:
 
     bool interested_in(const RUB cost) {                                     // Интерес в покупке //
+
+        if (!alive) {
+            return false;
+        }
 
         if (bank_money+money == 0) {
             return false;
@@ -255,68 +265,134 @@ void Person::do_shopping_animal_food(Animal& animal) {
 
     animal.me_alife(*this);
 }
-/*
-class World {                                                                           // Окружающий мир
-public:
 
-    void inflation(Person& person) {                                                    // Реультат инфляции  (Реализовывается)
-        person.spents_food = person.spents_food * Config::INFLATION_FOOD;               // и т.д.
+class World {                                                                       // Окружающий мир
+public:
+    // Добавить болезни!
+    std::unordered_map<std::string, int> sickness = {
+    { "ill", 1 },
+    { "oll", 2 },
+    { "all", 3 }
+    };
+
+    std::vector<std::string> sickness_name;
+
+    void array() {
+        for (const auto& key : sickness | std::views::keys) {
+            sickness_name.push_back(key);
+        }
     }
 
-};
-*/
 
-void simulation(Person& person, Animal& animal) {
-    random_int r_int;
+
+
+
+
+
+
+
+
+
+
+    float inflation_food = 1.0;
+
+    void inflations(Person person[]) {
+        inf_food(person);
+    }
+
+private:
+    void inf_food(Person person[]) {                                                // Реультат инфляции  (Реализовывается)
+        
+        
+        for (int i = 0; i <= 1; i++) {
+            person[i].spents_food = person[i].spents_food * inflation_food;               // и т.д.
+        }
+    }
+};
+
+class Bank {
+public:
+        
+    void save_to_bank(Person person) {                                               // Накопление в банк //
+        if (person.money > person.safety_pillow) {
+            RUB transfer = person.money - person.safety_pillow;
+            person.money -= transfer;
+            person.bank_money += transfer;
+        }
+    }
+
+    void bank_percents(Person person) {                                              // Начисление процентов за месяц //
+        float percent = Config::BASE_BANK_PERCENT;
+        if (person.month_spent >= Config::SPEND_BONUS_THRESHOLD) {
+            percent += Config::SPEND_BONUS_PERCENT;
+        }
+        person.bank_money += static_cast<RUB>(person.bank_money * percent / 12);
+    }
+
+private:
+
+};
+
+void simulation(Person person[], Animal animal[], World world, Bank bank) {
+
+    world.array();
 
     for (int year = 2026; year <= Config::END_YEAR; ++year) {
         for (int month = 1; month <= 12; ++month) {
-            if (year == Config::END_YEAR && month == Config::END_MONTH) {
-                person.print_report();
-                return;
+            for (int i = 0; i <= 1; i++) {
+                if (!person[i].alive) {
+                    person[i].print_report();
+                    break;
+                }
+
+                world.inflations(person);
+
+                person[i].receive_salary();
+
+                person[i].do_shopping_food();
+
+                person[i].do_shopping_animal(animal[i]);
+                person[i].do_shopping_animal_food(animal[i]);
+
+                // Банковские операции
+                bank.save_to_bank(person[i]);
+                bank.bank_percents(person[i]);
+
+                // Ежемесячные сбросы
+                person[i].month_spent = 0;
+
+                if (year == Config::END_YEAR && month == Config::END_MONTH) {
+                    person[i].print_report();
+                }
             }
-
-            if (!person.alive) {
-                person.print_report();
-                return;
-            }
-            person.receive_salary();
-
-            person.do_shopping_food();
-
-            person.do_shopping_animal(animal);
-            person.do_shopping_animal_food(animal);
-
-            person.save_to_bank();
-            person.bank_percents();
-
-            // Ежемесячные сбросы
-            person.month_spent = 0;
         }
     }
 }
 
 Person Alice(
+    "Alice",            // name
     0,                  // var
     50'000,             // money
     50'000              // safety_pillow
 );
 
-Animal Alice_animal;
-
 Person Bob(
+    "Bob",              // name
     1,                  // var
     50'000,             // money
     20'000              // safety_pillow
 );
 
+Animal Alice_animal;
 Animal Bob_animal;
 
+Person Persons[2] = {Alice, Bob};
+Animal Animals[2] = {Alice_animal, Bob_animal};
+
+World world;
+Bank bank;
+
+
 int main() {
-
-    printf("----Alice----\n");
-    simulation(Alice, Alice_animal);
-
-    printf("\n----Bob----\n");
-    simulation(Bob, Bob_animal);
+    simulation(Persons, Animals, world, bank);
 }
