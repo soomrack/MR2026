@@ -185,6 +185,66 @@ struct Person {
     int gym_months;
     RUB total_gym;
 
+    // Курсы повышения квалификации.
+    bool is_studying;
+    int education_months;
+    int completed_courses;
+    int failed_exams;
+    int study_breaks;
+    RUB education_cost;
+    RUB total_education;
+
+    // Накопительный счёт.
+    bool has_savings_account;
+    int account_month;
+    int savings_rate;
+    RUB savings_balance;
+    RUB total_deposits;
+    RUB total_withdrawals;
+    RUB total_bank_interest;
+    RUB savings_for_flat;
+
+    // Портфель акций.
+    RUB investment_balance;
+    RUB investment_income;
+    RUB investment_loss;
+    RUB total_purchases;
+    RUB total_sales;
+    int purchase_count;
+    int sales_count;
+    int market_crashes;
+
+    // Пункт выдачи заказов.
+    bool owns_pvz;
+    bool pvz_closed;
+    int pvz_open_month;
+    int pvz_close_month;
+    int pvz_months;
+    int unprofitable_months;
+    int pvz_repairs;
+    int pvz_tax_rate;
+
+    RUB pvz_setup;
+    RUB pvz_rent;
+    RUB pvz_salary;
+    RUB pvz_utilities;
+    int pvz_min_income;
+    int pvz_max_income;
+    int pvz_min_repair;
+    int pvz_max_repair;
+
+    RUB pvz_setup_paid;
+    RUB pvz_income;
+    RUB pvz_expense;
+    RUB pvz_total_tax;
+    RUB pvz_total_repairs;
+
+    // Расходы для возврата НДФЛ за текущий год симуляции.
+    RUB deductible_education;
+    RUB deductible_medical;
+    RUB deductible_interest;
+    RUB total_refund;
+
 };
 
 
@@ -271,7 +331,7 @@ void alice_init() {
     alice.months_rented = 0;
     alice.late_rent_months = 0;
 
-    alice.flat_price = 1500000;
+    alice.flat_price = 12000000;
     alice.purchase_price = 0;
     alice.purchase_month = 0;
     alice.purchase_year = 0;
@@ -345,6 +405,61 @@ void alice_init() {
     alice.gym_expense = 2300;
     alice.gym_months = 0;
     alice.total_gym = 0;
+
+    alice.is_studying = false;
+    alice.education_months = 0;
+    alice.completed_courses = 0;
+    alice.failed_exams = 0;
+    alice.study_breaks = 0;
+    alice.education_cost = 6000;
+    alice.total_education = 0;
+
+    alice.has_savings_account = false;
+    alice.account_month = 0;
+    alice.savings_rate = 8;
+    alice.savings_balance = 0;
+    alice.total_deposits = 0;
+    alice.total_withdrawals = 0;
+    alice.total_bank_interest = 0;
+    alice.savings_for_flat = 0;
+
+    alice.investment_balance = 0;
+    alice.investment_income = 0;
+    alice.investment_loss = 0;
+    alice.total_purchases = 0;
+    alice.total_sales = 0;
+    alice.purchase_count = 0;
+    alice.sales_count = 0;
+    alice.market_crashes = 0;
+
+    alice.owns_pvz = false;
+    alice.pvz_closed = false;
+    alice.pvz_open_month = 0;
+    alice.pvz_close_month = 0;
+    alice.pvz_months = 0;
+    alice.unprofitable_months = 0;
+    alice.pvz_repairs = 0;
+    alice.pvz_tax_rate = 6;
+
+    alice.pvz_setup = 250000;
+    alice.pvz_rent = 30000;
+    alice.pvz_salary = 40000;
+    alice.pvz_utilities = 5000;
+    alice.pvz_min_income = 60000;
+    alice.pvz_max_income = 140000;
+    alice.pvz_min_repair = 5000;
+    alice.pvz_max_repair = 20000;
+
+    alice.pvz_setup_paid = 0;
+    alice.pvz_income = 0;
+    alice.pvz_expense = 0;
+    alice.pvz_total_tax = 0;
+    alice.pvz_total_repairs = 0;
+
+    alice.deductible_education = 0;
+    alice.deductible_medical = 0;
+    alice.deductible_interest = 0;
+    alice.total_refund = 0;
 }
 
 
@@ -482,6 +597,7 @@ void alice_find_job() {
         probability = 45;
     }
 
+    probability += 10 * alice.completed_courses;
     if (chance(probability)) {
         alice.has_job = true;
         alice.months_at_job = 0;
@@ -616,6 +732,7 @@ void alice_mortgage() {
 
     RUB paid_interest = alice_pay_housing(interest);
     alice.total_interest += paid_interest;
+    alice.deductible_interest += paid_interest;
     alice.overdue_interest = interest - paid_interest;
 
     // Затем погашаем основной долг.
@@ -644,6 +761,95 @@ void alice_housing() {
     }
     else {
         alice_mortgage();
+    }
+}
+
+
+// Начисляем проценты на сумму, оставшуюся с прошлого месяца.
+// Годовую ставку делим на 12. Проценты остаются на счёте.
+void alice_bank_interest() {
+    if (alice.savings_balance == 0) {
+        return;
+    }
+
+    RUB interest = (alice.savings_balance * alice.savings_rate + 600) / 1200;
+    alice.savings_balance += interest;
+    alice.total_bank_interest += interest;
+    alice.income_year += interest;
+}
+
+
+void alice_withdraw_savings(RUB amount) {
+    if (amount > alice.savings_balance) {
+        amount = alice.savings_balance;
+    }
+
+    alice.savings_balance -= amount;
+    alice.cash += amount;
+    alice.total_withdrawals += amount;
+}
+
+
+void alice_sell_shares(RUB amount) {
+    if (amount > alice.investment_balance) {
+        amount = alice.investment_balance;
+    }
+    if (amount == 0) {
+        return;
+    }
+
+    alice.investment_balance -= amount;
+    alice.cash += amount;
+    alice.total_sales += amount;
+    ++alice.sales_count;
+}
+
+
+// Сначала используем накопления. Продаём акции только на недостающую сумму.
+void alice_cover_bills(RUB bills) {
+    if (alice.cash < bills) {
+        alice_withdraw_savings(bills - alice.cash);
+    }
+
+    if (alice.cash < bills) {
+        alice_sell_shares(bills - alice.cash);
+    }
+}
+
+
+// Для всего портфеля выбираем одно изменение цены на месяц.
+void alice_stock_market() {
+    if (alice.investment_balance == 0) {
+        return;
+    }
+
+    int event = get_random_int(1, 100);
+    int change = 0;
+
+    if (event <= 50) {
+        change = get_random_int(1, 5);
+    }
+    else if (event <= 85) {
+        change = -get_random_int(1, 5);
+    }
+    else if (event <= 98) {
+        return;
+    }
+    else {
+        change = -get_random_int(15, 30);
+        ++alice.market_crashes;
+    }
+
+    // RUB хранит только неотрицательные суммы.
+    if (change > 0) {
+        RUB growth = (alice.investment_balance * change + 50) / 100;
+        alice.investment_balance += growth;
+        alice.investment_income += growth;
+    }
+    else {
+        RUB loss = (alice.investment_balance * (-change) + 50) / 100;
+        alice.investment_balance -= loss;
+        alice.investment_loss += loss;
     }
 }
 
@@ -687,7 +893,7 @@ bool alice_can_buy_flat(RUB deposit, RUB loan) {
     }
 
     RUB reserve = alice_required_reserve(loan);
-    return alice.cash >= deposit + reserve;
+    return alice.cash + alice.savings_balance >= deposit + reserve;
 }
 
 
@@ -705,6 +911,16 @@ void alice_buy_flat(int year, int month) {
         return;
     }
 
+    // Оставляем на руках деньги на ближайший месяц жизни.
+    RUB reserve = alice_required_reserve(loan) / 3;
+    RUB from_cash = 0;
+    if (alice.cash > reserve) {
+        from_cash = alice.cash - reserve;
+    }
+    if (from_cash < deposit) {
+        alice.savings_for_flat = deposit - from_cash;
+        alice_withdraw_savings(alice.savings_for_flat);
+    }
     alice.down_payment = alice_pay_housing(deposit);
     alice.is_renting = false;
     alice.purchase_month = month;
@@ -718,7 +934,10 @@ void alice_buy_flat(int year, int month) {
 }
 
 
-void alice_side_job(int month) {
+RUB alice_medical_share(RUB price);
+
+
+RUB alice_current_bills(int month) {
     RUB bills = living_cost(month);
     bills += housing_bill();
     bills += pet_monthly_cost(alice.has_dog, alice.has_cat);
@@ -730,6 +949,15 @@ void alice_side_job(int month) {
         bills += pet_price(alice.vet_price);
     }
 
+    bills += alice_medical_share(alice.treatment_cost);
+    if (alice.has_chronic_disease) {
+        bills += alice_medical_share(alice.medicine_cost);
+    }
+    return bills;
+}
+
+
+void alice_side_job(RUB bills) {
     // Подработка длится один месяц. В следующем месяце ищем снова.
     alice.has_side_job = false;
     if (!alice.is_sick and alice.cash < bills and chance(60)) {
@@ -923,6 +1151,7 @@ void alice_treatment() {
     RUB price = alice_medical_share(alice.treatment_cost);
     if (alice_pay_for_health(price, alice.medical_nds)) {
         alice.total_treatment += price;
+        alice.deductible_medical += price;
         alice.total_covered += alice.treatment_cost - price;
     }
     else {
@@ -942,6 +1171,7 @@ void alice_medicine() {
     RUB price = alice_medical_share(alice.medicine_cost);
     if (alice_pay_for_health(price, alice.medical_nds)) {
         alice.total_medicine += price;
+        alice.deductible_medical += price;
         alice.total_covered += alice.medicine_cost - price;
     }
     else {
@@ -1170,6 +1400,239 @@ void alice_health_and_rest(bool last_month, int month) {
 }
 
 
+// После успешного экзамена повышаем и текущий оклад, и ставку
+// для следующего места работы. Квалификация сохраняется при увольнении.
+void alice_exam() {
+    alice.is_studying = false;
+    alice.education_months = 0;
+
+    if (chance(80)) {
+        ++alice.completed_courses;
+        alice.salary += (alice.salary * 15 + 50) / 100;
+        alice.starting_salary += (alice.starting_salary * 15 + 50) / 100;
+    }
+    else {
+        ++alice.failed_exams;
+    }
+}
+
+
+void alice_education(int months_left) {
+    if (!alice.is_studying) {
+        if (alice.completed_courses >= 3 or months_left < 6) {
+            return;
+        }
+
+        // Для поступления оставляем деньги на весь курс и месяц жизни.
+        if (!alice.has_job or alice.is_sick or !alice_has_money_for(6 * alice.education_cost)) {
+            return;
+        }
+
+        alice.is_studying = true;
+        alice.education_months = 0;
+    }
+
+    // При нехватке денег учёба временно приостанавливается.
+    if (!alice_has_money_for(alice.education_cost)) {
+        ++alice.study_breaks;
+        return;
+    }
+
+    alice.cash -= alice.education_cost;
+    alice.expense_year += alice.education_cost;
+    alice.total_education += alice.education_cost;
+    alice.deductible_education += alice.education_cost;
+    ++alice.education_months;
+
+    if (alice.education_months == 6) {
+        alice_exam();
+    }
+}
+
+
+// Упрощённый вычет за каждые 12 месяцев симуляции.
+// Берём фактические расходы Алисы на курсы, лечение и проценты по ипотеке.
+void alice_tax_refund() {
+    RUB base = alice.deductible_education + alice.deductible_medical;
+    base += alice.deductible_interest;
+
+    RUB refund = (base * alice.ndfl + 50) / 100;
+    if (refund > alice.ndfl_year) {
+        refund = alice.ndfl_year;
+    }
+
+    alice.cash += refund;
+    alice.income_year += refund;
+    alice.total_refund += refund;
+
+    alice.deductible_education = 0;
+    alice.deductible_medical = 0;
+    alice.deductible_interest = 0;
+}
+
+
+// Перевод между своими счетами меняет только место хранения денег.
+void alice_save_money(RUB free_money) {
+    if (!alice.has_savings_account) {
+        if (alice.cash < 100000) {
+            return;
+        }
+
+        alice.has_savings_account = true;
+        alice.account_month = alice.months_lived + 1;
+    }
+
+    RUB deposit = (free_money * 15 + 50) / 100;
+    if (deposit == 0 or deposit > alice.cash) {
+        return;
+    }
+
+    alice.cash -= deposit;
+    alice.savings_balance += deposit;
+    alice.total_deposits += deposit;
+}
+
+
+void alice_buy_shares(RUB free_money) {
+    // Сохраняем три месяца обязательных расходов в доступных деньгах.
+    RUB reserve = 3 * alice_month_reserve();
+    RUB purchase = (free_money * 10 + 50) / 100;
+
+    if (purchase == 0 or !alice_has_money_for(purchase)) {
+        return;
+    }
+
+    if (alice.cash + alice.savings_balance < reserve + purchase) {
+        return;
+    }
+
+    alice.cash -= purchase;
+    alice.investment_balance += purchase;
+    alice.total_purchases += purchase;
+    ++alice.purchase_count;
+}
+
+
+void alice_distribute_money(RUB income_before, RUB expenses_before) {
+    RUB received = alice.income_year - income_before;
+    RUB paid = alice.expense_year - expenses_before;
+
+    // Если месяц убыточный, откладывать из зарплаты нечего.
+    RUB free_money = 0;
+    if (received > paid) {
+        free_money = received - paid;
+    }
+
+    alice_save_money(free_money);
+    alice_buy_shares(free_money);
+}
+
+
+// Пункт выдачи заказов (ПВЗ).
+RUB pvz_regular_cost() {
+    return alice.pvz_rent + alice.pvz_salary + alice.pvz_utilities;
+}
+
+
+void alice_open_pvz() {
+    if (alice.owns_pvz or alice.pvz_closed or !alice.has_job) {
+        return;
+    }
+
+    // Оставляем запас на три месяца жизни и месяц работы пункта.
+    RUB reserve = 3 * alice_month_reserve() + pvz_regular_cost();
+    if (alice.cash < alice.pvz_setup + reserve) {
+        return;
+    }
+
+    if (!alice_has_money_for(alice.pvz_setup)) {
+        return;
+    }
+
+    alice.cash -= alice.pvz_setup;
+    alice.expense_year += alice.pvz_setup;
+    alice.nds_year += calculate_nds(alice.pvz_setup, alice.service_nds);
+    alice.pvz_setup_paid = alice.pvz_setup;
+    alice.owns_pvz = true;
+    alice.pvz_open_month = alice.months_lived + 1;
+}
+
+
+RUB pvz_revenue(int month) {
+    RUB revenue = get_random_int(alice.pvz_min_income, alice.pvz_max_income);
+
+    // В ноябре и декабре количество заказов выше.
+    if (month == 11 or month == 12) {
+        revenue += (revenue * 25 + 50) / 100;
+    }
+
+    return revenue;
+}
+
+
+void alice_close_pvz() {
+    alice.owns_pvz = false;
+    alice.pvz_closed = true;
+    alice.pvz_close_month = alice.months_lived + 1;
+    alice_change_stress(10);
+}
+
+
+void alice_pvz(int month) {
+    if (!alice.owns_pvz) {
+        return;
+    }
+
+    // До начала месяца проверяем, хватит ли оборотных денег даже
+    // при минимальной выручке и максимальной стоимости ремонта.
+    RUB minimum = alice.pvz_min_income;
+    RUB minimum_tax = (minimum * alice.pvz_tax_rate + 50) / 100;
+    RUB worst_cost = pvz_regular_cost() + alice.pvz_max_repair + minimum_tax;
+    if (alice.cash + minimum < worst_cost) {
+        alice_close_pvz();
+        return;
+    }
+
+    RUB revenue = pvz_revenue(month);
+    RUB tax = (revenue * alice.pvz_tax_rate + 50) / 100;
+    RUB repair = 0;
+    if (chance(10)) {
+        repair = get_random_int(alice.pvz_min_repair, alice.pvz_max_repair);
+        ++alice.pvz_repairs;
+    }
+
+    RUB expenses = pvz_regular_cost() + repair + tax;
+    alice.cash += revenue;
+    alice.cash -= expenses;
+    alice.income_year += revenue;
+    alice.expense_year += expenses;
+
+    // НДС уже включён в стоимость ремонта и коммунальных услуг.
+    alice.nds_year += calculate_nds(repair, alice.service_nds);
+    alice.nds_year += calculate_nds(alice.pvz_utilities, alice.utility_nds);
+
+    ++alice.pvz_months;
+    alice.pvz_income += revenue;
+    alice.pvz_expense += expenses;
+    alice.pvz_total_tax += tax;
+    alice.pvz_total_repairs += repair;
+
+    alice_change_stress(2);
+
+    if (expenses > revenue) {
+        ++alice.unprofitable_months;
+        alice_change_stress(5);
+    }
+    else {
+        alice.unprofitable_months = 0;
+    }
+
+    if (alice.unprofitable_months == 3) {
+        alice_close_pvz();
+    }
+}
+
+
 void alice_inflation() {
     // Переводим годовой рост цен и зарплаты в месячный.
     double price_growth = pow(1.0 + alice.inflation, 1.0 / 12);
@@ -1194,6 +1657,16 @@ void alice_inflation() {
     alice.smoking_expense = round(alice.smoking_expense * price_growth);
     alice.gym_expense = round(alice.gym_expense * price_growth);
 
+    alice.education_cost = round(alice.education_cost * price_growth);
+    alice.pvz_setup = round(alice.pvz_setup * price_growth);
+    alice.pvz_rent = round(alice.pvz_rent * price_growth);
+    alice.pvz_salary = round(alice.pvz_salary * price_growth);
+    alice.pvz_utilities = round(alice.pvz_utilities * price_growth);
+    alice.pvz_min_income = round(alice.pvz_min_income * price_growth);
+    alice.pvz_max_income = round(alice.pvz_max_income * price_growth);
+    alice.pvz_min_repair = round(alice.pvz_min_repair * price_growth);
+    alice.pvz_max_repair = round(alice.pvz_max_repair * price_growth);
+
     if (alice.is_renting) {
         alice.rent = round(alice.rent * price_growth);
         alice.flat_price = round(alice.flat_price * price_growth);
@@ -1208,7 +1681,16 @@ void alice_inflation() {
 void alice_table_header() {
     cout << "\nAlice's life simulation\n";
     cout << "Initial cash: " << alice.start_cash << " RUB\n\n";
-    cout << "Year\tEarned\tSpent\tHousing\tCash\tNDFL\tVAT\tHealth\tStress\tAlive\n";
+    cout << "Year\tEarned\t\tSpent\t\tHousing\tCash\tBank\tShares\tNDFL\tVAT\tHealth\tStress\tAlive\n";
+}
+
+
+// Итоговые доходы и расходы могут занимать больше восьми цифр.
+void print_large_sum(RUB amount) {
+    cout << amount << "\t";
+    if (amount < 10000000) {
+        cout << "\t";
+    }
 }
 
 
@@ -1232,10 +1714,12 @@ void alice_year_results(const int year_number) {
     alice.total_nds += alice.nds_year;
 
     cout << year_number << "\t";
-    cout << alice.income_year << "\t";
-    cout << alice.expense_year << "\t";
+    print_large_sum(alice.income_year);
+    print_large_sum(alice.expense_year);
     cout << alice.housing_year << "\t";
     cout << alice.cash << "\t";
+    cout << alice.savings_balance << "\t";
+    cout << alice.investment_balance << "\t";
     cout << alice.ndfl_year << "\t";
     cout << alice.nds_year << "\t";
     alice_print_status();
@@ -1252,13 +1736,13 @@ void alice_year_results(const int year_number) {
 void simulation() {
     int year = 2026;
     int month = 9;
-    int end_year = year + 10;
-    int end_month = month;
+    const int duration = 10 * 12;
     int year_number = 1;
 
     alice_table_header();
 
-    while (not (year == end_year and month == end_month)) {
+    while (alice.months_lived < duration) {
+        int months_left = duration - alice.months_lived;
 
         if (month == alice.birth_month) {
             alice.age = year - alice.birth_year;
@@ -1268,12 +1752,21 @@ void simulation() {
             alice.took_vacation = false;
         }
 
+        // Проценты зачисляются на счёт отдельно от свободных денег месяца.
+        alice_bank_interest();
+        alice_stock_market();
+        RUB income_before = alice.income_year;
+        RUB expenses_before = alice.expense_year;
+        alice.unpaid_at_start = alice.unpaid_bills;
+
+        alice_pvz(month);
         alice_check_job();
         alice_disease();
 
         alice_salary();
-        alice.unpaid_at_start = alice.unpaid_bills;
-        alice_side_job(month);
+        RUB bills = alice_current_bills(month);
+        alice_side_job(bills);
+        alice_cover_bills(bills);
         alice_food();
         if (alice.is_alive) {
             alice_utilities(month);
@@ -1285,12 +1778,21 @@ void simulation() {
             alice_feed_pets();
             alice_vet_visits();
 
-            bool last_month = year == end_year and month + 1 == end_month;
+            bool last_month = months_left == 1;
             alice_health_and_rest(last_month, month);
         }
 
         if (alice.is_alive) {
+            alice_education(months_left);
+            if (alice.months_lived + 1 == year_number * 12) {
+                alice_tax_refund();
+            }
+
             alice_buy_flat(year, month);
+            if (months_left > 1) {
+                alice_open_pvz();
+            }
+            alice_distribute_money(income_before, expenses_before);
         }
 
         ++alice.months_lived;
@@ -1301,7 +1803,7 @@ void simulation() {
             ++year_number;
         }
 
-        if (!alice.is_alive) {
+        if (!alice.is_alive or months_left == 1) {
             break;
         }
 
@@ -1469,12 +1971,111 @@ void alice_print_lifestyle() {
 }
 
 
+void alice_print_education() {
+    cout << "\n--- Education ---\n";
+    cout << "Completed courses: " << alice.completed_courses << "\n";
+    cout << "Failed exams: " << alice.failed_exams << "\n";
+    cout << "Months on study break: " << alice.study_breaks << "\n";
+    cout << "Tuition paid: " << alice.total_education << " RUB\n";
+
+    if (alice.is_studying) {
+        cout << "Current course, months paid: " << alice.education_months << "/6\n";
+    }
+}
+
+
+void alice_print_savings() {
+    cout << "\n--- Savings account ---\n";
+    if (!alice.has_savings_account) {
+        cout << "Account not opened.\n";
+        return;
+    }
+
+    cout << "Opened in month: " << alice.account_month << "\n";
+    cout << "Deposits: " << alice.total_deposits << " RUB\n";
+    cout << "Withdrawals: " << alice.total_withdrawals << " RUB\n";
+    cout << "Used for down payment: " << alice.savings_for_flat << " RUB\n";
+    cout << "Interest received: " << alice.total_bank_interest << " RUB\n";
+    cout << "Account balance: " << alice.savings_balance << " RUB\n";
+}
+
+
+void alice_print_investments() {
+    cout << "\n--- Investments ---\n";
+    cout << "Purchases: " << alice.purchase_count << "\n";
+    cout << "Shares purchased: " << alice.total_purchases << " RUB\n";
+    cout << "Emergency sales: " << alice.sales_count << "\n";
+    cout << "Shares sold: " << alice.total_sales << " RUB\n";
+    cout << "Market crashes: " << alice.market_crashes << "\n";
+    cout << "Increase in value: " << alice.investment_income << " RUB\n";
+    cout << "Decrease in value: " << alice.investment_loss << " RUB\n";
+    cout << "Portfolio value: " << alice.investment_balance << " RUB\n";
+}
+
+
+void alice_print_pvz() {
+    cout << "\n--- Pickup point ---\n";
+    if (alice.pvz_open_month == 0) {
+        cout << "Pickup point not opened.\n";
+        return;
+    }
+
+    cout << "Opened in month: " << alice.pvz_open_month << "\n";
+    cout << "Months in business: " << alice.pvz_months << "\n";
+
+    if (alice.pvz_closed) {
+        cout << "Closed in month: " << alice.pvz_close_month << "\n";
+        if (alice.unprofitable_months == 3) {
+            cout << "Reason: three consecutive months of losses.\n";
+        }
+        else {
+            cout << "Reason: insufficient working capital.\n";
+        }
+    }
+
+    cout << "Opening costs: " << alice.pvz_setup_paid << " RUB\n";
+    cout << "Revenue: " << alice.pvz_income << " RUB\n";
+    cout << "Operating costs including tax: " << alice.pvz_expense << " RUB\n";
+    cout << "Revenue tax: " << alice.pvz_total_tax << " RUB\n";
+    cout << "Number of repairs: " << alice.pvz_repairs << "\n";
+    cout << "Repair costs: " << alice.pvz_total_repairs << " RUB\n";
+
+    RUB expenses = alice.pvz_setup_paid + alice.pvz_expense;
+    if (alice.pvz_income >= expenses) {
+        cout << "Net profit: " << alice.pvz_income - expenses << " RUB\n";
+    }
+    else {
+        cout << "Net loss: " << expenses - alice.pvz_income << " RUB\n";
+    }
+}
+
+
+void alice_print_balance() {
+    RUB available = alice.cash + alice.savings_balance;
+    RUB assets = available + alice.investment_balance;
+
+    cout << "\n--- Financial summary ---\n";
+    cout << "Cash and savings: " << available << " RUB\n";
+    cout << "Cash, savings and shares: " << assets << " RUB\n";
+    cout << "NDFL refunded: " << alice.total_refund << " RUB\n";
+    cout << "NDFL after refunds: " << alice.total_ndfl - alice.total_refund << " RUB\n";
+
+    if (alice.is_renting) {
+        RUB deposit = (alice.flat_price * alice.deposit_percent + 50) / 100;
+        cout << "Current flat price: " << alice.flat_price << " RUB\n";
+        cout << "Required down payment: " << deposit << " RUB\n";
+    }
+}
+
+
 void alice_print_results() {
     cout << "Total" << "\t";
-    cout << alice.total_income << "\t";
-    cout << alice.total_expense << "\t";
+    print_large_sum(alice.total_income);
+    print_large_sum(alice.total_expense);
     cout << total_housing_cost() << "\t";
     cout << alice.cash << "\t";
+    cout << alice.savings_balance << "\t";
+    cout << alice.investment_balance << "\t";
     cout << alice.total_ndfl << "\t";
     cout << alice.total_nds << "\t";
     alice_print_status();
@@ -1492,7 +2093,7 @@ void alice_print_results() {
     cout << "Unpaid bills excluding housing: " << alice.unpaid_bills << " RUB\n";
 
     cout << "\n--- Money ---\n";
-    cout << "Total earned: " << alice.total_income << " RUB\n";
+    cout << "Total income including business revenue: " << alice.total_income << " RUB\n";
     cout << "Total spent: " << alice.total_expense << " RUB\n";
     cout << "Cash left: " << alice.cash << " RUB\n";
 
@@ -1515,5 +2116,10 @@ int main()
     alice_print_housing();
     alice_print_health();
     alice_print_lifestyle();
+    alice_print_education();
+    alice_print_savings();
+    alice_print_investments();
+    alice_print_pvz();
+    alice_print_balance();
     return 0;
 }
