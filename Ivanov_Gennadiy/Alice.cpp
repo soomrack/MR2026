@@ -55,6 +55,17 @@ struct Person {
     RUB total_ndfl;
     RUB total_nds;
 
+    // Сколько месяцев Алиса жила в плюс, в минус и в ноль.
+    int surplus_months;
+    int deficit_months;
+    int balanced_months;
+    RUB largest_surplus;
+    RUB largest_deficit;
+    int surplus_year;
+    int surplus_month;
+    int deficit_year;
+    int deficit_month;
+
     RUB total_food;
     RUB total_utilities;
     RUB unpaid_bills;
@@ -245,10 +256,80 @@ struct Person {
     RUB deductible_interest;
     RUB total_refund;
 
+    // Отношения с Бобом. Месяцы считаем от начала симуляции.
+    bool has_partner;
+    int meeting_month;
+    int partner_months;
+    RUB date_price;
+    int dates;
+    RUB total_dates;
+
+    bool is_married;
+    int wedding_month;
+    int marriage_months;
+    RUB wedding_price;
+    RUB wedding_paid;
+
+    // Боб ведёт свой бюджет и после свадьбы помогает семье.
+    RUB personal_cost;
+    RUB total_personal;
+    RUB family_contribution;
+
+    // Ожидание ребёнка и расходы в разном возрасте.
+    int expected_birth;
+    bool has_child;
+    int child_birth_month;
+    int child_age_months;
+    RUB baby_equipment;
+    RUB equipment_paid;
+    RUB baby_cost;
+    RUB kindergarten_cost;
+    RUB preschool_cost;
+    RUB total_child;
+    int missed_child_bills;
+
+    // В отпуске по уходу за ребёнком вместо оклада приходит пособие.
+    bool on_maternity_leave;
+    int maternity_months;
+    int leave_duration;
+    int benefit_percent;
+    RUB monthly_benefit;
+    RUB total_benefit;
+    RUB total_salary;
+
+    // Автомобиль и общественный транспорт.
+    bool has_car;
+    int car_purchase_month;
+    int car_sale_month;
+    RUB car_price;
+    RUB car_paid;
+    RUB car_value;
+    RUB car_sale_income;
+    RUB ticket_price;
+    RUB fuel_cost;
+    RUB service_cost;
+    RUB total_tickets;
+    RUB total_fuel;
+    RUB total_service;
+    RUB total_repairs;
+    int repairs;
+    int next_service;
+
+    // Случайные события.
+    RUB appliance_price;
+    RUB gift_price;
+    int bonuses;
+    int gifts;
+    int breakdowns;
+    RUB total_bonus;
+    RUB total_gifts;
+    RUB total_appliances;
+    RUB pending_repair;
 };
 
 
 struct Person alice;
+struct Person bob;
 
 
 void alice_init() {
@@ -285,6 +366,16 @@ void alice_init() {
     alice.total_expense = 0;
     alice.total_ndfl = 0;
     alice.total_nds = 0;
+
+    alice.surplus_months = 0;
+    alice.deficit_months = 0;
+    alice.balanced_months = 0;
+    alice.largest_surplus = 0;
+    alice.largest_deficit = 0;
+    alice.surplus_year = 0;
+    alice.surplus_month = 0;
+    alice.deficit_year = 0;
+    alice.deficit_month = 0;
 
     alice.total_food = 0;
     alice.total_utilities = 0;
@@ -460,6 +551,197 @@ void alice_init() {
     alice.deductible_medical = 0;
     alice.deductible_interest = 0;
     alice.total_refund = 0;
+
+    alice.has_partner = false;
+    alice.meeting_month = 0;
+    alice.partner_months = 0;
+    alice.date_price = 3000;
+    alice.dates = 0;
+    alice.total_dates = 0;
+
+    alice.is_married = false;
+    alice.wedding_month = 0;
+    alice.marriage_months = 0;
+    alice.wedding_price = 200000;
+    alice.wedding_paid = 0;
+
+    alice.personal_cost = 0;
+    alice.total_personal = 0;
+    alice.family_contribution = 0;
+
+    alice.expected_birth = 0;
+    alice.has_child = false;
+    alice.child_birth_month = 0;
+    alice.child_age_months = 0;
+    alice.baby_equipment = 65000;
+    alice.equipment_paid = 0;
+    alice.baby_cost = 15000;
+    alice.kindergarten_cost = 20000;
+    alice.preschool_cost = 23000;
+    alice.total_child = 0;
+    alice.missed_child_bills = 0;
+
+    alice.on_maternity_leave = false;
+    alice.maternity_months = 0;
+    alice.leave_duration = 18;
+    alice.benefit_percent = 40;
+    alice.monthly_benefit = 0;
+    alice.total_benefit = 0;
+    alice.total_salary = 0;
+
+    alice.has_car = false;
+    alice.car_purchase_month = 0;
+    alice.car_sale_month = 0;
+    alice.car_price = 450000;
+    alice.car_paid = 0;
+    alice.car_value = 0;
+    alice.car_sale_income = 0;
+    alice.ticket_price = 1800;
+    alice.fuel_cost = 8000;
+    alice.service_cost = 12000;
+    alice.total_tickets = 0;
+    alice.total_fuel = 0;
+    alice.total_service = 0;
+    alice.total_repairs = 0;
+    alice.repairs = 0;
+    alice.next_service = 0;
+
+    alice.appliance_price = 9000;
+    alice.gift_price = 5000;
+    alice.bonuses = 0;
+    alice.gifts = 0;
+    alice.breakdowns = 0;
+    alice.total_bonus = 0;
+    alice.total_gifts = 0;
+    alice.total_appliances = 0;
+    alice.pending_repair = 0;
+}
+
+
+// Для Боба используем ту же структуру Person. У него свои зарплата,
+// стаж и деньги. В таблицу Алисы попадает только его взнос в бюджет.
+void bob_init() {
+    bob = {};
+    bob.birth_year = 2006;
+    bob.birth_month = 5;
+    bob.age = 20;
+    bob.start_cash = 50000;
+    bob.cash = bob.start_cash;
+    bob.has_job = true;
+    bob.starting_salary = 65000;
+    bob.salary = bob.starting_salary;
+    bob.salary_growth = 0.05;
+    bob.ndfl = alice.ndfl;
+    bob.personal_cost = 32000;
+    bob.next_review = 12;
+}
+
+
+void bob_check_job() {
+    if (!bob.has_job) {
+        if (chance(40)) {
+            bob.has_job = true;
+            bob.salary = bob.starting_salary;
+            bob.months_at_job = 0;
+            bob.next_review = 12;
+        }
+        return;
+    }
+
+    if (bob.months_at_job >= 6 and chance(2)) {
+        bob.has_job = false;
+        ++bob.dismissals;
+        return;
+    }
+
+    if (bob.months_at_job == bob.next_review) {
+        if (chance(40)) {
+            bob.salary += (bob.salary + 5) / 10;
+            ++bob.promotions;
+        }
+        bob.next_review += 12;
+    }
+}
+
+
+void bob_salary() {
+    if (!bob.has_job) {
+        ++bob.months_unemployed;
+        return;
+    }
+
+    RUB tax = (bob.salary * bob.ndfl + 50) / 100;
+    bob.cash += bob.salary - tax;
+    bob.total_income += bob.salary;
+    bob.total_ndfl += tax;
+    bob.total_expense += tax;
+    ++bob.months_at_job;
+    ++bob.months_worked;
+}
+
+
+void bob_personal_expenses() {
+    // До свадьбы Боб снимает жильё отдельно.
+    RUB amount = bob.personal_cost;
+    if (alice.is_married) {
+        amount = amount * 60 / 100;
+    }
+
+    if (amount > bob.cash) {
+        bob.unpaid_bills += amount - bob.cash;
+        amount = bob.cash;
+    }
+
+    bob.cash -= amount;
+    bob.total_personal += amount;
+    bob.total_expense += amount;
+}
+
+
+void bob_support_family() {
+    if (!alice.is_married) {
+        return;
+    }
+
+    ++alice.marriage_months;
+    RUB contribution = bob.salary * 40 / 100;
+
+    if (alice.on_maternity_leave) {
+        contribution = bob.salary * 55 / 100;
+    }
+
+    // В период безработицы Боб может помочь из своих накоплений.
+    if (!bob.has_job) {
+        contribution = contribution / 2;
+    }
+    if (contribution > bob.cash) {
+        contribution = bob.cash;
+    }
+
+    bob.cash -= contribution;
+    bob.family_contribution += contribution;
+    bob.total_expense += contribution;
+
+    alice.cash += contribution;
+    alice.income_year += contribution;
+}
+
+
+void bob_month(int year, int month) {
+    if (!alice.has_partner) {
+        return;
+    }
+
+    bob.age = year - bob.birth_year;
+    if (month < bob.birth_month) {
+        --bob.age;
+    }
+
+    ++alice.partner_months;
+    bob_check_job();
+    bob_salary();
+    bob_personal_expenses();
+    bob_support_family();
 }
 
 
@@ -646,6 +928,7 @@ void alice_salary() {
     }
 
     alice_receive_income(income);
+    alice.total_salary += income;
     ++alice.months_at_job;
     ++alice.months_worked;
 }
@@ -854,6 +1137,81 @@ void alice_stock_market() {
 }
 
 
+// Суммы в этой модели задаём в рублях за месяц с учётом НДС.
+RUB child_cost(int age_months) {
+    if (age_months < 36) {
+        return alice.baby_cost;
+    }
+    if (age_months < 60) {
+        return alice.kindergarten_cost;
+    }
+    return alice.preschool_cost;
+}
+
+
+RUB child_bill() {
+    if (!alice.has_child) {
+        return 0;
+    }
+    return child_cost(alice.child_age_months);
+}
+
+
+RUB transport_reserve() {
+    if (alice.has_car) {
+        return alice.fuel_cost;
+    }
+    return alice.ticket_price;
+}
+
+
+RUB child_reserve() {
+    if (alice.has_child) {
+        return child_cost(alice.child_age_months + 1);
+    }
+    if (alice.expected_birth > 0) {
+        return alice.baby_cost;
+    }
+    return 0;
+}
+
+
+void alice_birth() {
+    int current_month = alice.months_lived + 1;
+    if (alice.expected_birth != current_month) {
+        return;
+    }
+
+    alice.expected_birth = 0;
+    alice.has_child = true;
+    alice.child_birth_month = current_month;
+
+    // В учебной модели пособие фиксируется при рождении ребёнка.
+    RUB base = alice.salary;
+    if (!alice.has_job) {
+        base = alice.starting_salary / 2;
+    }
+    alice.monthly_benefit = (base * alice.benefit_percent + 50) / 100;
+}
+
+
+void alice_maternity() {
+    if (!alice.has_child) {
+        return;
+    }
+
+    alice.child_age_months = alice.months_lived + 1 - alice.child_birth_month;
+    alice.on_maternity_leave = alice.child_age_months < alice.leave_duration;
+
+    if (alice.on_maternity_leave) {
+        alice.cash += alice.monthly_benefit;
+        alice.income_year += alice.monthly_benefit;
+        alice.total_benefit += alice.monthly_benefit;
+        ++alice.maternity_months;
+    }
+}
+
+
 RUB first_payment(RUB loan) {
     return mortgage_part(loan) + mortgage_interest(loan);
 }
@@ -864,6 +1222,8 @@ RUB alice_required_reserve(RUB loan) {
     RUB monthly = living_cost(1);
     monthly += pet_monthly_cost(alice.has_dog, alice.has_cat);
     monthly += first_payment(loan);
+    monthly += child_reserve();
+    monthly += transport_reserve();
     if (alice.has_chronic_disease) {
         monthly += alice.medicine_cost;
     }
@@ -940,6 +1300,11 @@ RUB alice_medical_share(RUB price);
 RUB alice_current_bills(int month) {
     RUB bills = living_cost(month);
     bills += housing_bill();
+    bills += child_bill();
+    bills += alice.pending_repair;
+    if (!alice.has_car) {
+        bills += alice.ticket_price;
+    }
     bills += pet_monthly_cost(alice.has_dog, alice.has_cat);
 
     if (alice.has_dog and alice.months_lived + 1 >= alice.dog_next_visit) {
@@ -960,7 +1325,7 @@ RUB alice_current_bills(int month) {
 void alice_side_job(RUB bills) {
     // Подработка длится один месяц. В следующем месяце ищем снова.
     alice.has_side_job = false;
-    if (!alice.is_sick and alice.cash < bills and chance(60)) {
+    if (!alice.on_maternity_leave and !alice.is_sick and alice.cash < bills and chance(60)) {
         alice.has_side_job = true;
     }
 
@@ -981,6 +1346,8 @@ bool alice_can_adopt(bool dog, bool cat) {
         return false;
     }
     reserve += housing_bill();
+    reserve += child_reserve();
+    reserve += transport_reserve();
     if (alice.has_chronic_disease) {
         reserve += alice.medicine_cost;
     }
@@ -1117,9 +1484,9 @@ void alice_utilities(const int month) {
 }
 
 
-// Покупки для здоровья и отдыха учитываем в общих расходах один раз.
+// Оплачиваем покупку и включаем её стоимость в общие расходы один раз.
 // Цены уже включают НДС. Сумму налога выделяем из оплаченной части.
-bool alice_pay_for_health(RUB price, int nds) {
+bool alice_pay(RUB price, int nds) {
     if (alice.cash < price) {
         return false;
     }
@@ -1149,7 +1516,7 @@ void alice_treatment() {
     // Подводим итоги болезни после начисления больничного.
     int damage = alice.illness_damage;
     RUB price = alice_medical_share(alice.treatment_cost);
-    if (alice_pay_for_health(price, alice.medical_nds)) {
+    if (alice_pay(price, alice.medical_nds)) {
         alice.total_treatment += price;
         alice.deductible_medical += price;
         alice.total_covered += alice.treatment_cost - price;
@@ -1169,7 +1536,7 @@ void alice_medicine() {
     }
 
     RUB price = alice_medical_share(alice.medicine_cost);
-    if (alice_pay_for_health(price, alice.medical_nds)) {
+    if (alice_pay(price, alice.medical_nds)) {
         alice.total_medicine += price;
         alice.deductible_medical += price;
         alice.total_covered += alice.medicine_cost - price;
@@ -1186,6 +1553,8 @@ void alice_medicine() {
 // Лекарства закладываем по полной цене на случай отказа от страховки.
 RUB alice_month_reserve() {
     RUB reserve = living_cost(1) + housing_bill();
+    reserve += child_reserve();
+    reserve += transport_reserve();
     reserve += pet_monthly_cost(alice.has_dog, alice.has_cat);
 
     if (alice.has_chronic_disease) {
@@ -1216,6 +1585,283 @@ bool alice_has_money_for(RUB price) {
 }
 
 
+// Покупка проходит в конце месяца, расходы на бензин начинаются со следующего.
+void alice_buy_car(int months_left) {
+    if (alice.car_purchase_month > 0 or months_left < 2) {
+        return;
+    }
+    if (alice.age < 21 or !alice.has_job or alice.on_maternity_leave) {
+        return;
+    }
+
+    RUB reserve = 3 * (alice_month_reserve() - alice.ticket_price + alice.fuel_cost);
+    if (!alice_has_money_for(alice.car_price) or alice.cash < alice.car_price + reserve) {
+        return;
+    }
+
+    if (chance(10)) {
+        alice_pay(alice.car_price, alice.service_nds);
+        alice.car_paid = alice.car_price;
+        alice.car_value = alice.car_paid;
+        alice.has_car = true;
+        alice.car_purchase_month = alice.months_lived + 1;
+        alice.next_service = alice.car_purchase_month + 12;
+    }
+}
+
+
+void alice_sell_car(RUB repair) {
+    // Покупатель вычитает стоимость предстоящего ремонта из цены машины.
+    RUB price = 0;
+    if (alice.car_value > repair) {
+        price = alice.car_value - repair;
+    }
+
+    alice.cash += price;
+    alice.income_year += price;
+    alice.car_sale_income = price;
+    alice.car_sale_month = alice.months_lived + 1;
+    alice.car_value = 0;
+    alice.has_car = false;
+    alice_change_stress(7);
+}
+
+
+void alice_public_transport() {
+    if (alice_pay(alice.ticket_price, alice.service_nds)) {
+        alice.total_tickets += alice.ticket_price;
+    }
+    else {
+        alice.unpaid_bills += alice.ticket_price;
+        alice_change_stress(3);
+    }
+}
+
+
+void alice_transport() {
+    if (!alice.has_car) {
+        alice_public_transport();
+        return;
+    }
+
+    // За каждый месяц эксплуатации машина теряет один процент стоимости.
+    alice.car_value -= (alice.car_value + 50) / 100;
+
+    RUB service = 0;
+    if (alice.months_lived + 1 == alice.next_service) {
+        service = alice.service_cost;
+    }
+
+    RUB repair = 0;
+    if (chance(5)) {
+        repair = alice.service_cost * get_random_int(1, 4);
+    }
+
+    RUB cost = alice.fuel_cost + service + repair;
+
+    // Если содержание автомобиля угрожает бюджету, продаём его
+    // и в этом же месяце переходим на общественный транспорт.
+    if (!alice_has_money_for(cost)) {
+        alice_sell_car(repair + service);
+        alice_public_transport();
+        return;
+    }
+
+    alice_pay(cost, alice.service_nds);
+    alice.total_fuel += alice.fuel_cost;
+    alice.total_service += service;
+    alice.total_repairs += repair;
+
+    if (service > 0) {
+        alice.next_service += 12;
+    }
+    if (repair > 0) {
+        ++alice.repairs;
+        alice_change_stress(4);
+    }
+}
+
+
+// За месяц происходит максимум одно из трёх событий.
+// Премия облагается тем же НДФЛ, что и обычная зарплата.
+void alice_random_event() {
+    int event = get_random_int(1, 100);
+
+    if (event <= 5) {
+        if (alice.has_job and !alice.on_maternity_leave and !alice.is_sick) {
+            RUB bonus = alice.salary / 4;
+            alice_receive_income(bonus);
+            alice.total_bonus += bonus;
+            ++alice.bonuses;
+            alice_change_stress(-5);
+        }
+    }
+    else if (event <= 8) {
+        alice.cash += alice.gift_price;
+        alice.income_year += alice.gift_price;
+        alice.total_gifts += alice.gift_price;
+        ++alice.gifts;
+        alice_change_stress(-3);
+    }
+    else if (event <= 12 and alice.pending_repair == 0) {
+        // Цена фиксируется при поломке и сохраняется до оплаты.
+        alice.pending_repair = alice.appliance_price;
+        ++alice.breakdowns;
+        alice_change_stress(6);
+    }
+}
+
+
+void alice_repair_appliance() {
+    if (alice.pending_repair == 0) {
+        return;
+    }
+
+    if (alice_pay(alice.pending_repair, alice.service_nds)) {
+        alice.total_appliances += alice.pending_repair;
+        alice.pending_repair = 0;
+    }
+    else {
+        alice_change_stress(2);
+    }
+}
+
+
+void alice_child_expenses() {
+    if (!alice.has_child) {
+        return;
+    }
+
+    RUB amount = child_bill();
+    if (amount > alice.cash) {
+        alice.unpaid_bills += amount - alice.cash;
+        ++alice.missed_child_bills;
+        alice_change_stress(10);
+        amount = alice.cash;
+    }
+
+    alice_pay(amount, alice.food_nds);
+    alice.total_child += amount;
+
+    if (alice.child_age_months < 12) {
+        alice_change_stress(3);
+    }
+}
+
+
+void alice_meet_bob() {
+    if (alice.has_partner or alice.age < 18 or alice.stress > 70) {
+        return;
+    }
+
+    if (chance(5)) {
+        alice.has_partner = true;
+        alice.meeting_month = alice.months_lived + 1;
+        alice_change_stress(-5);
+    }
+}
+
+
+void alice_date() {
+    if (!alice.has_partner or alice.is_married or alice.is_sick) {
+        return;
+    }
+
+    // Каждый оплачивает свою половину свидания.
+    RUB share = alice.date_price / 2;
+    if (bob.cash < share or !alice_has_money_for(share)) {
+        return;
+    }
+
+    if (chance(50)) {
+        bob.cash -= share;
+        bob.total_dates += share;
+        bob.total_expense += share;
+
+        alice_pay(share, alice.service_nds);
+        alice.total_dates += share;
+        ++alice.dates;
+        alice_change_stress(-3);
+    }
+}
+
+
+void alice_wedding() {
+    if (alice.is_married or alice.partner_months < 24) {
+        return;
+    }
+
+    // Праздник оплачивают вдвоём. После него у каждого должен
+    // остаться запас денег хотя бы на один месяц.
+    RUB alice_share = alice.wedding_price / 2;
+    RUB bob_share = alice.wedding_price - alice_share;
+
+    if (!alice_has_money_for(alice_share) or bob.cash < bob_share + bob.personal_cost) {
+        return;
+    }
+
+    if (!chance(10)) {
+        return;
+    }
+
+    alice_pay(alice_share, alice.service_nds);
+    alice.wedding_paid = alice_share;
+    bob.cash -= bob_share;
+    bob.total_expense += bob_share;
+    bob.wedding_paid = bob_share;
+
+    alice.is_married = true;
+    alice.wedding_month = alice.months_lived + 1;
+    alice_change_stress(-10);
+}
+
+
+void alice_plan_child() {
+    if (!alice.is_married or alice.has_child or alice.expected_birth > 0) {
+        return;
+    }
+
+    if (alice.age < 22 or alice.marriage_months < 12) {
+        return;
+    }
+
+    if (!alice.has_job or !bob.has_job or alice.health < 60) {
+        return;
+    }
+
+    // Семья покупает коляску, кроватку и одежду заранее.
+    RUB reserve = 3 * (alice_month_reserve() + alice.baby_cost);
+    if (!alice_has_money_for(alice.baby_equipment)) {
+        return;
+    }
+    if (alice.cash + alice.savings_balance < alice.baby_equipment + reserve) {
+        return;
+    }
+
+    if (chance(8)) {
+        alice_pay(alice.baby_equipment, alice.service_nds);
+        alice.equipment_paid = alice.baby_equipment;
+        alice.expected_birth = alice.months_lived + 1 + 9;
+    }
+}
+
+
+void alice_family() {
+    if (!alice.has_partner) {
+        return;
+    }
+
+    if (alice.is_married) {
+        alice_change_stress(-2);
+        alice_plan_child();
+    }
+    else {
+        alice_date();
+        alice_wedding();
+    }
+}
+
+
 // Полис на следующий месяц покупаем заранее.
 // Сегодняшние расходы покрывает полис, оплаченный в прошлом месяце.
 void alice_insurance() {
@@ -1232,7 +1878,7 @@ void alice_insurance() {
         }
     }
 
-    if (alice_pay_for_health(alice.insurance_cost, alice.service_nds)) {
+    if (alice_pay(alice.insurance_cost, alice.service_nds)) {
         alice.has_insurance = true;
         alice.total_insurance += alice.insurance_cost;
         ++alice.insurance_months;
@@ -1269,7 +1915,7 @@ void alice_psychologist() {
         return;
     }
 
-    if (alice_pay_for_health(alice.psychologist_cost, alice.service_nds)) {
+    if (alice_pay(alice.psychologist_cost, alice.service_nds)) {
         ++alice.psychologist_visits;
         alice.total_psychologist += alice.psychologist_cost;
         alice_change_stress(-15);
@@ -1278,7 +1924,7 @@ void alice_psychologist() {
 
 
 void alice_vacation(int month) {
-    if (alice.took_vacation or alice.is_sick or !alice.has_job) {
+    if (alice.took_vacation or alice.is_sick or !alice.has_job or alice.on_maternity_leave) {
         return;
     }
 
@@ -1298,7 +1944,7 @@ void alice_vacation(int month) {
         return;
     }
 
-    if (alice_pay_for_health(cost, alice.service_nds)) {
+    if (alice_pay(cost, alice.service_nds)) {
         alice.took_vacation = true;
         ++alice.vacations;
         alice.total_vacation += cost;
@@ -1319,7 +1965,7 @@ void alice_gym() {
         return;
     }
 
-    if (alice_pay_for_health(alice.gym_expense, alice.service_nds)) {
+    if (alice_pay(alice.gym_expense, alice.service_nds)) {
         alice.goes_to_gym = true;
         ++alice.gym_months;
         alice.total_gym += alice.gym_expense;
@@ -1350,7 +1996,7 @@ void alice_smoking() {
         return;
     }
 
-    if (alice_pay_for_health(alice.smoking_expense, alice.service_nds)) {
+    if (alice_pay(alice.smoking_expense, alice.service_nds)) {
         ++alice.smoking_months;
         alice.total_smoking += alice.smoking_expense;
         alice_change_health(-3);
@@ -1387,6 +2033,8 @@ void alice_health_and_rest(bool last_month, int month) {
     }
 
     alice_financial_stress();
+    alice_repair_appliance();
+    alice_transport();
 
     if (!last_month) {
         alice_insurance();
@@ -1418,6 +2066,13 @@ void alice_exam() {
 
 
 void alice_education(int months_left) {
+    if (alice.on_maternity_leave) {
+        if (alice.is_studying) {
+            ++alice.study_breaks;
+        }
+        return;
+    }
+
     if (!alice.is_studying) {
         if (alice.completed_courses >= 3 or months_left < 6) {
             return;
@@ -1657,6 +2312,25 @@ void alice_inflation() {
     alice.smoking_expense = round(alice.smoking_expense * price_growth);
     alice.gym_expense = round(alice.gym_expense * price_growth);
 
+    alice.car_price = round(alice.car_price * price_growth);
+    alice.ticket_price = round(alice.ticket_price * price_growth);
+    alice.fuel_cost = round(alice.fuel_cost * price_growth);
+    alice.service_cost = round(alice.service_cost * price_growth);
+    alice.appliance_price = round(alice.appliance_price * price_growth);
+    alice.gift_price = round(alice.gift_price * price_growth);
+
+    alice.date_price = round(alice.date_price * price_growth);
+    alice.wedding_price = round(alice.wedding_price * price_growth);
+    alice.baby_equipment = round(alice.baby_equipment * price_growth);
+    alice.baby_cost = round(alice.baby_cost * price_growth);
+    alice.kindergarten_cost = round(alice.kindergarten_cost * price_growth);
+    alice.preschool_cost = round(alice.preschool_cost * price_growth);
+
+    double bob_growth = pow(1.0 + bob.salary_growth, 1.0 / 12);
+    bob.starting_salary = round(bob.starting_salary * bob_growth);
+    bob.salary = round(bob.salary * bob_growth);
+    bob.personal_cost = round(bob.personal_cost * price_growth);
+
     alice.education_cost = round(alice.education_cost * price_growth);
     alice.pvz_setup = round(alice.pvz_setup * price_growth);
     alice.pvz_rent = round(alice.pvz_rent * price_growth);
@@ -1733,7 +2407,37 @@ void alice_year_results(const int year_number) {
 }
 
 
+// Сравниваем суммы до вычитания, так как RUB хранит только положительные числа и ноль.
+// При одинаковом результате запоминаем первый такой месяц.
+void alice_month_results(int year, int month, RUB income, RUB expenses) {
+    if (income > expenses) {
+        ++alice.surplus_months;
+        RUB surplus = income - expenses;
+
+        if (surplus > alice.largest_surplus) {
+            alice.largest_surplus = surplus;
+            alice.surplus_year = year;
+            alice.surplus_month = month;
+        }
+    }
+    else if (expenses > income) {
+        ++alice.deficit_months;
+        RUB deficit = expenses - income;
+
+        if (deficit > alice.largest_deficit) {
+            alice.largest_deficit = deficit;
+            alice.deficit_year = year;
+            alice.deficit_month = month;
+        }
+    }
+    else {
+        ++alice.balanced_months;
+    }
+}
+
+
 void simulation() {
+    bob_init();
     int year = 2026;
     int month = 9;
     const int duration = 10 * 12;
@@ -1752,7 +2456,8 @@ void simulation() {
             alice.took_vacation = false;
         }
 
-        // Проценты зачисляются на счёт отдельно от свободных денег месяца.
+        // Проценты входят в доход за месяц, но уже лежат на счёте.
+        RUB income_before_interest = alice.income_year;
         alice_bank_interest();
         alice_stock_market();
         RUB income_before = alice.income_year;
@@ -1760,10 +2465,18 @@ void simulation() {
         alice.unpaid_at_start = alice.unpaid_bills;
 
         alice_pvz(month);
-        alice_check_job();
-        alice_disease();
+        alice_meet_bob();
+        alice_birth();
+        alice_maternity();
+        bob_month(year, month);
 
-        alice_salary();
+        alice_disease();
+        if (!alice.on_maternity_leave) {
+            alice_check_job();
+            alice_salary();
+        }
+
+        alice_random_event();
         RUB bills = alice_current_bills(month);
         alice_side_job(bills);
         alice_cover_bills(bills);
@@ -1774,6 +2487,7 @@ void simulation() {
 
         if (alice.is_alive) {
             alice_housing();
+            alice_child_expenses();
             alice_adopt_pets();
             alice_feed_pets();
             alice_vet_visits();
@@ -1784,6 +2498,7 @@ void simulation() {
 
         if (alice.is_alive) {
             alice_education(months_left);
+            alice_family();
             if (alice.months_lived + 1 == year_number * 12) {
                 alice_tax_refund();
             }
@@ -1791,10 +2506,14 @@ void simulation() {
             alice_buy_flat(year, month);
             if (months_left > 1) {
                 alice_open_pvz();
+                alice_buy_car(months_left);
             }
             alice_distribute_money(income_before, expenses_before);
         }
 
+        RUB month_income = alice.income_year - income_before_interest;
+        RUB month_expenses = alice.expense_year - expenses_before;
+        alice_month_results(year, month, month_income, month_expenses);
         ++alice.months_lived;
 
         // Если Алиса погибла, учитываем и неполный год.
@@ -1821,6 +2540,7 @@ void simulation() {
 void alice_print_work() {
     cout << "\n--- Work ---\n";
     cout << "Months employed: " << alice.months_worked << "\n";
+    cout << "Gross pay including sick leave: " << alice.total_salary << " RUB\n";
     cout << "Months unemployed: " << alice.months_unemployed << "\n";
     cout << "Promotions: " << alice.promotions << "\n";
     cout << "Jobs lost: " << alice.dismissals << "\n";
@@ -2050,6 +2770,128 @@ void alice_print_pvz() {
 }
 
 
+void alice_print_bob() {
+    cout << "\n--- Bob's personal budget ---\n";
+    cout << "Age: " << bob.age << "\n";
+    cout << "Months employed: " << bob.months_worked << "\n";
+    cout << "Months unemployed: " << bob.months_unemployed << "\n";
+    cout << "Promotions: " << bob.promotions << "\n";
+    cout << "Jobs lost: " << bob.dismissals << "\n";
+    cout << "Starting cash: " << bob.start_cash << " RUB\n";
+    cout << "Gross salary earned: " << bob.total_income << " RUB\n";
+    cout << "NDFL paid by Bob: " << bob.total_ndfl << " RUB\n";
+    cout << "Personal expenses: " << bob.total_personal << " RUB\n";
+    cout << "Unpaid personal bills: " << bob.unpaid_bills << " RUB\n";
+    cout << "Transfers to Alice: " << bob.family_contribution << " RUB\n";
+    cout << "Cash left with Bob: " << bob.cash << " RUB\n";
+}
+
+
+void alice_print_family() {
+    cout << "\n--- Family ---\n";
+    if (!alice.has_partner) {
+        cout << "Alice did not meet Bob.\n";
+        return;
+    }
+
+    cout << "Met Bob in month " << alice.meeting_month << "\n";
+    cout << "Months together: " << alice.partner_months << "\n";
+    cout << "Dates: " << alice.dates << "\n";
+    cout << "Alice paid for dates: " << alice.total_dates << " RUB\n";
+    cout << "Bob paid for dates: " << bob.total_dates << " RUB\n";
+
+    if (alice.is_married) {
+        cout << "Wedding in month " << alice.wedding_month << "\n";
+        cout << "Months of shared expenses: " << alice.marriage_months << "\n";
+        cout << "Alice's wedding expenses: " << alice.wedding_paid << " RUB\n";
+        cout << "Bob's wedding expenses: " << bob.wedding_paid << " RUB\n";
+    }
+    else {
+        cout << "Alice and Bob are dating.\n";
+    }
+
+    alice_print_bob();
+}
+
+
+void alice_print_child() {
+    if (!alice.has_child and alice.expected_birth == 0) {
+        return;
+    }
+
+    cout << "\n--- Child ---\n";
+    cout << "Baby equipment: " << alice.equipment_paid << " RUB\n";
+
+    if (alice.expected_birth > 0) {
+        cout << "Expected birth in month " << alice.expected_birth << "\n";
+        return;
+    }
+
+    cout << "Born in month " << alice.child_birth_month << "\n";
+    cout << "Age in months: " << alice.child_age_months << "\n";
+    cout << "Months on parental leave: " << alice.maternity_months << "\n";
+    cout << "Total benefits: " << alice.total_benefit << " RUB\n";
+    cout << "Child expenses after birth: " << alice.total_child << " RUB\n";
+    cout << "Months with unpaid child expenses: " << alice.missed_child_bills << "\n";
+}
+
+
+void alice_print_transport() {
+    cout << "\n--- Transport ---\n";
+    cout << "Public transport: " << alice.total_tickets << " RUB\n";
+
+    if (alice.car_purchase_month == 0) {
+        cout << "No car purchased.\n";
+        return;
+    }
+
+    cout << "Car purchased in month " << alice.car_purchase_month << "\n";
+    cout << "Purchase price: " << alice.car_paid << " RUB\n";
+    cout << "Fuel: " << alice.total_fuel << " RUB\n";
+    cout << "Scheduled maintenance: " << alice.total_service << " RUB\n";
+    cout << "Repairs: " << alice.repairs << "\n";
+    cout << "Repair costs: " << alice.total_repairs << " RUB\n";
+
+    if (alice.has_car) {
+        cout << "Estimated resale value: " << alice.car_value << " RUB\n";
+    }
+    else {
+        cout << "Car sold in month " << alice.car_sale_month << "\n";
+        cout << "Sale proceeds: " << alice.car_sale_income << " RUB\n";
+    }
+}
+
+
+void alice_print_events() {
+    cout << "\n--- Unexpected events ---\n";
+    cout << "Bonuses: " << alice.bonuses << "\n";
+    cout << "Bonuses before tax: " << alice.total_bonus << " RUB\n";
+    cout << "Gifts received: " << alice.gifts << "\n";
+    cout << "Value of cash gifts: " << alice.total_gifts << " RUB\n";
+    cout << "Appliance breakdowns: " << alice.breakdowns << "\n";
+    cout << "Repairs paid: " << alice.total_appliances << " RUB\n";
+    cout << "Repairs pending: " << alice.pending_repair << " RUB\n";
+}
+
+
+void alice_print_months() {
+    cout << "\n--- Monthly budget ---\n";
+    cout << "Months with a surplus: " << alice.surplus_months << "\n";
+    cout << "Months with a deficit: " << alice.deficit_months << "\n";
+    cout << "Months with equal income and expenses: " << alice.balanced_months << "\n";
+
+    if (alice.surplus_months > 0) {
+        cout << "Largest surplus: " << alice.largest_surplus << " RUB";
+        cout << " in " << alice.surplus_month << "/" << alice.surplus_year << "\n";
+    }
+
+    if (alice.deficit_months > 0) {
+        cout << "Largest deficit: " << alice.largest_deficit << " RUB";
+        cout << " in " << alice.deficit_month << "/" << alice.deficit_year << "\n";
+    }
+}
+
+
 void alice_print_balance() {
     RUB available = alice.cash + alice.savings_balance;
     RUB assets = available + alice.investment_balance;
@@ -2106,12 +2948,115 @@ void alice_print_results() {
 }
 
 
+// Каждый показатель оцениваем по шкале от 0 до 100.
+// Запас на полгода даёт максимальную оценку финансовой устойчивости.
+int alice_finance_score() {
+    RUB reserve = alice_month_reserve();
+    RUB available = alice.cash + alice.savings_balance;
+
+    if (reserve == 0 or available >= 6 * reserve) {
+        return 100;
+    }
+
+    return available * 100 / (6 * reserve);
+}
+
+
+int alice_career_score() {
+    int score = alice.completed_courses * 10;
+
+    if (alice.has_job) {
+        score += 30;
+    }
+    if (alice.owns_pvz) {
+        score += 10;
+    }
+
+    if (alice.months_worked >= 60) {
+        score += 30;
+    }
+    else {
+        score += alice.months_worked / 2;
+    }
+
+    return score;
+}
+
+
+int alice_housing_score() {
+    if (alice.rent_debt > 0 or alice.overdue_interest > 0 or alice.overdue_principal > 0) {
+        return 20;
+    }
+
+    if (alice.is_renting) {
+        return 60;
+    }
+    if (alice.mortgage_debt > 0) {
+        return 80;
+    }
+    return 100;
+}
+
+
+void alice_life_quality() {
+    cout << "\n--- Quality of life ---\n";
+
+    if (!alice.is_alive) {
+        cout << "Alice did not survive. Final score: 0/100\n";
+        return;
+    }
+
+    int calm = 100 - alice.stress;
+    int finance = alice_finance_score();
+    int career = alice_career_score();
+    int housing = alice_housing_score();
+
+    // У всех пяти показателей одинаковый вес.
+    int score = (alice.health + calm + finance + career + housing) / 5;
+
+    cout << "Health: " << alice.health << "/100\n";
+    cout << "Freedom from stress: " << calm << "/100\n";
+    cout << "Financial reserve: " << finance << "/100\n";
+    cout << "Career and education: " << career << "/100\n";
+    cout << "Housing security: " << housing << "/100\n";
+    cout << "Final score: " << score << "/100\n";
+}
+
+
+// Алису учитываем с начала симуляции, Боба с месяца знакомства.
+// Взнос Боба уже записан и в его расходы, и в доходы Алисы.
+// При сложении двух бюджетов убираем этот внутренний перевод.
+void alice_print_combined_budget() {
+    if (!alice.is_married) {
+        return;
+    }
+
+    RUB income = alice.total_income + bob.total_income - bob.family_contribution;
+    RUB expenses = alice.total_expense + bob.total_expense - bob.family_contribution;
+    RUB available = alice.cash + bob.cash + alice.savings_balance;
+    RUB assets = available + alice.investment_balance;
+
+    cout << "\n--- Combined budget (Bob counted since meeting Alice) ---\n";
+    cout << "Starting money: " << alice.start_cash + bob.start_cash << " RUB\n";
+    cout << "Income from outside the family: " << income << " RUB\n";
+    cout << "Paid outside the family: " << expenses << " RUB\n";
+    cout << "Portfolio gains: " << alice.investment_income << " RUB\n";
+    cout << "Portfolio losses: " << alice.investment_loss << " RUB\n";
+    cout << "Cash and savings: " << available << " RUB\n";
+    cout << "Cash, savings and shares: " << assets << " RUB\n";
+}
+
+
 int main()
 {
     alice_init();
     simulation();
     alice_print_results();
     alice_print_work();
+    alice_print_family();
+    alice_print_child();
+    alice_print_transport();
+    alice_print_events();
     alice_print_pets();
     alice_print_housing();
     alice_print_health();
@@ -2120,6 +3065,9 @@ int main()
     alice_print_savings();
     alice_print_investments();
     alice_print_pvz();
+    alice_print_months();
     alice_print_balance();
+    alice_print_combined_budget();
+    alice_life_quality();
     return 0;
 }
