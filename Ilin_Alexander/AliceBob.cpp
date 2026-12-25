@@ -7,6 +7,24 @@
 #include <cmath>
 #include <vector>
 
+/*
+Моделирование должно учитывать:
++ доходы
+  1. зарплата (может быть две работы) +
+  2. проценты по накоплениям +
+  3. возврат налогов +-
++ расходы
+  1. еда +----
+  2. коммуналка -
+  3. ипотека -
+  4. аренда -
+  5. домашнее животное (на время его жизни) +----
+  6. машина -
++ инфляцию (индивидуальная для еды, коммуналки и т.д.) +----
+*/
+
+int n = 2; // Кол-во людей
+
 using RUB = unsigned long int;
 using HEALTH = unsigned int;
 using HAPPY = unsigned int;
@@ -14,7 +32,7 @@ using HAPPY = unsigned int;
 namespace Config {
     // Дата
     constexpr int END_MONTH = 7;
-    constexpr int END_YEAR  = 2036;
+    constexpr int END_YEAR = 2036;
     // Человек (Здоровье)
     constexpr int CHANCE_DISEASE = 10; // %
     constexpr HEALTH MAX_HEALTH = 100;
@@ -22,11 +40,11 @@ namespace Config {
     constexpr HEALTH HEALTHCARE_SEEKING_THRESHOLD = 2;
     // Работа
     constexpr int WORK_EXP_1 = 0;
-    constexpr int WORK_EXP_2 = 6;
-    constexpr int WORK_EXP_3 = 12;
-    constexpr int WORK_EXP_4 = 24;
-    constexpr int WORK_EXP_5 = 36;
-    constexpr int WORK_EXP_6 = 72;
+    constexpr int WORK_EXP_2 = 12 * 2;
+    constexpr int WORK_EXP_3 = 12 * 3;
+    constexpr int WORK_EXP_4 = 12 * 5;
+    constexpr int WORK_EXP_5 = 12 * 8;
+    constexpr int WORK_EXP_6 = 12 * 10;
     constexpr int WORK_EXP_1_CH = 100;
     constexpr int WORK_EXP_2_CH = 90;
     constexpr int WORK_EXP_3_CH = 80;
@@ -34,28 +52,115 @@ namespace Config {
     constexpr int WORK_EXP_5_CH = 40;
     constexpr int WORK_EXP_6_CH = 20;
     // Лечение (тарифы)
-    constexpr float MILD_SEVERITY       = 1.10; // Легкая тяжесть
-    constexpr float MODERATE_SEVERITY   = 1.22; // Средняя тяжесть
-    constexpr float SEVERE_SEVERITY     = 1.50;  // Высокая тяжесть
-    constexpr HEALTH MILD_SEVERITY_THRESHOLD        = 75;
-    constexpr HEALTH MODERATE_SEVERITY_THRESHOLD    = 45; 
-    constexpr HEALTH SEVERE_SEVERITY_THRESHOLD      = 10;
+    constexpr float MILD_SEVERITY = 1.10; // Легкая тяжесть
+    constexpr float MODERATE_SEVERITY = 1.22; // Средняя тяжесть
+    constexpr float SEVERE_SEVERITY = 1.50;  // Высокая тяжесть
+    constexpr HEALTH MILD_SEVERITY_THRESHOLD = 75;
+    constexpr HEALTH MODERATE_SEVERITY_THRESHOLD = 45;
+    constexpr HEALTH SEVERE_SEVERITY_THRESHOLD = 10;
     // Банк
-    constexpr float BASE_BANK_PERCENT       = 0.10;
-    constexpr float SPEND_BONUS_PERCENT     = 0.07;
-    constexpr RUB   SPEND_BONUS_THRESHOLD   = 5'000;
+    constexpr float BASE_BANK_PERCENT = 0.10;
+    constexpr float SPEND_BONUS_PERCENT = 0.07;
+    constexpr RUB   SPEND_BONUS_THRESHOLD = 5'000;
     // Интерес (границы)
-    constexpr float INTEREST_HIGH   = 0.10;
+    constexpr float INTEREST_HIGH = 0.10;
     constexpr float INTEREST_MEDIUM = 0.30;
-    constexpr float INTEREST_LOW    = 0.50;
+    constexpr float INTEREST_LOW = 0.50;
     // Интерес (шансы)
     constexpr int CHANCE_MEDIUM = 50; // %
-    constexpr int CHANCE_LOW    = 10; // %
+    constexpr int CHANCE_LOW = 10; // %
     // Животное
     constexpr float CHANCE_NEW_OWNER = 50; // %
     // Мир
     constexpr float FOOD_INFLATION_COEF = 0.08 / 12;
     constexpr float MEDICINES_INFLATION_COEF = 0.10 / 12;
+    // Налоги
+    constexpr RUB MEDICAL_DEDUCTION_LIMIT = 150'000;            // Лечение, возвращаем ежегодно
+    constexpr RUB HOME_DEDUCTION_LIMIT = 2'000'000;             // Покупка жилья, один раз в жизни
+    constexpr RUB PERCENT_HOME_DEDUCTION_LIMIT = 3'000'000;     // Проценты по ипотеке, один раз в жизни
+
+    std::unordered_map<int, float> ndfl_level = {       // НДФЛ п оступеням (процент, макс сумма обложения)
+    {1, 0.13},
+    {2, 0.15},
+    {3, 0.18},
+    {4, 0.20},
+    {5, 0.22}
+    };
+
+    std::unordered_map<float, RUB> ndfl_max = {       // НДФЛ п оступеням (процент, макс сумма обложения)
+    { 0.13, 2'400'000 },
+    { 0.15, 5'000'000 },                
+    { 0.18, 20'000'000 },                 
+    { 0.20, 50'000'000 },                 
+    { 0.22, 1'000'000'000 }
+    };
+
+    constexpr RUB DEPOSIT_TAX_FREE = 160'000;       // проценты по вкладам без налога, в год
+    constexpr int BANK_TAX_START_YEAR = 2027;       // с этого года банки сами удерживают налог
+    constexpr int TAX_PAY_MONTH = 11;           // уведомление ФНС нужно оплатить до 1 декабря
+    constexpr float PROPERTY_TAX = 0.1;          // налог на квартиру, % от стоимости
+    constexpr int FLAT_AREA = 40;           // площадь квартиры, м2
+    constexpr int PROPERTY_FREE_AREA = 20;           // столько м2 налогом не облагается
+    constexpr RUB TRANSPORT_TAX_PER_HP = 25;           // руб. за лошадиную силу (зависит от региона
+    constexpr float IP_EXTRA_PERCENT = 1.0;          // взносы ИП с выручки свыше порога, %
+    constexpr RUB IP_EXTRA_FREE_MONTH = 25'000;       // порог 300 000 в год, в пересчёте на месяц
+
+    std::unordered_map<int, RUB> works1 = {                // Список работ
+    { 0, 0 },
+    { 1, 85'000 },                 // 
+    { 2, 110'000 },                 //  
+    { 3, 140'000 },                 // 
+    { 4, 180'000 },                 // 
+    { 5, 220'000 },                 // 
+    { 6, 300'000 },                 // 
+    };
+    int count_works1 = 6;
+
+    std::unordered_map<int, RUB> works2 = {                // Список работ
+    { 0, 0 },
+    { 1, 10'000 },                 // 
+    { 2, 20'000 },                 //  Подумать
+    { 3, 30'000 },                 // 
+    { 4, 40'000 },                 // 
+    { 5, 50'000 },                 // 
+    { 6, 60'000 },                 // 
+    };
+    int count_works2 = 6;
+
+    std::unordered_map<std::string, HEALTH> sickness = {                // Список болезней
+    { "Common cold", 10 },              // Простуда
+    { "Сoronavirus", 30 },              // Тяжелая болезнь
+    { "Influenza", 20 },                // Грипп
+    { "Injuries", 70 },                 // Травма
+    { "Viral conjunctivitis", 40 },     // Коньюктивит
+    { "Mild allergic reactions", 35 },  // Алергическая реакция
+    };
+    std::vector<std::string> sickness_name;
+
+    std::unordered_map<std::string, RUB> food_cost = {
+        { "Terrible nutrition", 12'000 },
+        { "Bad nutrition", 18'000 },
+        { "Normal nutrition", 22'000 },
+        { "Good nutrition ", 28'000 },
+        { "Excellent nutrition", 35'000 }
+    };
+
+    std::unordered_map<int, std::string> food_name = {
+        { 1, "Terrible nutrition" },
+        { 2, "Bad nutrition" },
+        { 3, "Normal nutrition" },
+        { 4, "Good nutrition " },
+        { 5, "Excellent nutrition" }
+    };
+
+    void array_h() {
+        sickness_name.clear();
+        for (const auto& key : sickness | std::views::keys) {
+            sickness_name.push_back(key);
+        }
+    }
+
+
 }
 
 class World;
@@ -106,11 +211,20 @@ public:
     RUB money;
     RUB safety_pillow;
     RUB bank_money  = 0;
+    RUB bank_debt = 0;
     RUB month_spent = 0;
 
     // Доходы
-    std::string kind_work   = "0";
-    int work_experience     = 0;
+    int kind_work1   = 0;
+    int work1_experience     = 0;
+    RUB year_salary_work1 = 0;
+    RUB year_tax_work1 = 0;
+    int NDFL_level_work1 = 1;
+
+    int kind_work2 = 0;
+    RUB year_salary_work2 = 0;
+    RUB year_tax_work2 = 0;
+    int NDFL_level_work2 = 1;
 
     // Обязательные траты
     RUB spents_food         = 8'000;
@@ -163,25 +277,9 @@ public:
 
     void nutritional_composition() {                        // Состав питания
 
-        std::unordered_map<std::string, RUB> food_cost = {               
-            { "Terrible nutrition", 12'000 },              
-            { "Bad nutrition", 18'000 },              
-            { "Normal nutrition", 22'000 },             
-            { "Good nutrition ", 28'000 },                 
-            { "Excellent nutrition", 35'000 }     
-        };
-
-        std::unordered_map<int, std::string> food_name = {
-            { 1, "Terrible nutrition"   },
-            { 2, "Bad nutrition"        },
-            { 3, "Normal nutrition"     },
-            { 4, "Good nutrition "      },
-            { 5, "Excellent nutrition"  }
-        };
-
         for (int i = 5; i > 0; i--) {
-            if (interested_in(food_cost[food_name[i]])) {
-                spents_food = food_cost[food_name[i]];
+            if (interested_in(Config::food_cost[Config::food_name[i]])) {
+                spents_food = Config::food_cost[Config::food_name[i]];
                 if (i == 5) {
                     increasing_happiness(15);
                 }
@@ -200,7 +298,7 @@ public:
                 break;
             }
             if (i == 1) {
-                spents_food = food_cost[food_name[i]];
+                spents_food = Config::food_cost[Config::food_name[i]];
                 increasing_happiness(-15);
             }
         }
@@ -425,23 +523,6 @@ private:
 
 class Hospital {
 public:
-    std::unordered_map<std::string, HEALTH> sickness = {                // Список болезней
-    { "Common cold", 10 },              // Простуда
-    { "Сoronavirus", 30 },              // Тяжелая болезнь
-    { "Influenza", 20 },                // Грипп
-    { "Injuries", 70 },                 // Травма
-    { "Viral conjunctivitis", 40 },     // Коньюктивит
-    { "Mild allergic reactions", 35 },  // Алергическая реакция
-    };
-
-    std::vector<std::string> sickness_name;
-
-    void array_h() {
-        sickness_name.clear();
-        for (const auto& key : sickness | std::views::keys) {
-            sickness_name.push_back(key);
-        }
-    }
 
     void medical_examination(Person& person) {
         HEALTH severity = 0;
@@ -466,10 +547,10 @@ public:
 
 void Person::disease(Hospital& hospital) {                                          // Заболевание (шанс)
     if (random.chance(Config::CHANCE_DISEASE)) {
-        int i = random.random_index(hospital.sickness_name.size());
+        int i = random.random_index(Config::sickness_name.size());
 
-        std::string  debuff_name = hospital.sickness_name[i];
-        int       debuff      = hospital.sickness[debuff_name];
+        std::string  debuff_name = Config::sickness_name[i];
+        int       debuff      = Config::sickness[debuff_name];
 
         if (debuff <= health) {
             improving_health(-debuff);
@@ -508,73 +589,141 @@ private:
 
 };
 
+class Tax {
+public:
+
+    RUB ndfl_debt(Person& person) {
+        RUB tax_be = person.year_tax_work1 + person.year_tax_work2;
+        RUB tax_need = 0;
+
+        RUB salary_all = person.year_salary_work1 + person.year_salary_work2;
+        RUB salary_be = salary_all;
+        RUB salary_was = 0;
+
+        for (int i = 1; i <= 5; i++) {
+            if (salary_be >= Config::ndfl_max[Config::ndfl_level[i]]- salary_was) {
+                tax_need += (Config::ndfl_max[Config::ndfl_level[i]] - salary_was) * Config::ndfl_level[i];
+                salary_be = salary_all - Config::ndfl_max[Config::ndfl_level[i]];
+                salary_was = Config::ndfl_max[Config::ndfl_level[i]];
+                continue;
+            }
+            else {
+                tax_need += salary_be * Config::ndfl_level[i];
+                break;
+            }
+        }
+
+        return(tax_need - tax_be);
+    }
+};
+
 class Work {
     Random random;
 public:
 
-    std::unordered_map<std::string, RUB> works = {                // Список работ
-    { "0", 0       },
-    { "1", 10'000  },                 // 
-    { "2", 30'000  },                 //  
-    { "3", 60'000  },                 // 
-    { "4", 100'000 },                 // 
-    { "5", 150'000 },                 // 
-    { "6", 200'000 },                 // 
-    };
-
     void find_work_better(Person& person) {
-        if (person.kind_work == "0") {
-            if (person.work_experience >= Config::WORK_EXP_1) {
+        if (person.kind_work1 < 1) {
+            if (person.work1_experience >= Config::WORK_EXP_1) {
                 if (random.chance(Config::WORK_EXP_1_CH)) {
-                    person.kind_work = "1";
+                    person.kind_work1 = 1;
                 }
             }
         }
-        else if (person.kind_work == "1") {
-            if (person.work_experience >= Config::WORK_EXP_2) {
+        if (person.kind_work1 < 2) {
+            if (person.work1_experience >= Config::WORK_EXP_2) {
                 if (random.chance(Config::WORK_EXP_2_CH)) {
-                    person.kind_work = "2";
+                    person.kind_work1 = 2;
                 }
             }
         }
-        else if (person.kind_work == "2") {
-            if (person.work_experience >= Config::WORK_EXP_3) {
+        if (person.kind_work1 < 3) {
+            if (person.work1_experience >= Config::WORK_EXP_3) {
                 if (random.chance(Config::WORK_EXP_3_CH)) {
-                    person.kind_work = "3";
+                    person.kind_work1 = 3;
                 }
             }
         }
-        else if (person.kind_work == "3") {
-            if (person.work_experience >= Config::WORK_EXP_4) {
+        if (person.kind_work1 < 4) {
+            if (person.work1_experience >= Config::WORK_EXP_4) {
                 if (random.chance(Config::WORK_EXP_4_CH)) {
-                    person.kind_work = "4";
+                    person.kind_work1 = 4;
                 }
             }
         }
-        else if (person.kind_work == "4") {
-            if (person.work_experience >= Config::WORK_EXP_5) {
+        if (person.kind_work1 < 5) {
+            if (person.work1_experience >= Config::WORK_EXP_5) {
                 if (random.chance(Config::WORK_EXP_5_CH)) {
-                    person.kind_work = "5";
+                    person.kind_work1 = 5;
                 }
             }
         }
-        else if (person.kind_work == "5") {
-            if (person.work_experience >= Config::WORK_EXP_6) {
+        if (person.kind_work1 < 6) {
+            if (person.work1_experience >= Config::WORK_EXP_6) {
                 if (random.chance(Config::WORK_EXP_6_CH)) {
-                    person.kind_work = "6";
+                    person.kind_work1 = 6;
                 }
             }
         }
     }
 
-    void receive_salary(Person& person) {
-        RUB salary = works[person.kind_work];
-        person.earn(salary);
-        person.work_experience++;
+    void find_second_work(Person& person) {
+        person.kind_work2 = random.random_index(Config::count_works2);
     }
+
+    void receive_salary(Person& person, Tax& tax) {
+        if (person.kind_work1) {
+            RUB salary = Config::works1[person.kind_work1];                             /* Проверка на переход на новый уровень НДФЛ для первого работодателя */
+            if (person.year_salary_work1 + salary                                       /* Остаемся */
+                <=
+                Config::ndfl_max[Config::ndfl_level[person.NDFL_level_work1]]) 
+            {
+                RUB tax = salary * Config::ndfl_level[person.NDFL_level_work1];
+
+                person.earn(salary - tax);
+                person.year_tax_work1 += tax;
+            }
+            else {                                                                      /* Переходим */
+                RUB salary_last = Config::ndfl_max[Config::ndfl_level[person.NDFL_level_work1]] - person.year_salary_work1;
+                RUB salary_new  = salary - salary_last;
+
+                RUB tax_last = salary_last * Config::ndfl_level[person.NDFL_level_work1];
+                person.NDFL_level_work1++;
+                RUB tax_new  = salary_new * Config::ndfl_level[person.NDFL_level_work1];
+
+                person.earn(salary - tax_last - tax_new);
+                person.year_tax_work1 += tax_last + tax_new;
+            }
+            person.year_salary_work1 += salary;
+        }
+        if (person.kind_work2) {
+            RUB salary = Config::works2[person.kind_work2];                             /* Проверка на переход на новый уровень НДФЛ для второго работодателя */
+            if (person.year_salary_work2 + salary                                       /* Остаемся */
+                <=
+                Config::ndfl_max[Config::ndfl_level[person.NDFL_level_work2]])
+            {
+                RUB tax = salary * Config::ndfl_level[person.NDFL_level_work2];
+
+                person.earn(salary - tax);
+                person.year_tax_work2 += tax;
+            }
+            else {                                                                      /* Переходим */
+                RUB salary_last = Config::ndfl_max[Config::ndfl_level[person.NDFL_level_work2]] - person.year_salary_work2;
+                RUB salary_new = salary - salary_last;
+
+                RUB tax_last = salary_last * Config::ndfl_level[person.NDFL_level_work2];
+                person.NDFL_level_work2++;
+                RUB tax_new = salary_new * Config::ndfl_level[person.NDFL_level_work2];
+
+                person.earn(salary - tax_last - tax_new);
+                person.year_tax_work2 += tax_last + tax_new;
+            }
+            person.year_salary_work2 += salary;
+        }
+    }
+
 };
 
-void simulation(Person person[], Animal animal[], World& world, Bank& bank, Hospital& hospital, Work& work) {
+void simulation(Person person[], Animal animal[], World& world, Bank& bank, Tax& tax, Hospital& hospital, Work& work) {
 
     for (int year = 2026; year <= Config::END_YEAR; ++year) {
 
@@ -582,11 +731,15 @@ void simulation(Person person[], Animal animal[], World& world, Bank& bank, Hosp
 
         for (int month = 1; month <= 12; ++month) {
 
-            for (int i = 0; i <= 1; i++) {
+            for (int i = 0; i < n; i++) {
                 if (person[i].alive) {
 
                     work.find_work_better(person[i]);
-                    work.receive_salary(person[i]);
+                    if (!person[i].kind_work2) {
+                        work.find_second_work(person[i]);
+                    }
+
+                    work.receive_salary(person[i], tax);
 
                     person[i].disease(hospital);
                     person[i].treatment(hospital);
@@ -613,8 +766,20 @@ void simulation(Person person[], Animal animal[], World& world, Bank& bank, Hosp
                 break;
             }
         }
+
+        for (int i = 0; i < n; i++) {
+
+            person[i].bank_debt += tax.ndfl_debt(person[i]);
+
+            person[i].year_salary_work1 = 0;
+            person[i].year_salary_work2 = 0;
+            person[i].year_tax_work1 = 0;
+            person[i].year_tax_work2 = 0;
+            person[i].NDFL_level_work1 = 1;
+            person[i].NDFL_level_work2 = 1;
+        }
     }
-    for (int i = 0; i <= 1; i++) {
+    for (int i = 0; i < n; i++) {
         person[i].print_report();
     }
 }
@@ -641,12 +806,16 @@ Animal Animals[2] = {Alice_animal, Bob_animal};
 
 World world;
 Bank bank;
+Tax tax;
 Hospital hospital;
 Work work;
 
 
-int main() {
-    hospital.array_h();
 
-    simulation(Persons, Animals, world, bank, hospital, work);
+
+int main() {
+
+    Config::array_h();
+
+    simulation(Persons, Animals, world, bank, tax, hospital, work);
 }
