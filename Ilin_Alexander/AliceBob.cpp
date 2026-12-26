@@ -1,3 +1,4 @@
+#pragma warning(disable : 6262)
 #include <iostream>
 #include <stdio.h>
 #include <random>
@@ -13,15 +14,15 @@
 + доходы
   1. зарплата (может быть две работы) +
   2. проценты по накоплениям +
-  3. возврат налогов +-
+  3. возврат налогов +
 + расходы
-  1. еда +----
-  2. коммуналка -
-  3. ипотека -
-  4. аренда -
-  5. домашнее животное (на время его жизни) +----
-  6. машина -
-+ инфляцию (индивидуальная для еды, коммуналки и т.д.) +----
+  1. еда +
+  2. коммуналка +
+  3. ипотека +
+  4. аренда +
+  5. домашнее животное (на время его жизни) +
+  6. машина +
++ инфляцию (индивидуальная для еды, коммуналки и т.д.) +
 */
 
 int n = 2; // Кол-во людей
@@ -71,7 +72,12 @@ namespace Config {
     constexpr int CHANCE_MEDIUM = 50; // %
     constexpr int CHANCE_LOW = 10; // %
     // Животное
-    constexpr float CHANCE_NEW_OWNER = 50; // %
+    constexpr float CHANCE_NEW_OWNER = 50;          // %
+    constexpr RUB ANIMAL_TOY_COST = 3'000;          // Стоимость игрушек за раз
+    constexpr int ANIMAL_TOY_CHANCE = 30;           // Шанс покупки игрушек, % в месяц
+    constexpr int ANIMAL_SICK_CHANCE = 15;          // Шанс заболеть, % в месяц
+    constexpr RUB ANIMAL_TREATMENT_COST = 30'000;   // Стоимость лечения
+    constexpr int ANIMAL_MAX_SICK_MONTHS = 2;       // Сколько месяцев болезнь терпима
     // Мир
     constexpr float FOOD_INFLATION_COEF = 0.08 / 12;
     constexpr float MEDICINES_INFLATION_COEF = 0.10 / 12;
@@ -81,12 +87,20 @@ namespace Config {
     constexpr RUB HOME_DEDUCTION_LIMIT = 2'000'000;             // Покупка жилья, один раз в жизни
     constexpr RUB PERCENT_HOME_DEDUCTION_LIMIT = 3'000'000;     // Проценты по ипотеке, один раз в жизни
     // Ипотека
-    constexpr float MORTGAGE_INITIAL_PERCENT = 0.20f;           // первоначальный взнос, % от стоимости
-    constexpr float MORTGAGE_RATE = 0.12f;                      // годовая ставка
-    constexpr int   MORTGAGE_YEARS = 20;                        // срок в годах
+    constexpr float MORTGAGE_INITIAL_PERCENT = 0.20f;           // Первоначальный взнос, % от стоимости
+    constexpr float MORTGAGE_RATE = 0.12f;                      // Годовая ставка
+    constexpr int   MORTGAGE_YEARS = 20;                        // Срок в годах
     // Аренда
     constexpr float RENT_RATE = 0.06f;          
-    constexpr float RENT_TO_UTILITIES = 0.0f;   
+    constexpr float RENT_TO_UTILITIES = 0.0f; 
+    // Машина
+    constexpr RUB CAR_PRICE = 2'000'000;                // Цена покупки
+    constexpr RUB CAR_MAINTENANCE_MONTHLY = 12'000;     // Обслуживание в месяц
+    constexpr RUB CAR_TAX_YEARLY = 25'000;              // Транспортный налог в год
+    constexpr int CAR_BREAKDOWN_CHANCE = 3;             // Шанс поломки, % в месяц
+    constexpr RUB CAR_REPAIR_COST = 100'000;            // Стоимость ремонта
+    constexpr int CAR_MAX_BROKEN_MONTHS = 3;            // Сколько месяцев можно не чинить
+    constexpr int CAR_LIFETIME_YEARS = 15;              // Срок службы (для амортизации)
 
     std::unordered_map<int, float> ndfl_level = {       // НДФЛ п оступеням (процент, макс сумма обложения)
     {1, 0.13},
@@ -104,12 +118,9 @@ namespace Config {
     { 0.22, 1'000'000'000 }
     };
 
-    constexpr RUB DEPOSIT_TAX_FREE = 160'000;       // проценты по вкладам без налога, в год
-    constexpr RUB TRANSPORT_TAX_PER_HP = 25;           // руб. за лошадиную силу (зависит от региона
-
-    std::unordered_map<int, RUB> works1 = {                // Список работ
+    std::unordered_map<int, RUB> works1 = {                // Список квалификаций первой работы
     { 0, 0 },
-    { 1, 85'000 },                 // 
+    { 1, 85'000 },                  // 
     { 2, 110'000 },                 //  
     { 3, 140'000 },                 // 
     { 4, 180'000 },                 // 
@@ -118,10 +129,10 @@ namespace Config {
     };
     int count_works1 = 6;
 
-    std::unordered_map<int, RUB> works2 = {                // Список работ
+    std::unordered_map<int, RUB> works2 = {                // Список доп заработка
     { 0, 0 },
     { 1, 10'000 },                 // 
-    { 2, 20'000 },                 //  Подумать
+    { 2, 20'000 },                 //  
     { 3, 30'000 },                 // 
     { 4, 40'000 },                 // 
     { 5, 50'000 },                 // 
@@ -139,15 +150,7 @@ namespace Config {
     };
     std::vector<std::string> sickness_name;
 
-    std::unordered_map<std::string, RUB> food_cost = {
-        { "Terrible nutrition", 12'000 },
-        { "Bad nutrition", 18'000 },
-        { "Normal nutrition", 22'000 },
-        { "Good nutrition ", 28'000 },
-        { "Excellent nutrition", 35'000 }
-    };
-
-    std::unordered_map<int, std::string> food_name = {
+    std::unordered_map<int, std::string> food_name = {              // Список наборов питания
         { 1, "Terrible nutrition" },
         { 2, "Bad nutrition" },
         { 3, "Normal nutrition" },
@@ -155,14 +158,22 @@ namespace Config {
         { 5, "Excellent nutrition" }
     };
 
-    void array_h() {
+    std::unordered_map<std::string, RUB> food_cost = {              // Стоимость наборов питания   
+        { "Terrible nutrition", 12'000 },
+        { "Bad nutrition", 18'000 },
+        { "Normal nutrition", 22'000 },
+        { "Good nutrition ", 28'000 },
+        { "Excellent nutrition", 35'000 }
+    };
+
+    void array_h() {                                                // Служебная функция создания вектора по ключам списка
         sickness_name.clear();
         for (const auto& key : sickness | std::views::keys) {
             sickness_name.push_back(key);
         }
     }
 
-    RUB value_square_meter[5] = {
+    RUB value_square_meter[5] = {                                   // Варианты стоимости квадратного метра квартиры
         120'000,
         204'000,
         247'000,
@@ -171,7 +182,7 @@ namespace Config {
     };
     int value_square_meter_var = 5;
 
-    int square_meter[5] = {
+    int square_meter[5] = {                                         // Варианты квадратных метров квартиры
         24,
         32,
         40,
@@ -180,9 +191,8 @@ namespace Config {
     };
     int square_meter_var = 5;
 
-    constexpr int PROPERTY_FREE_AREA = 20;
-    constexpr float PROPERTY_TAX = 0.01*0.1;
-
+    constexpr int PROPERTY_FREE_AREA = 20;                          // Свободные от налога квадратные метры
+    constexpr float PROPERTY_TAX = 0.01*0.1;                        // Процент налога на недвижимость
 }
 
 class World;
@@ -222,6 +232,8 @@ public:
 
     // Вариант развития
     bool var;
+    
+    // Переменные квартиры
     RUB cadastral_value = 0;
     RUB market_value = 0;
     int square_meter = 0;
@@ -238,9 +250,10 @@ public:
     float mortgage_rate = 0;
     int   mortgage_months_total = 0;
     int   mortgage_months_left = 0;
+
     // Покупка квартиры
-    bool is_home = false;               // Квартира в собственности
-    bool is_renting = false;            // Арендует жильё
+    bool has_home = false;               // Квартира в собственности
+    bool has_renting = false;            // Арендует жильё
     bool home_deduction_used = false;   // имущественный вычет уже использован
     RUB  pending_home_deduction = 0;    // вычет, ожидающий возврата (вернём в конце года)
     RUB  percent_deduction_base = 0;    // накопленная база для вычета по процентам (≤ PERCENT_HOME_DEDUCTION_LIMIT)
@@ -256,33 +269,36 @@ public:
     RUB bank_money  = 0;
     RUB bank_debt = 0;
     RUB month_spent = 0;
+
     // Налоги
     RUB pending_property_tax = 0;   // Налог на имущество за прошлый год, ждёт уплаты (до 1 декабря)
 
     // Доходы
+    // Первая работа
     int kind_work1   = 0;
     int work1_experience     = 0;
     RUB year_salary_work1 = 0;
     RUB year_tax_work1 = 0;
     int NDFL_level_work1 = 1;
-
+    // Вторая работа
     int kind_work2 = 0;
     RUB year_salary_work2 = 0;
     RUB year_tax_work2 = 0;
     int NDFL_level_work2 = 1;
 
     // Обязательные траты
-    RUB spents_food         = 8'000;
+    RUB spents_food         = 0;
     RUB spents_medicines    = 0;
 
     // Животное
     RUB animal_cost = 10'000;
     bool is_animal  = false;
 
-    //--------------------------------------------------------------------------------------------------------------
+    //----------------------------------------Инициализирующая функция----------------------------------------------
     Person(std::string name_, bool var_, RUB money_, RUB safety_pillow_)
         :name(name_), var(var_), money(money_), safety_pillow(safety_pillow_) {}
     //--------------------------------------------------------------------------------------------------------------
+
     void earn(const RUB amount)                             // Заработок //
     {
         if (!alive) {
@@ -290,9 +306,9 @@ public:
         }
 
         money += amount;
-        increasing_happiness(2);
+        changing_happiness(2);
 
-    }
+    }                                                       
 
     void spend(const RUB amount)                            // Трата //
     {
@@ -321,16 +337,16 @@ public:
         return (cost <= money + bank_money);
     }
 
-    void nutritional_composition(World& world);
+    void nutritional_composition(World& world);                 // Стоимость покупки еды в зависимости от ее качества
 
-    void do_shopping_food(World& world);
-    void do_shoppind_medecine(World& world);
+    void do_shopping_food(World& world);                        // Покупка еды
+    void do_shoppind_medecine(World& world);                    // Покупка лекарчств
 
     void do_shopping_animal(Animal& animal);                              // Покупка животного 
-    void do_shopping_animal_food(Animal& animal, World& world);                         // Покупка еды для животного
+    void do_shopping_animal_food(Animal& animal, World& world);           // Покупка еды для животного
 
     void disease(Hospital& hospital);                                     // Заболевание
-    void treatment(Hospital& hospital);
+    void treatment(Hospital& hospital);                                   // Лечение
 
     void print_report() const {                                         // Сводка результатов 
         if (!alive) {
@@ -348,8 +364,8 @@ public:
         printf("Total            : %lu\n", money + bank_money);
         printf("Health           : %u\n", health);
         printf("Happy            : %u\n", happy);
-        if (is_home)      printf("You own an apartment\n");
-        else if (is_renting) printf("You are renting an apartment\n");
+        if (has_home)      printf("You own an apartment\n");
+        else if (has_renting) printf("You are renting an apartment\n");
         else              printf("No housing\n");
 
 
@@ -358,8 +374,6 @@ public:
         }
         printf("\n");
     }
-
-private:
 
     bool interested_in(const RUB cost) {                                     // Интерес в покупке //
 
@@ -399,7 +413,7 @@ private:
         bank_money -= transfer;
     }
 
-    void increasing_happiness(const int buff) {
+    void changing_happiness(const int buff) {                           // Изменение счастья //
         if (!alive) {
             return;
         }
@@ -416,7 +430,7 @@ private:
         }
     }
 
-    void improving_health(const int buff) {
+    void changing_health(const int buff) {                          // Изменение здоровья //
         if (!alive) {
             return;
         }
@@ -442,42 +456,54 @@ public:
     // Жизнь
     bool alive = true;
     unsigned int hunger = 0;
+    bool sick = false;
+    int  sick_months = 0;
 
-    // 
+    // Траты на животное
     RUB spents_food = 10'000;
+    RUB spents_toys = Config::ANIMAL_TOY_COST;
 
-    void me_alife(Person& person) {
+    void me_alife(Person& person) {                 // Проверка на жизнь животного //
         if (hunger >= 3) {
             alive = false;
             hunger = 0;
+            sick = false;
+            sick_months = 0;
             person.is_animal = false;
+            person.changing_happiness(-15);
         }
     }
 
-    bool find_new_owner() {
+    bool find_new_owner() {                         // Поиск нового хозяина //
         if (random.chance(Config::CHANCE_NEW_OWNER)) {
             alive = false;
             hunger = 0;
+            sick = false;
+            sick_months = 0;
             return true;
         }
         else {
             return false;
         }
     }
+
+    void do_shopping_toys(Person& person, World& world);           // Покупка игрушек //
+    void check_sickness(Person& person);                           // Шанс заболеть //
+    void treatment(Person& person, World& world);                  // Лечение //
 };
 
-class World {                                                                       // Окружающий мир
+class World {                                                                       /* Окружающий мир */
     Random random;
 public:
     
-    RUB cadastral_value_target = 0;
-    RUB market_value_target = 0;
+    RUB cadastral_value_target = 0;             // Кадастровая стоимость
+    RUB market_value_target = 0;                // РЫночная цена
     int square_meter_target = 0;
     int square_meter_target_var = 0;
     RUB value_square_meter_target = 0;
     int value_square_meter_target_var = 0;
 
-    void set_target_apartment(bool silent = false) {
+    void set_target_apartment(bool silent) {                                            // Инициализирующая функция для создание целевой квартиры //
         square_meter_target_var = random.random_index(Config::square_meter_var);
         value_square_meter_target_var = random.random_index(Config::value_square_meter_var);
 
@@ -496,21 +522,14 @@ public:
         }
     }
 
-    // для варианта развития 0 (ипотека)
-    
-    // для варианта развития 1 (покупка)
+    float inflation_percent = 1.0;                  // Процент инфляции в данном году относительно стартового положения
 
-    float inflation_percent = 1.0;
-
-    float inflation_food_percent = 1.0f;
+    float inflation_food_percent = 1.0f;            // Проценты по сферам 
     float inflation_medicines_percent = 1.0f;
     float inflation_rent_percent = 1.0f;
 
-    void set_inflation() {
+    void set_inflation() {                              // Функция, инициализирующая инфляцию в начале года //
         inflation_percent += random.percent(-2, 2);
-    }
-
-    void inflations() {
         inf_food();
         inf_medicines();
         inf_rent();
@@ -518,81 +537,280 @@ public:
 
 private:
     
-    void inf_food() {                                                                   // Реультат инфляции еда
+    void inf_food() {                                                                   // Реультат инфляции - еда //
         inflation_food_percent = inflation_food_percent + inflation_percent * Config::FOOD_INFLATION_COEF;
     }
      
-    void inf_medicines() {                                                              // Реультат инфляции лекартства
+    void inf_medicines() {                                                              // Реультат инфляции - лекартства //
         inflation_medicines_percent = inflation_medicines_percent + inflation_percent * Config::MEDICINES_INFLATION_COEF;
     }
 
-    void inf_rent() {                                                                   // Реультат инфляции аденды
+    void inf_rent() {                                                                   // Реультат инфляции - аденда //
         inflation_rent_percent = inflation_rent_percent + inflation_percent * Config::RENT_INFLATION_COEF;
     }
    
 };
 
-void Person::nutritional_composition(World& world) {                        // Состав питания
+void Animal::do_shopping_toys(Person& person, World& world) {           // Покупка игрушек //
+    if (!alive) {
+        return;
+    }
+    if (!person.is_animal) {
+        return;
+    }
+    if (!person.alive) {
+        return;
+    }
+    if (!random.chance(Config::ANIMAL_TOY_CHANCE)) {
+        return;
+    }
+
+    const RUB cost = static_cast<RUB>(spents_toys * world.inflation_food_percent);
+
+    if (person.interested_in(cost) and person.can_buy(cost)) {
+        person.spend(cost);
+        person.changing_happiness(3);
+    }
+}
+void Animal::check_sickness(Person& person) {                           // Шанс заболеть //
+    if (!alive) {
+        return;
+    }
+    if (sick) {
+        return;
+    }
+    if (!person.is_animal) {
+        return;
+    }
+    if (!person.alive) {
+        return;
+    }
+    if (random.chance(Config::ANIMAL_SICK_CHANCE)) {
+        sick = true;
+        sick_months = 0;
+        person.changing_happiness(-5);
+    }
+}
+void Animal::treatment(Person& person, World& world) {                      // Лечение //
+    if (!alive || !sick) {
+        return;
+    }
+
+    const RUB cost = static_cast<RUB>(Config::ANIMAL_TREATMENT_COST * world.inflation_medicines_percent);
+
+    if (person.interested_in(cost) and person.can_buy(cost)) {
+        person.spend(cost);
+        sick = false;
+        sick_months = 0;
+        person.changing_happiness(2);
+    }
+    else {
+        ++sick_months;
+        if (sick_months >= Config::ANIMAL_MAX_SICK_MONTHS) {
+            alive = false;
+            sick = false;
+            sick_months = 0;
+            person.is_animal = false;
+            person.changing_happiness(-15);
+        }
+    }
+}
+
+class Car {
+    Random random;
+public:
+    // Состояние
+    bool has_car = false;
+    bool broken = false;
+    int  broken_months = 0;
+    int  months_owned = 0;
+    int  months_owned_this_year = 0;
+
+    // Экономика
+    RUB purchase_price = Config::CAR_PRICE;
+    RUB maintenance = Config::CAR_MAINTENANCE_MONTHLY;
+    RUB yearly_tax = Config::CAR_TAX_YEARLY;
+    RUB repair_cost = Config::CAR_REPAIR_COST;
+
+    RUB current_value() const {                                 // Остаточная стоимость (для сравнения благосостояния) //
+        if (!has_car) {
+            return 0;
+        }
+
+        const float dep = static_cast<float>(months_owned) / (Config::CAR_LIFETIME_YEARS * 12);
+        const float residual = std::max(0.05f, 1.0f - dep);
+
+        return static_cast<RUB>(purchase_price * residual);
+    }
+
+    void try_buy(Person& person) {                              // Покупка машины //
+        if (has_car) {
+            return;
+        }
+        if (!person.can_buy(purchase_price + person.safety_pillow)) {
+            return;
+        }
+        if (!person.interested_in(purchase_price)) {
+            return;
+        }
+
+        person.spend(purchase_price);
+        person.changing_happiness(10);                      
+
+        has_car = true;
+        broken = false;
+        broken_months = 0;
+        months_owned = 0;
+        months_owned_this_year = 0;
+    }
+
+    void check_breakdown(Person& person) {                          // Случайная поломка //
+        if (!has_car or broken) {
+            return;
+        }
+        if (random.chance(Config::CAR_BREAKDOWN_CHANCE)) {
+            broken = true;
+            broken_months = 0;
+            person.changing_happiness(-5);
+        }
+    }
+
+    void try_repair(Person& person) {                               // Попытка ремонта (если сломана) //
+        if (!has_car or !broken) {
+            return;
+        }
+
+        if (person.can_buy(repair_cost)) {
+            person.spend(repair_cost);
+            broken = false;
+            broken_months = 0;
+            person.changing_happiness(3);
+        }
+        else {                                                      // Не починили — машина развалилась //
+            ++broken_months;
+            if (broken_months >= Config::CAR_MAX_BROKEN_MONTHS) {
+                
+                has_car = false;
+                broken = false;
+                broken_months = 0;
+                months_owned = 0;
+                person.changing_happiness(-20);
+            }
+        }
+    }
+
+    void pay_maintenance(Person& person) {                          // Ежемесячное обслуживание (только если машина на ходу) //
+        if (!has_car || broken) {
+            return;
+        }
+        if (person.can_buy(maintenance)) {
+            person.spend(maintenance);
+        }
+        else {
+            broken = true;
+            broken_months = 0;
+        }
+    }
+
+    void pay_yearly_tax(Person& person) {                          // Годовой транспортный налог пропорционально месяцам владения //
+        if (!has_car) {
+            return;
+        }
+
+        const RUB tax = static_cast<RUB>(yearly_tax * months_owned_this_year / 12.0f);
+
+        months_owned_this_year = 0;
+
+        if (tax == 0) {
+            return;
+        }
+        if (person.can_buy(tax)) {
+            person.spend(tax);
+        }
+        else {
+            person.alive = false;
+        }
+    }
+
+    void monthly_update(Person& person) {                           // Полный месячный цикл //
+        if (!has_car) {
+            return;
+        }
+
+        ++months_owned;
+        ++months_owned_this_year;
+
+        check_breakdown(person);
+        if (broken) {
+            try_repair(person);
+        }
+        pay_maintenance(person);
+    }
+};
+
+void Person::nutritional_composition(World& world) {                        // Стоимость покупки еды в зависимости от ее качества //
 
     for (int i = 5; i > 0; i--) {
         if (interested_in(Config::food_cost[Config::food_name[i]]) * world.inflation_food_percent) {
             spents_food = Config::food_cost[Config::food_name[i]];
             if (i == 5) {
-                increasing_happiness(15);
+                changing_happiness(15);
             }
             else if (i == 4) {
-                increasing_happiness(5);
+                changing_happiness(5);
             }
             else if (i == 3) {
-                increasing_happiness(0);
+                changing_happiness(0);
             }
             else if (i == 2) {
-                increasing_happiness(-5);
+                changing_happiness(-5);
             }
             else if (i == 1) {
-                increasing_happiness(-15);
+                changing_happiness(-15);
             }
             break;
         }
         if (i == 1) {
             spents_food = Config::food_cost[Config::food_name[i]];
-            increasing_happiness(-15);
+            changing_happiness(-15);
         }
     }
 }
 
-void Person::do_shopping_food(World& world) {                               // Покупка еды 
+void Person::do_shopping_food(World& world) {                               // Покупка еды //
     if (spents_food) {
         spend(spents_food * world.inflation_food_percent);
     }
 }
-void Person::do_shoppind_medecine(World& world) {
+void Person::do_shoppind_medecine(World& world) {                           // Покупка лекарств //
 
     if (spents_medicines and can_buy(spents_medicines * world.inflation_medicines_percent)) {
         spend(spents_medicines * world.inflation_medicines_percent);
-        increasing_happiness(-10);
+        changing_happiness(-10);
         if (alive) {
             health = Config::MAX_HEALTH;
         }
         spents_medicines = 0;
     }
     else if (spents_medicines) {
-        improving_health(-5);
-        increasing_happiness(-10);
+        changing_health(-5);
+        changing_happiness(-10);
     }
 }
 
-void Person::do_shopping_animal(Animal& animal) {
+void Person::do_shopping_animal(Animal& animal) {                       // Покупка животного //
     if (!is_animal and interested_in(animal_cost)) {
         if (can_buy(animal_cost)) {
             spend(animal_cost);
             is_animal = true;
             animal.alive = true;
             animal.hunger = 0;
+            animal.sick = false;
+            animal.sick_months = 0;
         }
     }
 }
-void Person::do_shopping_animal_food(Animal& animal, World& world) {
+void Person::do_shopping_animal_food(Animal& animal, World& world) {                // Покупка еды для животного //
 
     if (!is_animal) {
         return;
@@ -623,11 +841,10 @@ void Person::do_shopping_animal_food(Animal& animal, World& world) {
     animal.me_alife(*this);
 }
 
-
 class Hospital {
 public:
 
-    void medical_examination(Person& person) {
+    void medical_examination(Person& person) {                                  // Мед. осмотр //
         HEALTH severity = 0;
         if (Config::MAX_HEALTH >= person.health) {
             severity = Config::MAX_HEALTH - person.health;
@@ -648,7 +865,7 @@ public:
     }
 };
 
-void Person::disease(Hospital& hospital) {                                          // Заболевание (шанс)
+void Person::disease(Hospital& hospital) {                                          // Заболевание (шанс) //
     if (random.chance(Config::CHANCE_DISEASE)) {
         int i = random.random_index(Config::sickness_name.size());
 
@@ -656,14 +873,14 @@ void Person::disease(Hospital& hospital) {                                      
         int       debuff      = Config::sickness[debuff_name];
 
         if (debuff <= health) {
-            improving_health(-debuff);
+            changing_health(-debuff);
         }
         else {
             health = 0;
         }
     }
 }
-void Person::treatment(Hospital& hospital)  {                                         // Лечение
+void Person::treatment(Hospital& hospital)  {                                         // Лечение //
     if (Config::MAX_HEALTH - health >= Config::HEALTHCARE_SEEKING_THRESHOLD) {
         hospital.medical_examination(*this);
     }
@@ -698,15 +915,15 @@ public:
         if (person.cadastral_value != 0) {                                          // Уже есть квартира
             return;
         }
-        if (world.market_value_target == 0) {
+        if (world.market_value_target == 0) {                                       // Целевая квартира не задана
             return;
-        }                                                                           // Целевая квартира не задана
+        }                                                                           
 
         RUB initial = static_cast<RUB>(world.market_value_target * Config::MORTGAGE_INITIAL_PERCENT);
 
-        if (!person.can_buy(initial + person.safety_pillow)) {
+        if (!person.can_buy(initial + person.safety_pillow)) {                      // Не хватает на первоначальный взнос
             return;
-        }                                                                           // Не хватает на первоначальный взнос
+        }                                                                           
 
         person.spend(initial);                                                      // Cписываем взнос
 
@@ -723,7 +940,7 @@ public:
         person.mortgage_months_total = Config::MORTGAGE_YEARS * 12;
         person.mortgage_months_left = person.mortgage_months_total;
         person.is_mortgage = true;
-        person.is_home = true;
+        person.has_home = true;
 
         // Аннуитетный платёж
         float monthly_rate = person.mortgage_rate / 12.0f;
@@ -749,7 +966,7 @@ public:
 
         RUB payment = person.mortgage_monthly_payment;
 
-        if (!person.can_buy(payment + person.safety_pillow)) {                                             // Не может заплатить — пропуск
+        if (!person.can_buy(payment + person.safety_pillow)) {                       // Не может заплатить — пропуск
             return;
         }                                       
 
@@ -769,9 +986,11 @@ public:
         person.mortgage_months_left--;
 
         // Вычет по процентам: 13% с уплаченных процентов, но не более лимита базы
-        const RUB remaining = (Config::PERCENT_HOME_DEDUCTION_LIMIT > person.percent_deduction_base)
-            ? Config::PERCENT_HOME_DEDUCTION_LIMIT - person.percent_deduction_base
-            : 0;
+        const RUB remaining = (Config::PERCENT_HOME_DEDUCTION_LIMIT > person.percent_deduction_base);
+        if (Config::PERCENT_HOME_DEDUCTION_LIMIT - person.percent_deduction_base) {
+            const RUB remaining = 0;
+        }
+
         if (remaining > 0) {
             const RUB base = std::min(interest, remaining);
             person.percent_deduction_base += base;
@@ -779,15 +998,15 @@ public:
         }
 
         if (person.mortgage_debt == 0 || person.mortgage_months_left <= 0) {
-            person.is_mortgage = false;                                             // Ипотека погашена
+            person.is_mortgage = false;                                             // Ипотека погашена 
         }
     }
 
-    void buy_apartment(Person& person, World& world) {
+    void buy_apartment(Person& person, World& world) {                          // Покупка квартиры //
         if (person.var != 1) {
             return;
         }
-        if (person.is_home) {
+        if (person.has_home) {
             return;   
         }
         if (world.market_value_target == 0) {
@@ -806,8 +1025,8 @@ public:
         person.market_value = price;
         person.square_meter = world.square_meter_target;
         person.value_square_meter = world.value_square_meter_target;
-        person.is_home = true;
-        person.is_renting = false;
+        person.has_home = true;
+        person.has_renting = false;
 
         // Имущественный вычет: 13% от суммы до HOME_DEDUCTION_LIMIT, один раз в жизни
         if (!person.home_deduction_used) {
@@ -817,19 +1036,19 @@ public:
         }
     }
 
-    void rent_apartment(Person& person, World& world) {
+    void rent_apartment(Person& person, World& world) {                         // Аренда жилья //
         if (person.var != 1) {
             return;
         }
-        if (person.is_home) { 
-            person.is_renting = false; 
+        if (person.has_home) { 
+            person.has_renting = false; 
             return; 
         }
         if (world.market_value_target == 0) {
             return;
         }
 
-        person.is_renting = true;
+        person.has_renting = true;
 
         const RUB monthly_rent = static_cast<RUB>(
             world.market_value_target * Config::RENT_RATE / 12.0f
@@ -842,15 +1061,15 @@ public:
         person.spend(monthly_rent);
     }
 
-    void housing_monthly(Person& person, World& world) {
+    void housing_monthly(Person& person, World& world) {                            // ПОкупка квартиры или оплата аренды//
         if (person.var != 1) return;
 
         // Сначала пытаемся купить. Если купили — аренду не платим.
-        if (!person.is_home) {
+        if (!person.has_home) {
             buy_apartment(person, world);
         }
         // Если всё ещё без квартиры — платим аренду
-        if (!person.is_home) {
+        if (!person.has_home) {
             rent_apartment(person, world);
         }
     }
@@ -862,7 +1081,7 @@ private:
 class Tax {
 public:
 
-    RUB ndfl_debt(Person& person) {
+    RUB ndfl_debt(Person& person) {                                                     // Выявления долгапо НДФЛ в случае нескольких работ //
         RUB tax_be = person.year_tax_work1 + person.year_tax_work2;
         RUB tax_need = 0;
 
@@ -886,8 +1105,8 @@ public:
         return(tax_need - tax_be);
     }
 
-    RUB property_tax(Person& person) {
-        if (!person.is_home) {
+    RUB property_tax(Person& person) {                                      // Расчет налога на недвижимость //
+        if (!person.has_home) {
             return 0;
         }
         if (person.cadastral_value == 0 or person.square_meter == 0) {
@@ -904,7 +1123,7 @@ public:
             );
     }
 
-    void apply_deductions(Person& person) {
+    void apply_deductions(Person& person) {                     // Принятие возврата налогов //
         if (!person.alive) {
             return;
         }
@@ -914,7 +1133,7 @@ public:
         }
     }
 
-    void pay_ndfl(Person& person) {
+    void pay_ndfl(Person& person) {                         // Оплата налога НДФЛ //
         if (!person.alive) {
             return;
         }
@@ -929,7 +1148,7 @@ public:
         }
     }
 
-    void pay_property_tax(Person& person) {
+    void pay_property_tax(Person& person) {                 // Оплата налога на недвижимость //
         if (!person.alive) {
             return;
         }
@@ -952,7 +1171,7 @@ class Work {
     Random random;
 public:
 
-    void find_work_better(Person& person) {
+    void find_work_better(Person& person) {                                 // Поиск работы или повышение квалификации //
         if (person.kind_work1 < 1) {
             if (person.work1_experience >= Config::WORK_EXP_1) {
                 if (random.chance(Config::WORK_EXP_1_CH)) {
@@ -997,11 +1216,13 @@ public:
         }
     }
 
-    void find_second_work(Person& person) {
-        person.kind_work2 = random.random_index(Config::count_works2);
+    void find_second_work(Person& person) {                             // Поиск второй работы //
+        if (person.happy >= 70) {
+            person.kind_work2 = random.random_index(Config::count_works2);
+        }
     }
 
-    void receive_salary(Person& person) {
+    void receive_salary(Person& person) {                   // Получение зарплаты //
         if (person.kind_work1) {
             RUB salary = Config::works1[person.kind_work1];                             /* Проверка на переход на новый уровень НДФЛ для первого работодателя */
             if (person.year_salary_work1 + salary                                       /* Остаемся */
@@ -1055,23 +1276,16 @@ public:
 
 };
 
-void simulation(Person person[], Animal animal[], World& world, Bank& bank,
-    Tax& tax, Hospital& hospital, Work& work, bool verbose = true) {
+void simulation(Person person[], Animal animal[], Car car[], World& world, Bank& bank,             // Симуляция //
+    Tax& tax, Hospital& hospital, Work& work, bool silent) {
 
-    world.set_target_apartment();
-    printf("A designated target apartment with the following characteristics:\n");
-    printf("Cadastral value            : %lu\n", world.cadastral_value_target);
-    printf("Market value               : %lu\n", world.market_value_target);
-    printf("sq.m                       : %d \n", world.square_meter_target);
-    printf("Value sq.m                 : %lu\n", world.value_square_meter_target);
+    world.set_target_apartment(silent);
 
     for (int year = 2026; year <= Config::END_YEAR; ++year) {
 
         world.set_inflation();
 
         for (int month = 1; month <= 12; ++month) {
-
-            world.inflations();
 
             for (int i = 0; i < n; i++) {
                 if (person[i].alive) {
@@ -1092,6 +1306,15 @@ void simulation(Person person[], Animal animal[], World& world, Bank& bank,
 
                     person[i].do_shopping_animal(animal[i]);
                     person[i].do_shopping_animal_food(animal[i],  world);
+                    
+                    animal[i].do_shopping_toys(person[i], world);
+                    animal[i].check_sickness(person[i]);
+                    if (animal[i].sick) {
+                        animal[i].treatment(person[i], world);
+                    }
+
+                    car[i].try_buy(person[i]);          
+                    car[i].monthly_update(person[i]);
 
                     if (person[i].var == 0) {
                         bank.pay_mortgage(person[i]);
@@ -1131,6 +1354,8 @@ void simulation(Person person[], Animal animal[], World& world, Bank& bank,
 
             person[i].pending_property_tax = tax.property_tax(person[i]);
 
+            car[i].pay_yearly_tax(person[i]);
+
             person[i].year_salary_work1 = 0;
             person[i].year_salary_work2 = 0;
             person[i].year_tax_work1 = 0;
@@ -1140,26 +1365,13 @@ void simulation(Person person[], Animal animal[], World& world, Bank& bank,
         }
     }
 
-    if (verbose) {
+    if (!silent) {
         for (int i = 0; i < n; i++) {
             person[i].print_report();
         }
     }
 }
 
-Person Alice(
-    "Alice",            // name
-    0,                  // var
-    100'000,             // money
-    50'000              // safety_pillow
-);
-
-Person Bob(
-    "Bob",              // name
-    1,                  // var
-    100'000,             // money
-    20'000              // safety_pillow
-);
 
 struct Stats {
     int runs = 0;
@@ -1178,13 +1390,29 @@ int main() {
 
     for (int run = 0; run < NUM_RUNS; ++run) {
                                                             // Свежий мир на каждый прогон
-        Person alice("Alice", 0, 100'000, 50'000);
-        Person bob("Bob", 1, 100'000, 20'000);
-        Animal alice_animal;
-        Animal bob_animal;
+        Person Alice(
+            "Alice",            // name
+            0,                  // var
+            100'000,            // money
+            50'000              // safety_pillow
+        );
 
-        Person persons[2] = { alice, bob };
-        Animal animals[2] = { alice_animal, bob_animal };
+        Person Bob(
+            "Bob",              // name
+            1,                  // var
+            100'000,            // money
+            20'000              // safety_pillow
+        );
+
+        Animal Alice_animal;
+        Animal Bob_animal;
+
+        Car Alice_car;
+        Car Bob_car;
+
+        Person persons[2] = { Alice, Bob };
+        Animal animals[2] = { Alice_animal, Bob_animal };
+        Car cars[2]       = { Alice_car, Bob_car };
 
         World    world;
         Bank     bank;
@@ -1192,14 +1420,14 @@ int main() {
         Hospital hospital;
         Work     work;
 
-        simulation(persons, animals, world, bank, tax, hospital, work, false);
+        simulation(persons, animals, cars, world, bank, tax, hospital, work, true);
 
         // Алиса погасила ипотеку: квартира есть и ипотека уже не активна
         const bool alice_paid_off =
-            persons[0].is_home and !persons[0].is_mortgage;
+            persons[0].has_home and !persons[0].is_mortgage;
 
         // Боб купил квартиру за наличные
-        const bool bob_bought = persons[1].is_home;
+        const bool bob_bought = persons[1].has_home;
 
         stats.runs++;
 
@@ -1214,11 +1442,11 @@ int main() {
         if (alice_paid_off and bob_bought) {
             stats.both_succeeded++;
 
-            // Сравниваем суммарное благосостояние (наличные + вклад + рыночная стоимость квартиры)
+            // Сравниваем суммарное благосостояние (наличные + вклад + рыночная стоимость квартиры + стоимость машины по состоянию)
             const RUB alice_total =
-                persons[0].money + persons[0].bank_money + persons[0].market_value;
+                persons[0].money + persons[0].bank_money + persons[0].market_value + cars[0].current_value();
             const RUB bob_total =
-                persons[1].money + persons[1].bank_money + persons[1].market_value;
+                persons[1].money + persons[1].bank_money + persons[1].market_value + cars[1].current_value();
 
             if (alice_total > bob_total) {
                 stats.alice_wins++;
