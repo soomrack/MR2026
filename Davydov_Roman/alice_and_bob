@@ -1,0 +1,3000 @@
+// Задание 01. Алиса и Боб. Давыдов Р. А.
+// Сборка с GCC или Clang: c++ -std=c++17 -O2 Alice_and_Bob.cpp -o life
+// Visual Studio: cl /std:c++17 /EHsc /utf-8 Alice_and_Bob.cpp
+// Без аргументов программа выводит годовые итоги и сравнение стратегий.
+// Все цены и ставки условные. Налоги упрощены для учебного эксперимента.
+//
+// Как читать программу
+// 1. create_alice и create_bob задают начальные условия и предпочтения.
+// 2. simulate_month определяет порядок событий для одного человека.
+// 3. simulate_shop управляет закупками, резкой и продажей проката.
+// 4. record регистрирует внешние платежи, settle перераспределяет остаток.
+// 5. net_worth учитывает имущество, долги и отложенные выплаты.
+// 6. run_experiment меняет по одному решению для каждого сравнения.
+//
+// Для проверки расчётов запустите life --test.
+// Для одного прогона с помесячной таблицей: life --runs 0 --csv months.csv
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <iterator>
+#include <numeric>
+#include <random>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#endif
+using namespace std;
+
+constexpr int years = 30;
+constexpr int horizon = years * 12;
+constexpr double initial_cash = 1500000;
+constexpr double inflation = 1.06;
+
+void require(bool ok, const string &reason)
+{
+    if (!ok)
+    {
+        throw logic_error(reason);
+    }
+}
+
+int calendar_month(int month)
+{
+    return (month - 1) % 12 + 1;
+}
+
+int year_number(int month)
+{
+    return (month - 1) / 12 + 1;
+}
+
+bool january(int month)
+{
+    return calendar_month(month) == 1;
+}
+
+bool december(int month)
+{
+    return calendar_month(month) == 12;
+}
+
+double indexed(double price, int month, double growth = inflation)
+{
+    return price * pow(growth, year_number(month) - 1);
+}
+
+double rubles(double amount)
+{
+    require(isfinite(amount), "Некорректная денежная сумма");
+    return round(amount * 100) / 100;
+}
+
+bool close_enough(double a, double b)
+{
+    return abs(a - b) < 0.005;
+}
+
+// У каждой группы событий свой поток. Открытие склада не меняет погоду
+// или исход собеседования в контрольном запуске.
+struct random_source
+{
+    mt19937 engine;
+
+    explicit random_source(uint32_t seed) : engine(seed)
+    {
+    }
+
+    double between(double low, double high)
+    {
+        return uniform_real_distribution<double>(low, high)(engine);
+    }
+
+    int integer(int low, int high)
+    {
+        return uniform_int_distribution<int>(low, high)(engine);
+    }
+
+    bool happens(double percent)
+    {
+        return between(0, 100) < percent;
+    }
+};
+
+struct streams
+{
+    random_source work, household, pet, road, market, orders;
+
+    explicit streams(uint32_t seed)
+        : work(seed), household(seed + 1), pet(seed + 2), road(seed + 3), market(seed + 4),
+          orders(seed + 5)
+    {
+    }
+};
+
+// Поступления стоят перед расходами. Граница проходит по первой статье налога.
+enum class item
+{
+    salary,
+    side,
+    bonus,
+    refund,
+    interest,
+    car_sale,
+    insurance,
+    sales,
+    cutting,
+    scrap,
+    liquidation,
+    saw_sale,
+    tax,
+    deposit_tax,
+    food,
+    utilities,
+    internet,
+    phone,
+    sport,
+    clothes,
+    medicine,
+    education,
+    appliance,
+    vacation,
+    rent,
+    home,
+    principal,
+    mortgage_cost,
+    early,
+    renovation,
+    pet_start,
+    care,
+    vet,
+    transit,
+    car,
+    auto_principal,
+    auto_cost,
+    fuel,
+    service,
+    policy,
+    vehicle_tax,
+    repairs,
+    emergency_cost,
+    stock,
+    freight,
+    warehouse,
+    advertising,
+    saw,
+    power,
+    blades,
+    maintenance,
+    dispatch,
+    business_tax,
+    packing,
+    count
+};
+constexpr size_t categories = static_cast<size_t>(item::count);
+constexpr const char *labels[] = {"Зарплата",
+                                  "Подработка",
+                                  "Годовые премии",
+                                  "Возврат НДФЛ",
+                                  "Проценты по счёту",
+                                  "Продажа машины",
+                                  "Страховое возмещение",
+                                  "Продажа проката",
+                                  "Услуги резки",
+                                  "Продажа обрезков",
+                                  "Распродажа склада",
+                                  "Продажа станка",
+                                  "НДФЛ",
+                                  "Налог на проценты",
+                                  "Продукты",
+                                  "Коммунальные услуги",
+                                  "Интернет",
+                                  "Мобильная связь",
+                                  "Спортзал",
+                                  "Одежда",
+                                  "Лечение",
+                                  "Обучение",
+                                  "Бытовая техника",
+                                  "Отпуск",
+                                  "Аренда жилья",
+                                  "Покупка жилья из своих средств",
+                                  "Основной долг по ипотеке",
+                                  "Проценты по ипотеке",
+                                  "Досрочное погашение",
+                                  "Ремонт квартиры",
+                                  "Появление питомца",
+                                  "Корм и уход",
+                                  "Ветеринар",
+                                  "Общественный транспорт",
+                                  "Покупка машины из своих средств",
+                                  "Долг по автокредиту",
+                                  "Проценты по автокредиту",
+                                  "Топливо",
+                                  "Плановое обслуживание",
+                                  "Страхование машины",
+                                  "Транспортный налог",
+                                  "Ремонт машины",
+                                  "Проценты за дефицит средств",
+                                  "Закупка проката",
+                                  "Доставка со склада поставщика",
+                                  "Аренда склада",
+                                  "Реклама",
+                                  "Покупка станка",
+                                  "Электроэнергия",
+                                  "Расходные материалы",
+                                  "Ремонт станка",
+                                  "Доставка клиентам",
+                                  "Налог с оборота",
+                                  "Упаковка"};
+static_assert(std::size(labels) == categories);
+
+size_t index_of(item kind)
+{
+    return static_cast<size_t>(kind);
+}
+
+struct ledger
+{
+    array<double, categories> values{};
+    double incoming = 0;
+    double outgoing = 0;
+    double cash = 0;
+    double savings = 0;
+    double deficit = 0;
+};
+
+double amount(const ledger &book, item kind)
+{
+    return book.values.at(index_of(kind));
+}
+
+double liquid(const ledger &book)
+{
+    return book.cash + book.savings - book.deficit;
+}
+
+double free_cash(const ledger &book, double reserve)
+{
+    return max(0.0, liquid(book) - reserve);
+}
+
+void record(ledger &book, item kind, double value)
+{
+    require(value >= 0, "Отрицательный платёж");
+    value = rubles(value);
+    book.values.at(index_of(kind)) += value;
+    if (kind < item::tax)
+    {
+        book.cash += value;
+        book.incoming += value;
+    }
+    else
+    {
+        book.cash -= value;
+        book.outgoing += value;
+    }
+}
+
+// Карта служит расчётным счётом в течение месяца. После взаимозачёта
+// непокрытая сумма становится отдельным долгом и уменьшает капитал.
+void settle(ledger &book, double reserve)
+{
+    double net = rubles(liquid(book));
+    book.deficit = max(0.0, -net);
+    book.cash = clamp(net, 0.0, reserve);
+    book.savings = max(0.0, net - book.cash);
+}
+
+void audit_cash(const ledger &book)
+{
+    require(close_enough(initial_cash + book.incoming - book.outgoing, liquid(book)),
+            "Нарушен баланс денег");
+    require(book.cash >= 0 && book.savings >= 0 && book.deficit >= 0,
+            "Ошибка распределения денег");
+    require(book.deficit == 0 || book.cash + book.savings == 0,
+            "Непогашенный дефицит при наличии средств");
+}
+
+struct loan
+{
+    double balance = 0;
+    double monthly_rate = 0;
+    double payment = 0;
+    int left = 0;
+    double borrowed = 0;
+    double repaid = 0;
+    double interest = 0;
+    int closed = 0;
+};
+
+double annuity(double principal, double annual, int months)
+{
+    require(principal >= 0 && annual >= 0 && months > 0, "Неверные условия кредита");
+    double rate = annual / 1200;
+    if (rate == 0)
+    {
+        return rubles(principal / months);
+    }
+    return rubles(principal * rate / (-expm1(-months * log1p(rate))));
+}
+
+void issue(loan &credit, double value, double rate, int months)
+{
+    require(credit.balance == 0, "Повторная выдача открытого кредита");
+    credit.payment = annuity(value, rate, months);
+    credit.balance = rubles(value);
+    credit.borrowed += credit.balance;
+    credit.monthly_rate = rate / 1200;
+    credit.left = months;
+    credit.closed = 0;
+}
+
+void reduce_debt(loan &credit, ledger &book, double requested, item category, int month)
+{
+    double part = min(credit.balance, rubles(requested));
+    record(book, category, part);
+    credit.balance = rubles(credit.balance - part);
+    credit.repaid += part;
+    if (credit.balance == 0)
+    {
+        credit.left = 0;
+        credit.payment = 0;
+        credit.closed = month;
+    }
+}
+
+double installment(loan &credit, ledger &book, int month, bool housing)
+{
+    if (credit.balance <= 0)
+    {
+        return 0;
+    }
+    double fee = rubles(credit.balance * credit.monthly_rate);
+    record(book, housing ? item::mortgage_cost : item::auto_cost, fee);
+    credit.interest += fee;
+    --credit.left;
+    double principal = credit.left == 0 ? credit.balance : credit.payment - fee;
+    reduce_debt(credit, book, principal, housing ? item::principal : item::auto_principal,
+                month);
+    return fee;
+}
+
+void audit_loan(const loan &credit)
+{
+    require(close_enough(credit.borrowed, credit.repaid + credit.balance),
+            "Ошибка основного долга");
+    require((credit.left > 0) == (credit.balance > 0), "Ошибка срока кредита");
+}
+
+struct tax_record
+{
+    double gross = 0;
+    double withheld = 0;
+    double social = 0;
+    double savings_income = 0;
+    double house_base = 0;
+    double interest_base = 0;
+    double interest_limit = 3000000;
+    double refund_due = 0;
+    double tax_due = 0;
+};
+
+double income_tax(double base)
+{
+    constexpr double limits[] = {2400000, 5000000, 20000000, 50000000};
+    constexpr double rates[] = {0.13, 0.15, 0.18, 0.20, 0.22};
+    double total = 0;
+    double lower = 0;
+    for (size_t i = 0; i < size(limits); ++i)
+    {
+        if (base <= lower)
+        {
+            break;
+        }
+        total += (min(base, limits[i]) - lower) * rates[i];
+        lower = limits[i];
+    }
+    total += max(0.0, base - lower) * rates[4];
+    return rubles(total);
+}
+
+void salary_payment(ledger &book, tax_record &tax, item kind, double gross)
+{
+    gross = rubles(gross);
+    record(book, kind, gross);
+    tax.gross += gross;
+    double withheld = income_tax(tax.gross);
+    record(book, item::tax, withheld - tax.withheld);
+    tax.withheld = withheld;
+}
+
+double use_base(double &available, double &income)
+{
+    double used = min(available, income);
+    available -= used;
+    income -= used;
+    return used;
+}
+
+// Декабрь фиксирует право на возврат. Январские расходы уже относятся
+// к следующему расчётному периоду и не попадут в майскую выплату.
+void close_tax_year(tax_record &tax)
+{
+    double base = max(0.0, tax.gross - min(150000.0, tax.social));
+    use_base(tax.house_base, base);
+    use_base(tax.interest_base, base);
+    tax.refund_due = rubles(tax.withheld - income_tax(base));
+    tax.tax_due = rubles(max(0.0, tax.savings_income - 160000) * 0.13);
+    tax.gross = 0;
+    tax.withheld = 0;
+    tax.social = 0;
+    tax.savings_income = 0;
+}
+
+void pay_previous_year(ledger &book, tax_record &tax, int month)
+{
+    if (calendar_month(month) == 5)
+    {
+        record(book, item::refund, tax.refund_due);
+        tax.refund_due = 0;
+    }
+    if (december(month))
+    {
+        record(book, item::deposit_tax, tax.tax_due);
+        tax.tax_due = 0;
+    }
+}
+
+struct job
+{
+    double salary = 0;
+    double growth = 1;
+    double bonus = 0;
+    double extra = 0;
+    int unemployed = 0;
+    int months_lost = 0;
+    int promotions = 0;
+    int dismissals = 0;
+};
+
+struct flat
+{
+    double price = 6000000;
+    double rent = 35000;
+    int bought = 0;
+    bool wants_mortgage = false;
+    bool prepay = false;
+    loan mortgage;
+};
+
+struct car
+{
+    double price = 0;
+    double value = 0;
+    bool insured = false;
+    bool on_credit = false;
+    int age = 0;
+    int purchases = 0;
+    int accidents = 0;
+    int breakdowns = 0;
+    int losses = 0;
+    loan credit;
+};
+
+struct pet
+{
+    string kind;
+    double care = 0;
+    double adoption = 0;
+    int age = 0;
+    int life = 0;
+    int pause = 0;
+    int count = 0;
+    int months = 0;
+    int illnesses = 0;
+};
+
+struct expense
+{
+    item kind;
+    double price;
+    double growth;
+    int due = 0;
+};
+
+// Металлобаза. Единица учёта проката — килограмм.
+// В пути находится не более одной оплаченной партии каждой позиции.
+struct shipment
+{
+    int kg = 0;
+    double cost = 0;
+    int arrival = 0;
+};
+
+struct product
+{
+    string title;
+    double base_price;
+    int target;
+    int typical_order;
+    double markup;
+    double trend = 1;
+    int kg = 0;
+    double cost = 0;
+    shipment pending{};
+    int purchased = 0;
+    int sold = 0;
+    int waste = 0;
+    int cleared = 0;
+    int rejected = 0;
+    double revenue = 0;
+    double cost_sold = 0;
+    double purchases = 0;
+    double written_off = 0;
+};
+
+struct metal_shop
+{
+    bool enabled = false;
+    int opened = 0;
+    int closed = 0;
+    int payback = 0;
+    int weak_months = 0;
+    int large_orders = 0;
+    int accepted = 0;
+    int requests = 0;
+    int lost_time = 0;
+    int lost_stock = 0;
+    int lost_price = 0;
+    int late_shipments = 0;
+    int failures = 0;
+    int expansions = 0;
+    int scrap_kg = 0;
+    int recycled = 0;
+    int saw_age = 0;
+    int cuts = 0;
+    int available_minutes = 0;
+    int used_minutes = 0;
+    double equipment = 0;
+    double cash_flow = 0;
+    double initial_funding = 0;
+    double working_cash = 0;
+    double withdrawals = 0;
+    double paid_tax = 0;
+    double turnover = 0;
+    double cost_of_sales = 0;
+    double price_factor = 1;
+    double demand = 1;
+    double reputation = 0.55;
+    double advert = 12000;
+    double last_profit = 0;
+    vector<product> goods;
+};
+
+vector<product> assortment()
+{
+    return {{"Арматура А500", 54, 3200, 210, 0.28},
+            {"Профильная труба", 79, 2100, 140, 0.36},
+            {"Горячекатаный лист", 73, 1700, 180, 0.32},
+            {"Уголок", 71, 1500, 110, 0.34},
+            {"Швеллер", 86, 1300, 160, 0.31},
+            {"Нержавеющий лист", 275, 450, 46, 0.40}};
+}
+
+bool active(const metal_shop &shop)
+{
+    return shop.opened > 0 && shop.closed == 0;
+}
+
+double quote(const metal_shop &shop, const product &p)
+{
+    return rubles(shop.price_factor * p.base_price * p.trend);
+}
+
+int inventory_mass(const metal_shop &shop)
+{
+    int total = 0;
+    for (const auto &p : shop.goods)
+    {
+        total += p.kg + p.pending.kg;
+    }
+    return total;
+}
+
+double book_value(const metal_shop &shop)
+{
+    double total = 0;
+    for (const auto &p : shop.goods)
+    {
+        total += p.cost + p.pending.cost;
+    }
+    return rubles(total);
+}
+
+// Консервативная оценка для сравнения с деньгами на счёте.
+// Пока металл не продан, розничная наценка не считается доходом.
+double resale_value(const metal_shop &shop)
+{
+    double total = 0;
+    for (const auto &p : shop.goods)
+    {
+        double market = quote(shop, p);
+        total += p.kg * market * 0.90;
+        total += p.pending.kg * market * 0.80;
+    }
+    return rubles(total);
+}
+
+double scrap_price(const metal_shop &shop)
+{
+    return rubles(18 * shop.price_factor);
+}
+
+double shop_assets(const metal_shop &shop)
+{
+    return resale_value(shop) + shop.equipment + shop.scrap_kg * scrap_price(shop);
+}
+
+// Оборотные средства входят в общие деньги владельца, но их нельзя
+// потратить на личные покупки или положить под процент.
+void shop_record(metal_shop &shop, ledger &book, item kind, double value)
+{
+    value = rubles(value);
+    record(book, kind, value);
+    double delta = kind < item::tax ? value : -value;
+    shop.cash_flow += delta;
+    shop.working_cash += delta;
+}
+
+void sell(metal_shop &shop, ledger &book, item kind, double revenue)
+{
+    revenue = rubles(revenue);
+    shop_record(shop, book, kind, revenue);
+    shop.turnover += revenue;
+    double tax = rubles(0.06 * revenue);
+    shop_record(shop, book, item::business_tax, tax);
+    shop.paid_tax += tax;
+}
+
+void update_market(metal_shop &shop, random_source &rng, int month)
+{
+    double shock = rng.between(-0.035, 0.035);
+    if (rng.happens(3))
+    {
+        shock += rng.between(-0.15, 0.15);
+    }
+    double reference = indexed(1, month, 1.055);
+    shop.price_factor = clamp(shop.price_factor * 0.88 + reference * (0.12 + shock),
+                              reference * 0.72, reference * 1.35);
+    shop.demand = clamp(shop.demand * 0.75 + rng.between(0.12, 0.38), 0.60, 1.45);
+    for (auto &p : shop.goods)
+    {
+        p.trend = clamp(0.9 * p.trend + rng.between(0.07, 0.13), 0.80, 1.20);
+    }
+}
+
+double construction_season(int month)
+{
+    constexpr double demand[] = {0.65, 0.75, 0.94, 1.12, 1.24, 1.30,
+                                 1.27, 1.21, 1.08, 0.99, 0.85, 0.70};
+    return demand[calendar_month(month) - 1];
+}
+
+void receive_delivery(product &p, int month)
+{
+    if (p.pending.kg == 0 || p.pending.arrival > month)
+    {
+        return;
+    }
+    p.kg += p.pending.kg;
+    p.cost = rubles(p.cost + p.pending.cost);
+    p.pending = {};
+}
+
+int capacity_kg(const metal_shop &shop)
+{
+    return 11500 + shop.expansions * 4500;
+}
+
+double fixed_cost(const metal_shop &shop, int month)
+{
+    return indexed(26500 + shop.expansions * 11000, month, 1.065);
+}
+
+double purchase_discount(int kg)
+{
+    if (kg >= 2000)
+    {
+        return 0.96;
+    }
+    if (kg >= 1000)
+    {
+        return 0.98;
+    }
+    return 1;
+}
+
+// Подбираем партию кратно 25 кг. Доставка включена в стоимость запасов.
+bool replenish(metal_shop &shop, ledger &book, product &p, int month, random_source &rng,
+               bool opening)
+{
+    if (p.pending.kg > 0)
+    {
+        return false;
+    }
+    double scale = 1 + 0.35 * shop.expansions;
+    int target = static_cast<int>(p.target * scale);
+    if (p.kg > target * 0.65)
+    {
+        return false;
+    }
+    int room = capacity_kg(shop) - inventory_mass(shop);
+    int kg = min(room, target - p.kg);
+    kg -= kg % 25;
+    double reserve = 2 * (fixed_cost(shop, month) + shop.advert);
+    double budget = shop.working_cash - reserve;
+    double delivery = 0;
+    double price = 0;
+    while (kg >= 100)
+    {
+        price = rubles(kg * quote(shop, p) * purchase_discount(kg));
+        delivery = rubles(indexed(800 + 1.4 * kg, month));
+        if (price + delivery <= budget)
+        {
+            break;
+        }
+        kg -= 25;
+    }
+    if (kg < 100)
+    {
+        return false;
+    }
+    shop_record(shop, book, item::stock, price);
+    shop_record(shop, book, item::freight, delivery);
+    int delay = opening ? 0 : 1;
+    if (!opening && rng.happens(8))
+    {
+        ++delay;
+        ++shop.late_shipments;
+    }
+    p.pending = {kg, rubles(price + delivery), month + delay};
+    p.purchased += kg;
+    p.purchases += p.pending.cost;
+    receive_delivery(p, month);
+    return true;
+}
+
+void open_shop(metal_shop &shop, ledger &book, int month, random_source &rng)
+{
+    if (!shop.enabled || shop.opened)
+    {
+        return;
+    }
+    double capital = indexed(1250000, month);
+    if (free_cash(book, indexed(300000, month)) < capital)
+    {
+        return;
+    }
+    shop.opened = month;
+    shop.initial_funding = capital;
+    shop.working_cash = capital;
+    double saw_cost = indexed(145000, month);
+    shop_record(shop, book, item::saw, saw_cost);
+    shop.equipment = saw_cost * 0.8;
+    for (auto &p : shop.goods)
+    {
+        replenish(shop, book, p, month, rng, true);
+    }
+}
+
+struct order
+{
+    size_t position = 0;
+    int kg = 0;
+    int cuts = 0;
+    bool delivered = false;
+    bool wholesale = false;
+    double tolerance = 0;
+};
+
+order request_order(const metal_shop &shop, random_source &rng)
+{
+    order request;
+    request.position =
+        static_cast<size_t>(rng.integer(0, static_cast<int>(shop.goods.size()) - 1));
+    const auto &p = shop.goods.at(request.position);
+    request.wholesale = rng.happens(12);
+    double factor = request.wholesale ? rng.between(2, 4) : rng.between(0.25, 1.45);
+    request.kg = max(1, static_cast<int>(p.typical_order * factor));
+    request.delivered = request.wholesale || rng.happens(28);
+    if (rng.happens(65))
+    {
+        request.cuts = rng.integer(3, 24);
+    }
+    request.tolerance = rng.between(0.26, 0.54);
+    return request;
+}
+
+int cut_loss(const order &request)
+{
+    if (request.cuts == 0)
+    {
+        return 0;
+    }
+    return static_cast<int>(ceil(request.kg * 0.012 + request.cuts * 0.08));
+}
+
+int duration_minutes(const order &request)
+{
+    return 14 + request.cuts * 3 + request.kg / 12;
+}
+
+// Средневзвешенная себестоимость. При полном списании забираем остаток
+// до последней копейки, чтобы не накапливать погрешность от округления.
+double remove_stock(product &p, int kg)
+{
+    require(kg > 0 && kg <= p.kg, "Недостаток металла");
+    double cost = kg == p.kg ? p.cost : rubles(p.cost * kg / p.kg);
+    p.kg -= kg;
+    p.cost = rubles(p.cost - cost);
+    return cost;
+}
+
+bool execute_order(metal_shop &shop, ledger &book, const order &request, int month)
+{
+    auto &p = shop.goods.at(request.position);
+    ++shop.requests;
+    int loss = cut_loss(request);
+    int needed = request.kg + loss;
+    int minutes = duration_minutes(request);
+    if (needed > p.kg)
+    {
+        ++shop.lost_stock;
+        ++p.rejected;
+        return false;
+    }
+    if (minutes > shop.available_minutes - shop.used_minutes)
+    {
+        ++shop.lost_time;
+        return false;
+    }
+    double markup = p.markup - (request.wholesale ? 0.07 : 0);
+    if (markup > request.tolerance)
+    {
+        ++shop.lost_price;
+        return false;
+    }
+    double goods_price = rubles(request.kg * quote(shop, p) * (1 + markup));
+    double cutting_price = rubles(indexed(85 * request.cuts, month));
+    double cost = remove_stock(p, needed);
+    p.sold += request.kg;
+    p.waste += loss;
+    p.cost_sold += cost;
+    p.revenue += goods_price;
+    shop.cost_of_sales += cost;
+    shop.scrap_kg += loss;
+    shop.used_minutes += minutes;
+    shop.cuts += request.cuts;
+    ++shop.accepted;
+    if (request.wholesale)
+    {
+        ++shop.large_orders;
+    }
+    sell(shop, book, item::sales, goods_price);
+    sell(shop, book, item::cutting, cutting_price);
+    shop_record(shop, book, item::power, indexed(3 * request.cuts, month, 1.07));
+    shop_record(shop, book, item::blades, indexed(16 * request.cuts, month));
+    shop_record(shop, book, item::packing, indexed(65 + 0.4 * request.kg, month));
+    if (request.delivered)
+    {
+        shop_record(shop, book, item::dispatch, indexed(850 + 1.6 * request.kg, month));
+    }
+    return true;
+}
+
+void sell_scrap(metal_shop &shop, ledger &book)
+{
+    if (shop.scrap_kg <= 0)
+    {
+        return;
+    }
+    sell(shop, book, item::scrap, shop.scrap_kg * scrap_price(shop));
+    shop.recycled += shop.scrap_kg;
+    shop.scrap_kg = 0;
+}
+
+void prepare_workshop(metal_shop &shop, ledger &book, int month, random_source &rng)
+{
+    shop_record(shop, book, item::warehouse, fixed_cost(shop, month));
+    shop_record(shop, book, item::advertising, shop.advert);
+    shop.used_minutes = 0;
+    shop.available_minutes = 22 * 3 * 60;
+    ++shop.saw_age;
+    shop.equipment = rubles(shop.equipment * 0.99);
+    if (shop.saw_age % 6 == 0)
+    {
+        shop_record(shop, book, item::maintenance, indexed(5500, month));
+        shop.available_minutes -= 240;
+    }
+    if (rng.happens(2 + shop.saw_age * 0.035))
+    {
+        ++shop.failures;
+        shop.available_minutes -= rng.integer(2, 9) * 180;
+        shop_record(shop, book, item::maintenance, indexed(rng.integer(9000, 35000), month));
+    }
+    if (shop.saw_age >= 96)
+    {
+        sell(shop, book, item::saw_sale, shop.equipment);
+        double replacement = indexed(145000, month);
+        shop_record(shop, book, item::saw, replacement);
+        shop.equipment = rubles(0.8 * replacement);
+        shop.saw_age = 0;
+    }
+}
+
+int count_requests(const metal_shop &shop, int month, random_source &rng)
+{
+    double audience = shop.reputation * shop.demand * construction_season(month);
+    double ad_effect = 1 + 0.16 * sqrt(shop.advert / indexed(10000, month));
+    if (rng.happens(2))
+    {
+        return 0;
+    }
+    return static_cast<int>(rng.integer(42, 72) * audience * ad_effect);
+}
+
+void adjust_policy(metal_shop &shop, int month, int requests, int fulfilled, int shortages)
+{
+    double service = requests > 0 ? double(fulfilled) / requests : 0;
+    shop.reputation = clamp(shop.reputation + 0.045 * (service - 0.42), 0.4, 1.25);
+    double step = indexed(2000, month);
+    if (requests < 40 && shortages < 5)
+    {
+        shop.advert += step;
+    }
+    else
+    {
+        shop.advert -= step;
+    }
+    shop.advert = clamp(shop.advert, indexed(4000, month), indexed(24000, month));
+    if (shortages > 12 && shop.expansions < 2 && shop.working_cash > indexed(700000, month) &&
+        shop.last_profit > 0)
+    {
+        ++shop.expansions;
+    }
+}
+
+void close_shop(metal_shop &shop, ledger &book, int month)
+{
+    require(active(shop), "Закрытие неработающего склада");
+    sell_scrap(shop, book);
+    sell(shop, book, item::liquidation, resale_value(shop));
+    sell(shop, book, item::saw_sale, shop.equipment);
+    for (auto &p : shop.goods)
+    {
+        p.cleared += p.kg + p.pending.kg;
+        p.written_off += p.cost + p.pending.cost;
+        p.kg = 0;
+        p.cost = 0;
+        p.pending = {};
+    }
+    shop.equipment = 0;
+    shop.closed = month;
+    shop.withdrawals += shop.working_cash;
+    shop.working_cash = 0;
+}
+
+void distribute_profit(metal_shop &shop, int month)
+{
+    double buffer = indexed(550000 + 250000 * shop.expansions, month);
+    double draw = max(0.0, shop.working_cash - buffer);
+    shop.working_cash -= draw;
+    shop.withdrawals += draw;
+    if (shop.payback == 0 && shop.withdrawals >= shop.initial_funding)
+    {
+        shop.payback = month;
+    }
+}
+
+// Денежный поток и результат продаж различаются на изменение запасов.
+// Закупка на склад сама по себе не означает убыточный месяц.
+void simulate_shop(metal_shop &shop, ledger &book, int month, streams &rng)
+{
+    if (!shop.enabled || shop.closed)
+    {
+        return;
+    }
+    update_market(shop, rng.market, month);
+    open_shop(shop, book, month, rng.market);
+    if (!active(shop))
+    {
+        return;
+    }
+    for (auto &p : shop.goods)
+    {
+        receive_delivery(p, month);
+    }
+    double before = shop.cash_flow + book_value(shop) + shop.equipment;
+    int previous = shop.accepted;
+    int refused = shop.lost_stock;
+    prepare_workshop(shop, book, month, rng.market);
+    int requests = count_requests(shop, month, rng.orders);
+    for (int i = 0; i < requests; ++i)
+    {
+        auto request = request_order(shop, rng.orders);
+        execute_order(shop, book, request, month);
+    }
+    if (shop.scrap_kg >= 150 || december(month))
+    {
+        sell_scrap(shop, book);
+    }
+    shop.last_profit = rubles(shop.cash_flow + book_value(shop) + shop.equipment - before);
+    adjust_policy(shop, month, requests, shop.accepted - previous, shop.lost_stock - refused);
+    if (shop.last_profit < 0)
+    {
+        ++shop.weak_months;
+    }
+    else
+    {
+        shop.weak_months = 0;
+    }
+    if (shop.weak_months >= 6 || shop.working_cash < 0 || liquid(book) < shop.working_cash)
+    {
+        close_shop(shop, book, month);
+        return;
+    }
+    // Меняем приоритет закупки, чтобы при нехватке средств не страдала
+    // постоянно последняя позиция каталога.
+    for (size_t i = 0; i < shop.goods.size(); ++i)
+    {
+        auto &p = shop.goods[(i + month) % shop.goods.size()];
+        replenish(shop, book, p, month, rng.market, false);
+    }
+    distribute_profit(shop, month);
+}
+
+void audit_shop(const metal_shop &shop)
+{
+    int scrap = 0;
+    for (const auto &p : shop.goods)
+    {
+        int accounted = p.kg + p.pending.kg + p.sold + p.waste + p.cleared;
+        require(p.purchased == accounted, "Ошибка массы по позиции " + p.title);
+        require(
+            close_enough(p.purchases, p.cost + p.pending.cost + p.cost_sold + p.written_off),
+            "Ошибка стоимости по позиции " + p.title);
+        scrap += p.waste;
+    }
+    require(scrap == shop.scrap_kg + shop.recycled, "Ошибка учёта обрезков");
+    require(shop.requests ==
+                shop.accepted + shop.lost_price + shop.lost_stock + shop.lost_time,
+            "Потерян заказ");
+    require(shop.used_minutes <= shop.available_minutes, "Перегрузка участка");
+    require(inventory_mass(shop) <= capacity_kg(shop), "Переполнение склада");
+    require(close_enough(shop.initial_funding + shop.cash_flow,
+                         shop.working_cash + shop.withdrawals),
+            "Нарушен баланс бизнеса");
+}
+
+struct person
+{
+    string name;
+    ledger book;
+    tax_record tax;
+    job work;
+    flat housing;
+    car vehicle;
+    pet animal;
+    metal_shop shop;
+    vector<expense> bills;
+    double reserve = 0;
+    double savings_rate = 10;
+    double max_deficit = 0;
+    int deficit_months = 0;
+    int trips = 0;
+    int medical_cases = 0;
+    int training_courses = 0;
+    int missed_trips = 0;
+};
+
+vector<expense> household_bills(bool alice)
+{
+    return {{item::food, alice ? 20000.0 : 24000.0, 1.08},
+            {item::utilities, 6000, 1.065},
+            {item::phone, 850, 1.04},
+            {item::internet, alice ? 5000.0 : 8000.0, 1.025, 1},
+            {item::sport, alice ? 3000.0 : 1500.0, 1.045},
+            {item::clothes, 14000, 1.055, 4},
+            {item::clothes, 19000, 1.055, 10}};
+}
+
+person create_alice()
+{
+    person alice;
+    alice.name = "Алиса";
+    alice.book.cash = initial_cash;
+    alice.work.salary = 150000;
+    alice.work.growth = 1.05;
+    alice.work.bonus = 50000;
+    alice.work.extra = 12000;
+    alice.reserve = 50000;
+    alice.bills = household_bills(true);
+    alice.housing.wants_mortgage = true;
+    alice.housing.prepay = false;
+    alice.vehicle.price = 2100000;
+    alice.vehicle.insured = true;
+    alice.animal.kind = "кот";
+    alice.animal.care = 3500;
+    alice.animal.adoption = 15000;
+    return alice;
+}
+
+person create_bob()
+{
+    person bob;
+    bob.name = "Боб";
+    bob.book.cash = initial_cash;
+    bob.work.salary = 154000;
+    bob.work.growth = 1.04;
+    bob.work.extra = 16000;
+    bob.reserve = 100000;
+    bob.bills = household_bills(false);
+    bob.vehicle.price = 1900000;
+    bob.vehicle.on_credit = true;
+    bob.animal.kind = "собака";
+    bob.animal.care = 6000;
+    bob.animal.adoption = 30000;
+    bob.shop.enabled = true;
+    bob.shop.goods = assortment();
+    return bob;
+}
+
+double personal_funds(const person &p)
+{
+    return liquid(p.book) - p.shop.working_cash;
+}
+
+double available(const person &p)
+{
+    return max(0.0, personal_funds(p) - p.reserve);
+}
+
+double flat_value(const person &p)
+{
+    return p.housing.bought ? p.housing.price : 0;
+}
+
+double total_debt(const person &p)
+{
+    return p.book.deficit + p.housing.mortgage.balance + p.vehicle.credit.balance;
+}
+
+double net_worth(const person &p)
+{
+    double assets =
+        p.book.cash + p.book.savings + flat_value(p) + p.vehicle.value + shop_assets(p.shop);
+    return rubles(assets - total_debt(p) + p.tax.refund_due - p.tax.tax_due);
+}
+
+void increase_prices(person &p, int month)
+{
+    if (month == 1 || !january(month))
+    {
+        return;
+    }
+    for (auto &bill : p.bills)
+    {
+        bill.price = rubles(bill.price * bill.growth);
+    }
+    p.work.salary = rubles(p.work.salary * p.work.growth);
+    p.work.extra = rubles(p.work.extra * 1.04);
+    p.work.bonus = rubles(p.work.bonus * 1.04);
+    p.reserve = rubles(p.reserve * inflation);
+    p.housing.rent = rubles(p.housing.rent * 1.07);
+    p.housing.price = rubles(p.housing.price * 1.06);
+    p.vehicle.price = rubles(p.vehicle.price * 1.05);
+    p.animal.adoption = rubles(p.animal.adoption * 1.07);
+    p.animal.care = rubles(p.animal.care * 1.07);
+}
+
+void simulate_job(person &p, int month, random_source &rng)
+{
+    auto &j = p.work;
+    bool dismissal = rng.happens(0.32);
+    int search = rng.integer(1, 4);
+    bool promotion = rng.happens(16);
+    double raise = rng.between(1.05, 1.12);
+    double extra_factor = rng.between(0.55, 1.35);
+    if (month > 1 && dismissal && j.unemployed == 0)
+    {
+        j.unemployed = search;
+        ++j.dismissals;
+    }
+    if (j.unemployed)
+    {
+        ++j.months_lost;
+        --j.unemployed;
+    }
+    else
+    {
+        if (january(month) && month > 1 && promotion)
+        {
+            j.salary = rubles(j.salary * raise);
+            ++j.promotions;
+        }
+        salary_payment(p.book, p.tax, item::salary, j.salary);
+        if (december(month))
+        {
+            salary_payment(p.book, p.tax, item::bonus, j.bonus);
+        }
+    }
+    // Владелец тратит свободное время на склад и теряет подработку.
+    if (!active(p.shop))
+    {
+        salary_payment(p.book, p.tax, item::side, j.extra * extra_factor);
+    }
+}
+
+void pay_bills(person &p, int month)
+{
+    for (const auto &bill : p.bills)
+    {
+        if (bill.due && bill.due != calendar_month(month))
+        {
+            continue;
+        }
+        record(p.book, bill.kind, bill.price);
+        if (bill.kind == item::sport)
+        {
+            p.tax.social += bill.price;
+        }
+    }
+}
+
+void household_events(person &p, int month, random_source &rng)
+{
+    if (rng.happens(2.5))
+    {
+        double treatment = rubles(indexed(rng.integer(7000, 80000), month, 1.07));
+        record(p.book, item::medicine, treatment);
+        p.tax.social += treatment;
+        ++p.medical_cases;
+    }
+    if (rng.happens(1.5))
+    {
+        record(p.book, item::appliance, indexed(rng.integer(10000, 65000), month, 1.05));
+    }
+    if (calendar_month(month) == 9 && rng.happens(30))
+    {
+        double course = rubles(indexed(22000, month, 1.045));
+        if (available(p) >= course)
+        {
+            record(p.book, item::education, course);
+            p.tax.social += course;
+            ++p.training_courses;
+        }
+    }
+    if (calendar_month(month) == 7)
+    {
+        double trip = rubles(indexed(rng.integer(60000, 120000), month, 1.065));
+        if (available(p) >= trip + p.reserve)
+        {
+            record(p.book, item::vacation, trip);
+            ++p.trips;
+        }
+        else
+        {
+            ++p.missed_trips;
+        }
+    }
+}
+
+bool bank_approves(const person &p, double payment)
+{
+    if (p.work.unemployed || p.book.deficit > 0)
+    {
+        return false;
+    }
+    double commitments = p.housing.mortgage.payment + p.vehicle.credit.payment;
+    return payment + commitments <= p.work.salary * 0.5;
+}
+
+void purchase_flat(person &p, int month)
+{
+    flat &home = p.housing;
+    if (home.bought)
+    {
+        return;
+    }
+    double own = home.price;
+    if (home.wants_mortgage)
+    {
+        double loan_limit = p.work.salary * 0.50 - p.vehicle.credit.payment;
+        double factor = annuity(1000000, 18, 240) / 1000000;
+        double maximum = max(0.0, loan_limit / factor);
+        own = max(home.price * 0.2, home.price - maximum + 1);
+        own = min(home.price, rubles(own));
+    }
+    if (available(p) < own)
+    {
+        return;
+    }
+    double principal = rubles(home.price - own);
+    if (principal > 0)
+    {
+        double payment = annuity(principal, 18, 240);
+        if (!bank_approves(p, payment))
+        {
+            return;
+        }
+        issue(home.mortgage, principal, 18, 240);
+    }
+    record(p.book, item::home, own);
+    home.bought = month;
+    p.tax.house_base = min(2000000.0, home.price);
+}
+
+void housing_month(person &p, int month)
+{
+    auto &home = p.housing;
+    if (!home.bought)
+    {
+        record(p.book, item::rent, home.rent);
+        return;
+    }
+    double fee = installment(home.mortgage, p.book, month, true);
+    double allowed = min(p.tax.interest_limit, fee);
+    p.tax.interest_base += allowed;
+    p.tax.interest_limit -= allowed;
+    int age = month - home.bought;
+    if (age > 0 && age % 84 == 0)
+    {
+        record(p.book, item::renovation, home.price * 0.025);
+    }
+}
+
+void prepay_mortgage(person &p, int month)
+{
+    auto &home = p.housing;
+    if (!december(month) || !home.prepay || home.mortgage.balance == 0)
+    {
+        return;
+    }
+    double buffer = indexed(500000, month);
+    double extra = available(p) - buffer;
+    if (extra > 0)
+    {
+        reduce_debt(home.mortgage, p.book, extra, item::early, month);
+    }
+}
+
+void acquire_car(person &p, int month)
+{
+    auto &v = p.vehicle;
+    if (v.value > 0 || v.credit.balance > 0 || month < 13)
+    {
+        return;
+    }
+    double own = v.on_credit ? rubles(v.price * 0.2) : v.price;
+    double buffer = indexed(v.on_credit ? 350000 : 650000, month);
+    if (available(p) < own + buffer)
+    {
+        return;
+    }
+    if (v.on_credit)
+    {
+        double financed = rubles(v.price - own);
+        if (!bank_approves(p, annuity(financed, 23, 60)))
+        {
+            return;
+        }
+        issue(v.credit, financed, 23, 60);
+    }
+    record(p.book, item::car, own);
+    v.age = 0;
+    v.value = v.price;
+    ++v.purchases;
+}
+
+void car_accident(person &p, double severity, double damage)
+{
+    auto &v = p.vehicle;
+    ++v.accidents;
+    if (severity < 5)
+    {
+        if (v.insured)
+        {
+            record(p.book, item::insurance, v.value);
+        }
+        ++v.losses;
+        v.value = 0;
+        return;
+    }
+    double repairs = rubles(min(v.value, v.price * damage));
+    record(p.book, item::repairs, repairs);
+    if (v.insured)
+    {
+        record(p.book, item::insurance, max(0.0, repairs - 15000));
+    }
+}
+
+void transport_month(person &p, int month, random_source &rng)
+{
+    auto &v = p.vehicle;
+    // После полной потери автомобиля обязательство перед банком остаётся.
+    installment(v.credit, p.book, month, false);
+    int season = calendar_month(month);
+    double risk = (season <= 2 || season == 12) ? 1.8 : 1;
+    double breakdown = rng.between(0, 100);
+    double accident = rng.between(0, 100);
+    double severity = rng.between(0, 100);
+    double damage = rng.between(0.03, 0.22);
+    double repair = rng.between(0.01, 0.045);
+    if (v.value == 0)
+    {
+        record(p.book, item::transit, indexed(3000, month));
+        return;
+    }
+    if (v.age % 12 == 0)
+    {
+        double policy = indexed(9000, month, 1.05);
+        if (v.insured)
+        {
+            policy += v.value * 0.05;
+        }
+        record(p.book, item::policy, policy);
+    }
+    record(p.book, item::fuel, indexed(10500, month, 1.065));
+    record(p.book, item::vehicle_tax, indexed(5000, month, 1.03) / 12);
+    ++v.age;
+    if (v.age % 12 == 0)
+    {
+        record(p.book, item::service, indexed(22000, month));
+        v.value = rubles(v.value * 0.90);
+    }
+    if (breakdown < risk * (0.6 + v.age * 0.035))
+    {
+        ++v.breakdowns;
+        record(p.book, item::repairs, v.price * repair);
+    }
+    if (accident < 0.5 * risk)
+    {
+        car_accident(p, severity, damage);
+    }
+    if (v.age >= 96 && v.value > 0 && v.credit.balance == 0)
+    {
+        record(p.book, item::car_sale, v.value);
+        v.value = 0;
+    }
+}
+
+void pet_month(person &p, int month, random_source &rng)
+{
+    auto &animal = p.animal;
+    if (animal.pause > 0)
+    {
+        --animal.pause;
+        return;
+    }
+    if (animal.life == 0)
+    {
+        if (month % 4 != 1)
+        {
+            return;
+        }
+        if (!rng.happens(p.housing.bought ? 32 : 16))
+        {
+            return;
+        }
+        animal.age = 0;
+        animal.life = rng.integer(120, 204);
+        ++animal.count;
+        record(p.book, item::pet_start, animal.adoption);
+    }
+    ++animal.age;
+    ++animal.months;
+    record(p.book, item::care, animal.care);
+    double relative_age = double(animal.age) / animal.life;
+    bool fatal = false;
+    if (rng.happens(1 + 5 * relative_age * relative_age))
+    {
+        ++animal.illnesses;
+        record(p.book, item::vet, indexed(rng.integer(5000, 45000), month, 1.07));
+        fatal = relative_age > 0.75 && rng.happens(10);
+    }
+    if (fatal || animal.age >= animal.life)
+    {
+        animal.life = 0;
+        animal.pause = 12;
+    }
+}
+
+void finish_month(person &p, int month, double opening_savings)
+{
+    // Проценты начисляются на меньший из начального и конечного остатков.
+    // Пополнение в декабре начнёт приносить доход только с января.
+    double eligible = min(opening_savings, available(p));
+    double earned = rubles(eligible * p.savings_rate / 1200);
+    record(p.book, item::interest, earned);
+    p.tax.savings_income += earned;
+    if (december(month))
+    {
+        close_tax_year(p.tax);
+    }
+    settle(p.book, p.reserve + p.shop.working_cash);
+    if (p.book.deficit > 0)
+    {
+        ++p.deficit_months;
+        p.max_deficit = max(p.max_deficit, p.book.deficit);
+    }
+    audit_cash(p.book);
+    audit_loan(p.housing.mortgage);
+    audit_loan(p.vehicle.credit);
+    audit_shop(p.shop);
+}
+
+void simulate_month(person &p, int month, streams &rng)
+{
+    double opening = p.book.savings;
+    increase_prices(p, month);
+    record(p.book, item::emergency_cost, p.book.deficit * 0.015);
+    pay_previous_year(p.book, p.tax, month);
+    simulate_job(p, month, rng.work);
+    pay_bills(p, month);
+    household_events(p, month, rng.household);
+    housing_month(p, month);
+    transport_month(p, month, rng.road);
+    pet_month(p, month, rng.pet);
+    simulate_shop(p.shop, p.book, month, rng);
+    purchase_flat(p, month);
+    prepay_mortgage(p, month);
+    acquire_car(p, month);
+    finish_month(p, month, opening);
+}
+
+// Снимок хранит состояние на конец месяца. Обороты приведены только за месяц.
+struct snapshot
+{
+    int month = 0;
+    double income = 0;
+    double expense_total = 0;
+    double personal = 0;
+    double savings = 0;
+    double deficit = 0;
+    double mortgage = 0;
+    double auto_debt = 0;
+    double apartment = 0;
+    double vehicle = 0;
+    double business_cash = 0;
+    double business_assets = 0;
+    double tax_adjustment = 0;
+    double capital = 0;
+    double real = 0;
+    double operating_flow = 0;
+    int sold_kg = 0;
+    int stock_kg = 0;
+    int orders = 0;
+};
+
+int sold_mass(const metal_shop &shop)
+{
+    int total = 0;
+    for (const auto &p : shop.goods)
+    {
+        total += p.sold;
+    }
+    return total;
+}
+
+snapshot capture(const person &p, int month)
+{
+    snapshot s;
+    s.month = month;
+    s.income = p.book.incoming;
+    s.expense_total = p.book.outgoing;
+    s.personal = p.book.cash - p.shop.working_cash;
+    s.savings = p.book.savings;
+    s.deficit = p.book.deficit;
+    s.mortgage = p.housing.mortgage.balance;
+    s.auto_debt = p.vehicle.credit.balance;
+    s.apartment = flat_value(p);
+    s.vehicle = p.vehicle.value;
+    s.business_cash = p.shop.working_cash;
+    s.business_assets = shop_assets(p.shop);
+    s.tax_adjustment = p.tax.refund_due - p.tax.tax_due;
+    s.capital = net_worth(p);
+    s.real = s.capital / indexed(1, month);
+    s.operating_flow = p.shop.cash_flow;
+    s.sold_kg = sold_mass(p.shop);
+    s.stock_kg = inventory_mass(p.shop);
+    s.orders = p.shop.accepted;
+    return s;
+}
+
+void subtract_counters(snapshot &s, const snapshot &previous)
+{
+    s.income -= previous.income;
+    s.expense_total -= previous.expense_total;
+    s.operating_flow -= previous.operating_flow;
+    s.sold_kg -= previous.sold_kg;
+    s.orders -= previous.orders;
+}
+
+struct result
+{
+    person final_state;
+    vector<snapshot> history;
+};
+
+result simulate(person p, uint32_t seed, bool save_history)
+{
+    streams rng(seed);
+    vector<snapshot> history;
+    snapshot previous;
+    if (save_history)
+    {
+        history.reserve(horizon);
+    }
+    for (int month = 1; month <= horizon; ++month)
+    {
+        simulate_month(p, month, rng);
+        if (save_history)
+        {
+            snapshot current = capture(p, month);
+            history.push_back(current);
+            subtract_counters(history.back(), previous);
+            previous = current;
+        }
+    }
+    return {std::move(p), std::move(history)};
+}
+
+person without_shop()
+{
+    person bob = create_bob();
+    bob.shop.enabled = false;
+    return bob;
+}
+
+person early_alice()
+{
+    person alice = create_alice();
+    alice.housing.prepay = true;
+    return alice;
+}
+
+person renting_alice()
+{
+    person alice = create_alice();
+    alice.housing.wants_mortgage = false;
+    return alice;
+}
+
+// Сопоставляем сценарии на одних и тех же потоках случайных чисел.
+// Различия в доступных средствах могут менять решения о крупных покупках.
+struct experiment
+{
+    result alice;
+    result bob;
+    result control;
+    result early;
+    result renter;
+};
+
+experiment run_experiment(uint32_t seed, bool history)
+{
+    return {simulate(create_alice(), seed, history), simulate(create_bob(), seed, history),
+            simulate(without_shop(), seed, false), simulate(early_alice(), seed, false),
+            simulate(renting_alice(), seed, false)};
+}
+
+double worth(const result &r)
+{
+    return net_worth(r.final_state);
+}
+
+double percent(double part, double whole)
+{
+    if (whole == 0)
+    {
+        return 0;
+    }
+    return 100 * part / whole;
+}
+
+double ratio(double a, double b)
+{
+    if (b == 0)
+    {
+        return 0;
+    }
+    return a / b;
+}
+
+string money(double value)
+{
+    ostringstream stream;
+    stream << fixed << setprecision(2) << rubles(value);
+    string text = stream.str();
+    size_t dot = text.find('.');
+    size_t start = text.front() == '-' ? 1 : 0;
+    while (dot > start + 3)
+    {
+        dot -= 3;
+        text.insert(dot, " ");
+    }
+    return text;
+}
+
+string date_text(int month)
+{
+    if (month <= 0)
+    {
+        return "нет";
+    }
+    return to_string(year_number(month)) + " г. " + to_string(calendar_month(month)) +
+           " мес.";
+}
+
+// setw считает байты. Для кириллических подписей учитываем только
+// первые байты кодовых точек UTF-8.
+size_t width_utf8(const string &s)
+{
+    size_t count = 0;
+    for (unsigned char c : s)
+    {
+        if ((c & 0xc0) != 0x80)
+        {
+            ++count;
+        }
+    }
+    return count;
+}
+
+string column(const string &text, size_t width, bool right_align = true)
+{
+    size_t used = width_utf8(text);
+    if (used >= width)
+    {
+        return text;
+    }
+    string spaces(width - used, ' ');
+    return right_align ? spaces + text : text + spaces;
+}
+
+void section(const string &title)
+{
+    cout << "\n" << title << "\n" << string(84, '-') << "\n";
+}
+
+void pair_line(const string &name, const string &a, const string &b)
+{
+    cout << column(name, 38, false) << " | " << column(a, 20) << " | " << column(b, 20)
+         << '\n';
+}
+
+void comparison(const string &name, double a, double b)
+{
+    pair_line(name, money(a), money(b));
+}
+
+void counts(const string &name, int a, int b)
+{
+    pair_line(name, to_string(a), to_string(b));
+}
+
+void heading(const string &title)
+{
+    section(title);
+    pair_line("Показатель", "Алиса", "Боб");
+}
+
+void print_years(const result &alice, const result &bob)
+{
+    section("Чистый капитал на конец года, руб.");
+    cout << column("Год", 5) << column("Алиса", 19) << column("Боб", 19)
+         << column("Ипотека Алисы", 20) << column("Склад и станок", 20) << '\n';
+    for (int year = 1; year <= years; ++year)
+    {
+        size_t i = year * 12 - 1;
+        const auto &a = alice.history.at(i);
+        const auto &b = bob.history.at(i);
+        cout << column(to_string(year), 5) << column(money(a.capital), 19)
+             << column(money(b.capital), 19) << column(money(a.mortgage), 20)
+             << column(money(b.business_assets), 20) << '\n';
+    }
+}
+
+void print_ledger(const person &a, const person &b)
+{
+    heading("Движение денег за весь период, руб.");
+    for (size_t i = 0; i < categories; ++i)
+    {
+        if (i == index_of(item::tax))
+        {
+            comparison("Всего поступило", a.book.incoming, b.book.incoming);
+            cout << '\n';
+        }
+        double x = a.book.values[i];
+        double y = b.book.values[i];
+        if (x != 0 || y != 0)
+        {
+            comparison(labels[i], x, y);
+        }
+    }
+    comparison("Всего выплачено", a.book.outgoing, b.book.outgoing);
+    comparison("Изменение денег", liquid(a.book) - initial_cash,
+               liquid(b.book) - initial_cash);
+    cout << "Поступления включают выручку. Выплаты включают приобретение активов.\n";
+}
+
+double pet_total(const person &p)
+{
+    return amount(p.book, item::pet_start) + amount(p.book, item::care) +
+           amount(p.book, item::vet);
+}
+
+double car_cost(const person &p)
+{
+    double total = 0;
+    for (size_t i = index_of(item::car); i <= index_of(item::repairs); ++i)
+    {
+        total += p.book.values[i];
+    }
+    return total + p.vehicle.credit.balance - p.vehicle.value -
+           amount(p.book, item::car_sale) - amount(p.book, item::insurance);
+}
+
+double housing_cost(const person &p)
+{
+    const auto &home = p.housing;
+    return amount(p.book, item::rent) + amount(p.book, item::home) + home.mortgage.borrowed +
+           home.mortgage.interest + amount(p.book, item::renovation) - flat_value(p);
+}
+
+void print_life(const person &a, const person &b)
+{
+    heading("Работа и быт");
+    counts("Повышения", a.work.promotions, b.work.promotions);
+    counts("Увольнения", a.work.dismissals, b.work.dismissals);
+    counts("Месяцы без основной работы", a.work.months_lost, b.work.months_lost);
+    comparison("Последний оклад", a.work.salary, b.work.salary);
+    counts("Курсы повышения квалификации", a.training_courses, b.training_courses);
+    counts("Случаи лечения", a.medical_cases, b.medical_cases);
+    counts("Поездки в отпуск", a.trips, b.trips);
+    counts("Пропущенные поездки", a.missed_trips, b.missed_trips);
+    counts("Месяцы с дефицитом", a.deficit_months, b.deficit_months);
+    comparison("Максимальный дефицит", a.max_deficit, b.max_deficit);
+    heading("Домашние животные");
+    pair_line("Вид", a.animal.kind, b.animal.kind);
+    counts("Количество животных", a.animal.count, b.animal.count);
+    counts("Месяцев с питомцем", a.animal.months, b.animal.months);
+    counts("Обращения к ветеринару", a.animal.illnesses, b.animal.illnesses);
+    comparison("Итоговые расходы", pet_total(a), pet_total(b));
+    comparison("В среднем за месяц с питомцем", ratio(pet_total(a), a.animal.months),
+               ratio(pet_total(b), b.animal.months));
+}
+
+void print_transport(const person &a, const person &b)
+{
+    const auto &x = a.vehicle;
+    const auto &y = b.vehicle;
+    heading("Автомобиль");
+    counts("Машин приобретено", x.purchases, y.purchases);
+    counts("Поломки", x.breakdowns, y.breakdowns);
+    counts("ДТП", x.accidents, y.accidents);
+    counts("Полная потеря машины", x.losses, y.losses);
+    comparison("Получено автокредитов, руб.", x.credit.borrowed, y.credit.borrowed);
+    comparison("Погашено основного долга", x.credit.repaid, y.credit.repaid);
+    comparison("Начислено процентов", x.credit.interest, y.credit.interest);
+    comparison("Стоимость владения", car_cost(a), car_cost(b));
+    cout << "Из стоимости владения вычтены выплаты страховой, продажи и цена оставшейся "
+            "машины.\n";
+}
+
+void print_home(const person &a, const person &b)
+{
+    const auto &x = a.housing;
+    const auto &y = b.housing;
+    heading("Жильё и ипотека");
+    pair_line("Покупка квартиры", date_text(x.bought), date_text(y.bought));
+    pair_line("Закрытие ипотеки", date_text(x.mortgage.closed), date_text(y.mortgage.closed));
+    comparison("Выдано банком", x.mortgage.borrowed, y.mortgage.borrowed);
+    comparison("Возвращено основного долга", x.mortgage.repaid, y.mortgage.repaid);
+    comparison("Процентные расходы", x.mortgage.interest, y.mortgage.interest);
+    comparison("Затраты за вычетом цены жилья", housing_cost(a), housing_cost(b));
+    cout << "Здесь учтены аренда, цена покупки, проценты и ремонт до налоговых вычетов.\n";
+}
+
+void print_balance(const person &a, const person &b)
+{
+    heading("Баланс после последнего месяца, руб.");
+    comparison("Личные деньги на карте", a.book.cash - a.shop.working_cash,
+               b.book.cash - b.shop.working_cash);
+    comparison("Накопительный счёт", a.book.savings, b.book.savings);
+    comparison("Деньги в обороте", a.shop.working_cash, b.shop.working_cash);
+    comparison("Оборудование и запасы", shop_assets(a.shop), shop_assets(b.shop));
+    comparison("Жильё", flat_value(a), flat_value(b));
+    comparison("Автомобиль", a.vehicle.value, b.vehicle.value);
+    comparison("Возврат к получению", a.tax.refund_due, b.tax.refund_due);
+    comparison("Налог к уплате", a.tax.tax_due, b.tax.tax_due);
+    comparison("Долги по кредитам и дефициту", total_debt(a), total_debt(b));
+    double first = net_worth(a);
+    double second = net_worth(b);
+    comparison("Чистый капитал", first, second);
+    double deflator = indexed(1, horizon);
+    comparison("В ценах первого года", first / deflator, second / deflator);
+}
+
+void metric(const string &name, const string &value)
+{
+    cout << column(name, 47, false) << "  " << value << '\n';
+}
+
+void financial(const string &name, double value)
+{
+    metric(name, money(value) + " руб.");
+}
+
+void number(const string &name, int value)
+{
+    metric(name, to_string(value));
+}
+
+void print_product(const product &p)
+{
+    cout << column(p.title, 22, false) << column(to_string(p.purchased), 11)
+         << column(to_string(p.sold), 11) << column(to_string(p.waste), 9)
+         << column(to_string(p.kg), 10) << column(to_string(p.pending.kg), 10)
+         << column(to_string(p.cleared), 11) << '\n';
+}
+
+void print_inventory(const metal_shop &shop)
+{
+    section("Баланс металла по видам, кг");
+    cout << column("Позиция", 22, false) << column("Куплено", 11) << column("Продано", 11)
+         << column("Обрезки", 9) << column("На базе", 10) << column("В пути", 10)
+         << column("Закрытие", 11) << '\n';
+    for (const auto &p : shop.goods)
+    {
+        print_product(p);
+    }
+    section("Экономика продажи проката без выручки за резку, руб.");
+    cout << column("Позиция", 22, false) << column("Продажи", 20)
+         << column("Себестоимость", 20) << column("Разница", 20) << '\n';
+    for (const auto &p : shop.goods)
+    {
+        cout << column(p.title, 22, false) << column(money(p.revenue), 20)
+             << column(money(p.cost_sold), 20) << column(money(p.revenue - p.cost_sold), 20)
+             << '\n';
+    }
+}
+
+void print_shop(const person &bob)
+{
+    const auto &shop = bob.shop;
+    section("Металлобаза Боба");
+    metric("Открытие", date_text(shop.opened));
+    if (!shop.opened)
+    {
+        return;
+    }
+    metric("Закрытие", date_text(shop.closed));
+    metric("Возврат вложений из текущих выплат", date_text(shop.payback));
+    financial("Стартовое финансирование", shop.initial_funding);
+    financial("Получено владельцем с учётом закрытия", shop.withdrawals);
+    financial("Оборот по всем продажам", shop.turnover);
+    financial("Себестоимость отгруженного проката", shop.cost_of_sales);
+    financial("Налог с оборота", shop.paid_tax);
+    financial("Денежный поток после закупок и расходов", shop.cash_flow);
+    financial("Остатки с доставкой по себестоимости", book_value(shop));
+    financial("Оценка запасов при быстрой продаже", resale_value(shop));
+    financial("Стоимость станка", shop.equipment);
+    financial("Результат с учётом непроданных активов", shop.cash_flow + shop_assets(shop));
+    number("Всего заявок", shop.requests);
+    number("Выполнено", shop.accepted);
+    number("Из них оптовых", shop.large_orders);
+    number("Отказ из-за цены", shop.lost_price);
+    number("Недостаточно металла", shop.lost_stock);
+    number("Недостаточно времени", shop.lost_time);
+    number("Задержки поставок", shop.late_shipments);
+    number("Расширения склада", shop.expansions);
+    number("Поломки станка", shop.failures);
+    number("Количество резов", shop.cuts);
+    number("Сдано обрезков, кг", shop.recycled);
+    metric("Выполнение заявок", money(percent(shop.accepted, shop.requests)) + " %");
+    financial("Средняя выручка с заказа",
+              ratio(amount(bob.book, item::sales) + amount(bob.book, item::cutting),
+                    shop.accepted));
+    print_inventory(shop);
+}
+
+void explain_difference(const string &first, const string &second, double difference)
+{
+    if (close_enough(difference, 0))
+    {
+        cout << first << " и " << second << " дают одинаковый капитал.\n";
+        return;
+    }
+    cout << (difference > 0 ? first : second) << " даёт на " << money(abs(difference))
+         << " руб. больше, чем вариант «" << (difference > 0 ? second : first) << "».\n";
+}
+
+void conclusions(const experiment &e)
+{
+    section("Выводы для выбранной последовательности событий");
+    double gap = worth(e.alice) - worth(e.bob);
+    if (close_enough(gap, 0))
+    {
+        cout << "Итоговый капитал совпал.\n";
+    }
+    else
+    {
+        cout << "Лидер по капиталу — " << (gap > 0 ? "Алиса" : "Боб") << ". Разница "
+             << money(abs(gap)) << " руб.\n";
+    }
+    cout
+        << "У героев разные доходы и расходы. Для оценки одного решения меняем только его.\n";
+    financial("Боб без металлобазы", worth(e.control));
+    financial("Алиса с досрочными платежами", worth(e.early));
+    financial("Алиса с накоплением на квартиру", worth(e.renter));
+    metric("Покупка без кредита у Алисы", date_text(e.renter.final_state.housing.bought));
+    metric("Закрытие при досрочных платежах",
+           date_text(e.early.final_state.housing.mortgage.closed));
+    explain_difference("Торговля металлом", "Подработка без склада",
+                       worth(e.bob) - worth(e.control));
+    explain_difference("Ипотека по графику", "Аренда до покупки",
+                       worth(e.alice) - worth(e.renter));
+    explain_difference("Досрочное погашение", "Платежи по графику",
+                       worth(e.early) - worth(e.alice));
+    cout << "Разницы включают проценты по накоплениям, налоги и изменение сроков покупок.\n";
+}
+
+void print_report(const experiment &e, uint32_t seed)
+{
+    const auto &a = e.alice.final_state;
+    const auto &b = e.bob.final_state;
+    cout << "АЛИСА И БОБ   |   " << years << " лет   |   " << horizon
+         << " месяцев   |   seed = " << seed << '\n';
+    cout << "На старте у каждого " << money(initial_cash) << " руб.\n";
+    cout << "Алиса оформляет ипотеку. Боб снимает жильё и открывает металлобазу.\n";
+    cout << "Ставки и цены заданы для учебной модели. Общий индекс цен растёт на 6% в год.\n";
+    print_years(e.alice, e.bob);
+    print_ledger(a, b);
+    print_life(a, b);
+    print_home(a, b);
+    print_transport(a, b);
+    print_shop(b);
+    print_balance(a, b);
+    conclusions(e);
+}
+
+// Выгрузка для Numbers и Excel. В русской локали десятичный знак — запятая.
+string decimal_text(double x)
+{
+    ostringstream out;
+    out << fixed << setprecision(2) << rubles(x);
+    string value = out.str();
+    replace(value.begin(), value.end(), '.', ',');
+    return value;
+}
+
+void csv_header(ostream &out)
+{
+    out << "Герой;Год;Месяц;Шаг;Поступления;Выплаты;На карте;Сбережения;"
+        << "Дефицит;Ипотека;Автокредит;Квартира;Машина;Деньги бизнеса;"
+        << "Активы склада;Налоговая корректировка;Капитал;В ценах первого года;"
+        << "Поток бизнеса;Продано кг;Запасы с поставками кг;Заказы\n";
+}
+
+void csv_row(ostream &out, const string &name, const snapshot &s)
+{
+    out << name << ';' << year_number(s.month) << ';' << calendar_month(s.month) << ';'
+        << s.month << ';' << decimal_text(s.income) << ';' << decimal_text(s.expense_total)
+        << ';' << decimal_text(s.personal) << ';' << decimal_text(s.savings) << ';'
+        << decimal_text(s.deficit) << ';' << decimal_text(s.mortgage) << ';'
+        << decimal_text(s.auto_debt) << ';' << decimal_text(s.apartment) << ';'
+        << decimal_text(s.vehicle) << ';' << decimal_text(s.business_cash) << ';'
+        << decimal_text(s.business_assets) << ';' << decimal_text(s.tax_adjustment) << ';'
+        << decimal_text(s.capital) << ';' << decimal_text(s.real) << ';'
+        << decimal_text(s.operating_flow) << ';' << s.sold_kg << ';' << s.stock_kg << ';'
+        << s.orders << '\n';
+}
+
+void export_csv(const experiment &e, const string &path)
+{
+    require(path.size() > 4 && path.substr(path.size() - 4) == ".csv",
+            "Для таблицы задайте расширение .csv");
+    ofstream file(path, ios::binary);
+    require(bool(file), "Не удалось открыть таблицу для записи");
+    file << "\xEF\xBB\xBF";
+    csv_header(file);
+    for (size_t i = 0; i < e.alice.history.size(); ++i)
+    {
+        csv_row(file, e.alice.final_state.name, e.alice.history.at(i));
+        csv_row(file, e.bob.final_state.name, e.bob.history.at(i));
+    }
+    file.close();
+    require(bool(file), "Ошибка записи таблицы");
+    cout << "Таблица сохранена в " << path << '\n';
+}
+
+// Парные наблюдения. Сначала берём разность в каждом прогоне,
+// затем строим распределение этих разностей.
+struct paired_sample
+{
+    vector<double> differences;
+    int wins = 0;
+    int ties = 0;
+};
+
+void observe(paired_sample &s, double delta)
+{
+    delta = rubles(delta);
+    s.differences.push_back(delta);
+    if (delta > 0)
+    {
+        ++s.wins;
+    }
+    if (delta == 0)
+    {
+        ++s.ties;
+    }
+}
+
+double mean(const vector<double> &values)
+{
+    require(!values.empty(), "Пустая выборка");
+    return accumulate(values.begin(), values.end(), 0.0) / values.size();
+}
+
+double deviation(const vector<double> &values)
+{
+    if (values.size() < 2)
+    {
+        return 0;
+    }
+    double center = mean(values);
+    double sum = 0;
+    for (double x : values)
+    {
+        double d = x - center;
+        sum += d * d;
+    }
+    return sqrt(sum / (values.size() - 1));
+}
+
+double quantile(const vector<double> &sorted, double probability)
+{
+    require(!sorted.empty(), "Нет данных для процентиля");
+    require(probability >= 0 && probability <= 1, "Неверная вероятность");
+    double position = probability * (sorted.size() - 1);
+    size_t left = static_cast<size_t>(floor(position));
+    size_t right = min(left + 1, sorted.size() - 1);
+    return sorted[left] + (position - left) * (sorted[right] - sorted[left]);
+}
+
+void report_sample(const string &title, paired_sample data)
+{
+    auto &v = data.differences;
+    sort(v.begin(), v.end());
+    section(title);
+    metric("Доля побед первого варианта", money(percent(data.wins, v.size())) + " %");
+    number("Совпадения", data.ties);
+    financial("Средняя разница капитала", mean(v));
+    financial("Медианная разница", quantile(v, 0.5));
+    financial("10-й процентиль", quantile(v, 0.1));
+    financial("90-й процентиль", quantile(v, 0.9));
+    financial("Выборочное стандартное отклонение", deviation(v));
+}
+
+struct trial_summary
+{
+    paired_sample people;
+    paired_sample enterprise;
+    paired_sample mortgage;
+    paired_sample early;
+    int opened = 0;
+    int failed = 0;
+    int paid_back = 0;
+    int alice_deficit = 0;
+    int bob_deficit = 0;
+    int bob_owns = 0;
+    vector<double> payback_times;
+    vector<double> buying_times;
+};
+
+void collect(trial_summary &stats, const experiment &e)
+{
+    observe(stats.people, worth(e.alice) - worth(e.bob));
+    observe(stats.enterprise, worth(e.bob) - worth(e.control));
+    observe(stats.mortgage, worth(e.alice) - worth(e.renter));
+    observe(stats.early, worth(e.early) - worth(e.alice));
+    const auto &bob = e.bob.final_state;
+    const auto &shop = bob.shop;
+    if (shop.opened)
+    {
+        ++stats.opened;
+    }
+    if (shop.closed)
+    {
+        ++stats.failed;
+    }
+    if (shop.payback)
+    {
+        ++stats.paid_back;
+        stats.payback_times.push_back(shop.payback - shop.opened + 1);
+    }
+    if (bob.housing.bought)
+    {
+        ++stats.bob_owns;
+        stats.buying_times.push_back(bob.housing.bought);
+    }
+    if (bob.deficit_months)
+    {
+        ++stats.bob_deficit;
+    }
+    if (e.alice.final_state.deficit_months)
+    {
+        ++stats.alice_deficit;
+    }
+}
+
+void run_trials(uint32_t seed, int runs)
+{
+    trial_summary stats;
+    for (int trial = 0; trial < runs; ++trial)
+    {
+        uint32_t next = seed + static_cast<uint32_t>(trial) * 7919u;
+        collect(stats, run_experiment(next, false));
+    }
+    section("Устойчивость выводов к случайным событиям");
+    number("Число парных прогонов", runs);
+    number("Открылся склад", stats.opened);
+    number("Склад закрылся", stats.failed);
+    number("Вложения возвращены при работе склада", stats.paid_back);
+    number("Боб приобрёл жильё", stats.bob_owns);
+    number("Алиса столкнулась с дефицитом", stats.alice_deficit);
+    number("Боб столкнулся с дефицитом", stats.bob_deficit);
+    if (!stats.payback_times.empty())
+    {
+        metric("Средняя окупаемость среди окупившихся",
+               money(mean(stats.payback_times)) + " мес.");
+    }
+    if (!stats.buying_times.empty())
+    {
+        metric("Средний месяц покупки среди купивших", money(mean(stats.buying_times)));
+    }
+    report_sample("Алиса минус Боб", stats.people);
+    report_sample("Боб со складом минус Боб без склада", stats.enterprise);
+    report_sample("Алиса с ипотекой минус Алиса с накоплением", stats.mortgage);
+    report_sample("Досрочная выплата минус обычный график", stats.early);
+    cout << "Положительная разница означает преимущество первого варианта.\n";
+    cout << "Частоты относятся только к принятым ценам, ставкам и вероятностям событий.\n";
+}
+
+struct options
+{
+    uint32_t seed = 42;
+    int runs = 30;
+    string csv_path;
+    bool test = false;
+    bool help = false;
+};
+
+uint32_t parse_number(const string &text, uint32_t limit)
+{
+    require(!text.empty(), "Ожидалось число");
+    uint64_t value = 0;
+    for (char c : text)
+    {
+        require(c >= '0' && c <= '9', "Ожидалось целое неотрицательное число");
+        value = value * 10 + (c - '0');
+        require(value <= limit, "Число выходит за допустимые границы");
+    }
+    return static_cast<uint32_t>(value);
+}
+
+options read_options(int argc, char **argv)
+{
+    options settings;
+    for (int i = 1; i < argc; ++i)
+    {
+        string key = argv[i];
+        if (key == "--test")
+        {
+            settings.test = true;
+        }
+        else if (key == "--help")
+        {
+            settings.help = true;
+        }
+        else if (key == "--csv" || key == "--seed" || key == "--runs")
+        {
+            require(i + 1 < argc, "Отсутствует значение " + key);
+            string value = argv[++i];
+            if (key == "--csv")
+            {
+                require(!value.empty(), "Укажите путь к таблице");
+                settings.csv_path = value;
+            }
+            else if (key == "--seed")
+            {
+                settings.seed = parse_number(value, UINT32_MAX);
+            }
+            else
+            {
+                settings.runs = static_cast<int>(parse_number(value, 10000));
+            }
+        }
+        else
+        {
+            throw invalid_argument("Неизвестный параметр " + key);
+        }
+    }
+    return settings;
+}
+
+void usage()
+{
+    cout << "Алиса и Боб. Финансовая модель на 30 лет.\n"
+         << "  --seed N     Начальное число генератора (по умолчанию 42)\n"
+         << "  --runs N     Число сравнений от 0 до 10000 (по умолчанию 30)\n"
+         << "  --csv X.csv  Записать помесячную таблицу основного прогона\n"
+         << "  --test       Проверить расчёты и завершить работу\n"
+         << "  --help       Показать эту справку\n"
+         << "Пример запуска: life --seed 19 --runs 100 --csv finance.csv\n";
+}
+
+// Анализ устойчивости бюджета. Считаем просадку от уже достигнутого
+// максимума в постоянных ценах, чтобы инфляция не маскировала убытки.
+struct budget_risk
+{
+    double high = initial_cash;
+    int peak = 0;
+    double drawdown = 0;
+    int drawdown_start = 0;
+    int bottom = 0;
+    int recovered = 0;
+    double recovery_target = 0;
+    int negative_months = 0;
+    int current_streak = 0;
+    int longest_streak = 0;
+    double minimum_funds = initial_cash;
+    int low_month = 0;
+    double biggest_outflow = 0;
+    int outflow_month = 0;
+};
+
+void update_risk(budget_risk &risk, const snapshot &s)
+{
+    if (s.real >= risk.high)
+    {
+        risk.high = s.real;
+        risk.peak = s.month;
+    }
+    double distance = percent(risk.high - s.real, risk.high);
+    if (distance > risk.drawdown)
+    {
+        risk.drawdown = distance;
+        risk.drawdown_start = risk.peak;
+        risk.bottom = s.month;
+        risk.recovery_target = risk.high;
+        risk.recovered = 0;
+    }
+    if (risk.bottom && !risk.recovered && s.real >= risk.recovery_target)
+    {
+        risk.recovered = s.month;
+    }
+    double funds = s.personal + s.savings - s.deficit;
+    if (funds < risk.minimum_funds)
+    {
+        risk.minimum_funds = funds;
+        risk.low_month = s.month;
+    }
+    double outflow = s.expense_total - s.income;
+    if (outflow > 0.005)
+    {
+        ++risk.negative_months;
+        ++risk.current_streak;
+        risk.longest_streak = max(risk.longest_streak, risk.current_streak);
+    }
+    else
+    {
+        risk.current_streak = 0;
+    }
+    if (outflow > risk.biggest_outflow)
+    {
+        risk.biggest_outflow = outflow;
+        risk.outflow_month = s.month;
+    }
+}
+
+budget_risk assess(const result &r)
+{
+    budget_risk risk;
+    for (const auto &s : r.history)
+    {
+        update_risk(risk, s);
+    }
+    return risk;
+}
+
+string peak_text(const budget_risk &risk)
+{
+    if (!risk.bottom)
+    {
+        return "нет";
+    }
+    if (!risk.drawdown_start)
+    {
+        return "старт";
+    }
+    return date_text(risk.drawdown_start);
+}
+
+void print_risk(const experiment &e)
+{
+    auto a = assess(e.alice);
+    auto b = assess(e.bob);
+    heading("Финансовая устойчивость");
+    counts("Месяцы с превышением выплат", a.negative_months, b.negative_months);
+    counts("Самая длинная серия, мес.", a.longest_streak, b.longest_streak);
+    comparison("Максимальный отток за месяц", a.biggest_outflow, b.biggest_outflow);
+    pair_line("Месяц максимального оттока", date_text(a.outflow_month),
+              date_text(b.outflow_month));
+    comparison("Минимум личных денег", a.minimum_funds, b.minimum_funds);
+    pair_line("Месяц минимума", date_text(a.low_month), date_text(b.low_month));
+    comparison("Максимальная просадка, %", a.drawdown, b.drawdown);
+    pair_line("Пик перед просадкой", peak_text(a), peak_text(b));
+    pair_line("Дно просадки", date_text(a.bottom), date_text(b.bottom));
+    pair_line("Восстановление капитала", date_text(a.recovered), date_text(b.recovered));
+    cout << "Просадка измерена в ценах первого года. Покупки активов входят в отток денег.\n";
+}
+
+// Независимая сверка итогов с помесячным журналом.
+void verify_history(const result &r)
+{
+    const auto &p = r.final_state;
+    require(r.history.size() == horizon, "Неполная история");
+    double cash = initial_cash;
+    double revenue = 0;
+    double expenses = 0;
+    double shop_flow = 0;
+    int orders = 0;
+    int kg = 0;
+    int month = 0;
+    for (const auto &s : r.history)
+    {
+        ++month;
+        require(s.month == month, "Нарушена последовательность месяцев");
+        cash += s.income - s.expense_total;
+        revenue += s.income;
+        expenses += s.expense_total;
+        shop_flow += s.operating_flow;
+        orders += s.orders;
+        kg += s.sold_kg;
+        double balances = s.personal + s.savings + s.business_cash - s.deficit;
+        require(close_enough(cash, balances), "Остатки не сходятся с движением денег");
+        double capital = balances + s.apartment + s.vehicle + s.business_assets +
+                         s.tax_adjustment - s.mortgage - s.auto_debt;
+        require(close_enough(capital, s.capital), "Неверный капитал в истории");
+        require(close_enough(s.real * indexed(1, month), capital), "Ошибка пересчёта цен");
+    }
+    require(close_enough(revenue, p.book.incoming), "Итог поступлений расходится с журналом");
+    require(close_enough(expenses, p.book.outgoing), "Итог выплат расходится с журналом");
+    require(close_enough(shop_flow, p.shop.cash_flow), "Поток склада расходится с журналом");
+    require(orders == p.shop.accepted, "Неверное количество заказов");
+    require(kg == sold_mass(p.shop), "Неверное количество проданного металла");
+    require(close_enough(r.history.back().capital, worth(r)), "Неверный итог журнала");
+}
+
+double sum_items(const ledger &book, item first, item last)
+{
+    double result_sum = 0;
+    for (size_t i = index_of(first); i <= index_of(last); ++i)
+    {
+        result_sum += book.values.at(i);
+    }
+    return result_sum;
+}
+
+void verify_categories(const person &p)
+{
+    const auto &book = p.book;
+    double incoming = sum_items(book, item::salary, item::saw_sale);
+    double outgoing = sum_items(book, item::tax, item::packing);
+    require(close_enough(incoming, book.incoming), "Ошибка группировки доходов");
+    require(close_enough(outgoing, book.outgoing), "Ошибка группировки выплат");
+    double receipts = sum_items(book, item::sales, item::saw_sale);
+    double costs = sum_items(book, item::stock, item::packing);
+    require(close_enough(receipts, p.shop.turnover), "Расхождение оборота склада");
+    require(close_enough(receipts - costs, p.shop.cash_flow), "Ошибка затрат склада");
+    double loan_paid = amount(book, item::principal) + amount(book, item::early);
+    require(close_enough(loan_paid, p.housing.mortgage.repaid), "Ошибка выплат по ипотеке");
+    require(close_enough(amount(book, item::auto_principal), p.vehicle.credit.repaid),
+            "Ошибка выплат по автомобилю");
+    double metal = 0;
+    double purchases = 0;
+    double sold = 0;
+    for (const auto &pos : p.shop.goods)
+    {
+        metal += pos.revenue;
+        purchases += pos.purchases;
+        sold += pos.cost_sold;
+    }
+    require(close_enough(metal, amount(book, item::sales)),
+            "Выручка по позициям не сходится");
+    require(close_enough(purchases, amount(book, item::stock) + amount(book, item::freight)),
+            "Закупки не сходятся");
+    require(close_enough(sold, p.shop.cost_of_sales), "Себестоимость не сходится");
+}
+
+// Тесты запускаются отдельно ключом --test и не меняют основной сценарий.
+void expect(double actual, double expected, const string &name)
+{
+    if (!close_enough(actual, expected))
+    {
+        throw logic_error(name + " — ожидалось " + money(expected) + ", получено " +
+                          money(actual));
+    }
+}
+
+void test_calendar()
+{
+    require(calendar_month(1) == 1, "Начало календаря");
+    require(december(12), "Конец года");
+    require(january(13), "Смена года");
+    require(year_number(24) == 2, "Декабрь второго года");
+    require(year_number(horizon) == years, "Длина моделирования");
+    expect(indexed(100, 12), 100, "Цена до индексации");
+    expect(indexed(100, 13), 106, "Первая индексация");
+    expect(indexed(100, 25), 112.36, "Сложная индексация");
+    require(construction_season(7) > construction_season(1), "Сезонность строительства");
+}
+
+void test_ledger()
+{
+    ledger book;
+    book.cash = initial_cash;
+    settle(book, 50000);
+    expect(book.savings, 1450000, "Перевод на накопительный счёт");
+    record(book, item::food, 80000);
+    settle(book, 50000);
+    expect(book.cash, 50000, "Пополнение карты");
+    expect(book.savings, 1370000, "Списание со счёта");
+    record(book, item::medicine, 1500000);
+    settle(book, 50000);
+    expect(book.deficit, 80000, "Выделение долга");
+    expect(book.savings, 0, "Снятие всех средств");
+    record(book, item::salary, 100000);
+    settle(book, 50000);
+    expect(book.deficit, 0, "Погашение дефицита");
+    expect(book.cash, 20000, "Остаток после погашения");
+    audit_cash(book);
+}
+
+void test_interest()
+{
+    person p = create_alice();
+    settle(p.book, p.reserve);
+    p.savings_rate = 12;
+    double opening = p.book.savings;
+    record(p.book, item::food, 50000);
+    finish_month(p, 1, opening);
+    expect(amount(p.book, item::interest), 14000, "Проценты на уменьшившийся остаток");
+    opening = p.book.savings;
+    record(p.book, item::bonus, 100000);
+    finish_month(p, 2, opening);
+    expect(amount(p.book, item::interest), 28140, "Капитализация без нового взноса");
+}
+
+void test_loans()
+{
+    ledger book;
+    loan credit;
+    issue(credit, 1000, 0, 3);
+    expect(credit.payment, 333.33, "Беспроцентный кредит");
+    for (int m = 1; m <= 3; ++m)
+    {
+        installment(credit, book, m, false);
+    }
+    expect(credit.balance, 0, "Округление последнего платежа");
+    expect(credit.repaid, 1000, "Полный возврат тела кредита");
+    expect(credit.interest, 0, "Нулевая ставка");
+    audit_loan(credit);
+    issue(credit, 120000, 12, 12);
+    expect(credit.payment, 10661.85, "Аннуитет при 12 процентах");
+    expect(installment(credit, book, 4, false), 1200, "Первый процентный платёж");
+    expect(credit.balance, 110538.15, "Остаток после первого взноса");
+    reduce_debt(credit, book, 200000, item::auto_principal, 5);
+    expect(credit.balance, 0, "Ограничение переплаты");
+    expect(installment(credit, book, 6, false), 0, "Закрытый кредит");
+    expect(credit.borrowed, 121000, "История повторной выдачи");
+    audit_loan(credit);
+}
+
+void test_tax_brackets()
+{
+    expect(income_tax(0), 0, "Доход отсутствует");
+    expect(income_tax(2400000), 312000, "Первая граница");
+    expect(income_tax(2400100), 312015, "Превышение первой границы");
+    expect(income_tax(5000000), 702000, "Вторая граница");
+    expect(income_tax(20000000), 3402000, "Третья граница");
+    expect(income_tax(50000000), 9402000, "Четвёртая граница");
+    expect(income_tax(50000100), 9402022, "Верхняя ставка");
+    ledger book;
+    tax_record tax;
+    salary_payment(book, tax, item::salary, 2300000);
+    salary_payment(book, tax, item::bonus, 300000);
+    expect(tax.withheld, 342000, "Переход между ступенями в одном месяце");
+}
+
+void test_deductions()
+{
+    tax_record tax;
+    ledger book;
+    salary_payment(book, tax, item::salary, 1000000);
+    tax.social = 200000;
+    tax.house_base = 2000000;
+    tax.interest_base = 90000;
+    tax.savings_income = 170000;
+    close_tax_year(tax);
+    expect(tax.refund_due, 130000, "Возврат в пределах удержания");
+    expect(tax.house_base, 1150000, "Перенос жилищного вычета");
+    expect(tax.interest_base, 90000, "Очередность вычетов");
+    expect(tax.tax_due, 1300, "Налог на превышение лимита");
+    pay_previous_year(book, tax, 16);
+    expect(amount(book, item::refund), 0, "Возврат до мая");
+    pay_previous_year(book, tax, 17);
+    pay_previous_year(book, tax, 17);
+    expect(amount(book, item::refund), 130000, "Однократная выплата");
+    pay_previous_year(book, tax, 24);
+    expect(amount(book, item::deposit_tax), 1300, "Декабрьское списание");
+    expect(tax.tax_due, 0, "Обнуление обязательства");
+}
+
+void test_housing()
+{
+    auto a = create_alice();
+    purchase_flat(a, 1);
+    expect(a.housing.mortgage.balance, 4800000, "Кредит при взносе 20 процентов");
+    expect(net_worth(a), initial_cash, "Капитал при покупке");
+    for (int m = 2; m <= 241; ++m)
+    {
+        housing_month(a, m);
+    }
+    expect(a.housing.mortgage.balance, 0, "Последний месяц ипотеки");
+    require(a.housing.mortgage.closed == 241, "Срок ипотеки");
+    expect(a.tax.interest_base, 3000000, "Ограничение базы процентов");
+    expect(amount(a.book, item::rent), 0, "Аренда после покупки");
+    auto b = create_bob();
+    purchase_flat(b, 1);
+    require(!b.housing.bought, "Покупка без накоплений");
+    b.book.cash = b.housing.price + b.reserve;
+    purchase_flat(b, 2);
+    require(b.housing.bought == 2, "Покупка при точном накоплении");
+    expect(b.book.cash, b.reserve, "Сохранение резерва");
+}
+
+void test_car()
+{
+    auto p = create_alice();
+    p.vehicle.price = 4000000;
+    p.book.cash = 3500000;
+    acquire_car(p, 13);
+    require(p.vehicle.purchases == 0, "Покупка машины при недостатке денег");
+    p.book.cash = 5000000;
+    acquire_car(p, 13);
+    require(p.vehicle.purchases == 1, "Покупка за свои");
+    car_accident(p, 20, 0.1);
+    expect(amount(p.book, item::repairs), 400000, "Расход на ремонт");
+    expect(amount(p.book, item::insurance), 385000, "Удержание франшизы");
+    car_accident(p, 0, 0);
+    expect(p.vehicle.value, 0, "Списание автомобиля");
+    expect(amount(p.book, item::insurance), 4385000, "Полная страховая выплата");
+    auto b = create_bob();
+    acquire_car(b, 13);
+    double debt = b.vehicle.credit.balance;
+    require(debt > 0, "Автокредит не выдан");
+    car_accident(b, 0, 0);
+    expect(b.vehicle.credit.balance, debt, "Долг сохраняется после аварии");
+    acquire_car(b, 14);
+    require(b.vehicle.purchases == 1, "Повторный кредит после аварии");
+}
+
+void test_pet()
+{
+    auto p = create_bob();
+    random_source rng(37);
+    p.animal.life = 1;
+    pet_month(p, 1, rng);
+    require(p.animal.pause == 12, "Пауза после потери");
+    for (int m = 2; m <= 13; ++m)
+    {
+        pet_month(p, m, rng);
+    }
+    expect(amount(p.book, item::care), p.animal.care, "Расходы только при наличии питомца");
+    require(p.animal.months == 1, "Продолжительность ухода");
+    require(p.animal.pause == 0, "Завершение паузы");
+}
+
+void test_delivery()
+{
+    product p = {"Труба", 70, 500, 50, 0.3};
+    p.kg = 100;
+    p.cost = 7000;
+    p.pending = {200, 16000, 5};
+    receive_delivery(p, 4);
+    require(p.kg == 100, "Приёмка раньше срока");
+    receive_delivery(p, 5);
+    receive_delivery(p, 6);
+    require(p.kg == 300, "Двойная приёмка");
+    expect(p.cost, 23000, "Суммирование партий");
+    expect(remove_stock(p, 100), 7666.67, "Средняя стоимость партии");
+    expect(remove_stock(p, 200), 15333.33, "Списание остатка");
+    expect(p.cost, 0, "Нулевая стоимость пустого склада");
+    expect(purchase_discount(999), 1, "Розничная цена");
+    expect(purchase_discount(1000), 0.98, "Мелкий опт");
+    expect(purchase_discount(2000), 0.96, "Крупный опт");
+}
+
+void test_shop_opening()
+{
+    auto b = create_bob();
+    auto &shop = b.shop;
+    random_source rng(9);
+    open_shop(shop, b.book, 1, rng);
+    require(!active(shop), "Открытие без резерва");
+    b.book.cash = 1600000;
+    open_shop(shop, b.book, 2, rng);
+    require(active(shop), "Старт металлобазы");
+    require(inventory_mass(shop) > 0, "Нет начальных запасов");
+    expect(personal_funds(b), 350000, "Личные средства отделены от оборотных");
+    double flow = shop.cash_flow;
+    open_shop(shop, b.book, 3, rng);
+    expect(shop.cash_flow, flow, "Повторное открытие");
+    audit_shop(shop);
+    close_shop(shop, b.book, 4);
+    require(shop.closed == 4, "Дата закрытия");
+    expect(shop_assets(shop), 0, "Активы после распродажи");
+    expect(shop.working_cash, 0, "Вывод свободных средств");
+    open_shop(shop, b.book, 5, rng);
+    require(!active(shop), "Возобновление после закрытия");
+    audit_shop(shop);
+}
+
+void test_orders()
+{
+    metal_shop shop;
+    ledger book;
+    shop.goods = assortment();
+    auto &p = shop.goods.front();
+    p.kg = 500;
+    p.purchased = 500;
+    p.cost = 27000;
+    p.purchases = p.cost;
+    shop.available_minutes = 100;
+    order r;
+    r.kg = 501;
+    r.tolerance = 1;
+    require(!execute_order(shop, book, r, 1), "Нельзя продать отсутствующий металл");
+    r.kg = 100;
+    r.cuts = 40;
+    require(!execute_order(shop, book, r, 1), "Нехватка времени резки");
+    r.cuts = 5;
+    r.tolerance = 0.1;
+    require(!execute_order(shop, book, r, 1), "Покупатель не согласен с ценой");
+    expect(book.incoming, 0, "Отклонённый заказ дал выручку");
+    require(p.kg == 500, "Отказ изменил запас");
+    r.tolerance = 0.5;
+    require(execute_order(shop, book, r, 1), "Отказ при достаточных ресурсах");
+    require(p.kg == 398, "Склад после резки");
+    require(shop.scrap_kg == 2, "Учёт обрезков");
+    expect(amount(book, item::sales), 6912, "Продажа арматуры");
+    expect(amount(book, item::cutting), 425, "Услуги резки");
+    expect(p.cost_sold, 5508, "Себестоимость с обрезками");
+    sell_scrap(shop, book);
+    sell_scrap(shop, book);
+    expect(amount(book, item::scrap), 36, "Однократная реализация обрезков");
+    audit_shop(shop);
+}
+
+void test_pending_closure()
+{
+    metal_shop shop;
+    ledger book;
+    shop.opened = 1;
+    shop.goods = assortment();
+    auto &p = shop.goods.front();
+    p.pending = {100, 5500, 8};
+    p.purchases = 5500;
+    p.purchased = 100;
+    close_shop(shop, book, 6);
+    expect(amount(book, item::liquidation), 4320, "Уступка партии в пути");
+    require(p.cleared == 100, "Учёт переданной поставки");
+    require(p.pending.kg == 0, "Незакрытая партия");
+    expect(p.written_off, 5500, "Стоимость переданной поставки");
+    audit_shop(shop);
+}
+
+void test_statistics()
+{
+    vector<double> values = {1, 2, 3, 4, 5};
+    expect(quantile(values, 0), 1, "Минимум");
+    expect(quantile(values, 1), 5, "Максимум");
+    expect(quantile(values, 0.1), 1.4, "Интерполяция");
+    expect(mean(values), 3, "Среднее");
+    expect(deviation(values), sqrt(2.5), "Выборочное отклонение");
+    paired_sample data;
+    observe(data, 0);
+    observe(data, 1);
+    observe(data, -1);
+    require(data.wins == 1 && data.ties == 1, "Подсчёт побед");
+    budget_risk risk;
+    snapshot s;
+    s.month = 1;
+    s.real = 2000000;
+    update_risk(risk, s);
+    s.month = 2;
+    s.real = 1500000;
+    update_risk(risk, s);
+    s.month = 3;
+    s.real = 2000000;
+    update_risk(risk, s);
+    expect(risk.drawdown, 25, "Просадка");
+    require(risk.recovered == 3, "Момент восстановления");
+}
+
+void test_export()
+{
+    ostringstream header;
+    ostringstream row;
+    csv_header(header);
+    snapshot s;
+    s.month = 25;
+    s.capital = 17.25;
+    csv_row(row, "Боб", s);
+    string names = header.str();
+    string data = row.str();
+    require(count(names.begin(), names.end(), ';') == count(data.begin(), data.end(), ';'),
+            "Столбцы CSV");
+    require(data.find("Боб;3;1;25;") == 0, "Дата в CSV");
+    require(data.find("17,25") != string::npos, "Десятичный разделитель");
+    expect(parse_number("4294967295", UINT32_MAX), UINT32_MAX, "Максимальный seed");
+}
+
+void test_scenarios()
+{
+    for (uint32_t seed : {0u, 42u, 100u, 2026u})
+    {
+        auto e = run_experiment(seed, true);
+        verify_history(e.alice);
+        verify_history(e.bob);
+        verify_categories(e.alice.final_state);
+        verify_categories(e.bob.final_state);
+        verify_categories(e.control.final_state);
+        verify_categories(e.early.final_state);
+        verify_categories(e.renter.final_state);
+        auto repeat = simulate(create_bob(), seed, false);
+        expect(worth(repeat), worth(e.bob), "Повторяемость прогона");
+        const auto &home = e.alice.final_state.housing;
+        require(home.mortgage.closed == home.bought + 240, "Длительность основного кредита");
+        require(!e.control.final_state.shop.opened, "Склад в контрольной группе");
+        expect(e.renter.final_state.housing.mortgage.borrowed, 0, "Кредит у арендатора");
+        expect(amount(e.bob.final_state.book, item::salary),
+               amount(e.control.final_state.book, item::salary), "Сопоставимость карьеры");
+    }
+}
+
+// Проверяем, что ошибочные входные данные прерывают расчёт
+// до изменения остатка на складе или счёте.
+template <class action> void expect_rejection(action attempt, const string &name)
+{
+    try
+    {
+        attempt();
+    }
+    catch (const logic_error &)
+    {
+        return;
+    }
+    throw logic_error("Пропущена ошибка: " + name);
+}
+
+void test_invalid_inputs()
+{
+    expect_rejection([] { annuity(100, 10, 0); }, "нулевой срок");
+    expect_rejection([] { annuity(100, -1, 12); }, "отрицательная ставка");
+    expect_rejection([] { parse_number("-2", 100); }, "знак в числе");
+    expect_rejection([] { parse_number("10001", 10000); }, "слишком много прогонов");
+    expect_rejection([] { parse_number("", 100); }, "пустой аргумент");
+    expect_rejection([] { quantile({}, 0.5); }, "пустая выборка");
+    product pipe = {"Труба", 70, 500, 50, 0.3};
+    pipe.kg = 10;
+    pipe.cost = 700;
+    expect_rejection([&] { remove_stock(pipe, 11); }, "продажа сверх остатка");
+    expect(pipe.cost, 700, "Сохранение стоимости после отказа");
+    require(pipe.kg == 10, "Масса после отказа");
+    ledger book;
+    expect_rejection([&] { record(book, item::food, -1); }, "отрицательная цена");
+    expect(book.cash, 0, "Счёт после отмены операции");
+    loan mortgage;
+    issue(mortgage, 100000, 10, 12);
+    expect_rejection([&] { issue(mortgage, 50000, 8, 24); }, "повторная выдача");
+    expect(mortgage.balance, 100000, "Сохранение действующего кредита");
+}
+
+void self_test()
+{
+    test_invalid_inputs();
+    test_calendar();
+    test_ledger();
+    test_interest();
+    test_loans();
+    test_tax_brackets();
+    test_deductions();
+    test_housing();
+    test_car();
+    test_pet();
+    test_delivery();
+    test_shop_opening();
+    test_orders();
+    test_pending_closure();
+    test_statistics();
+    test_export();
+    test_scenarios();
+    cout << "Все проверки пройдены.\n";
+}
+
+int main(int argc, char **argv)
+{
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);
+#endif
+    try
+    {
+        auto settings = read_options(argc, argv);
+        if (settings.help)
+        {
+            usage();
+            return 0;
+        }
+        if (settings.test)
+        {
+            self_test();
+            return 0;
+        }
+        auto e = run_experiment(settings.seed, true);
+        verify_history(e.alice);
+        verify_history(e.bob);
+        verify_categories(e.alice.final_state);
+        verify_categories(e.bob.final_state);
+        print_report(e, settings.seed);
+        print_risk(e);
+        if (!settings.csv_path.empty())
+        {
+            export_csv(e, settings.csv_path);
+        }
+        if (settings.runs > 0)
+        {
+            run_trials(settings.seed, settings.runs);
+        }
+        return 0;
+    }
+    catch (const exception &error)
+    {
+        cerr << "Ошибка: " << error.what() << '\n';
+        return 1;
+    }
+}
